@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">FocusPath</string>
+    <string name="plan_today">计划今天</string>
+    <string name="remember_tomorrow">记住明天</string>
+    <string name="planning_title">每日循环</string>
+</resources>

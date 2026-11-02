@@ -1,0 +1,45 @@
+*.iml
+.gradle
+/local.properties
+.idea/
+.DS_Store
+/build
+**/build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Additional ignores
+.artifacts/
+.tmp/
+caches/
+daemon/
+jdks/
+kotlin-profile/
+native/
+*.hprof
+.kotlin/
+
+# iOS ignores
+iosApp/Pods/
+iosApp/Podfile.lock
+iosApp/iosApp.xcworkspace/xcuserdata/
+iosApp/iosApp.xcworkspace/UserInterfaceState.xcuserstate
+derivedData/
+
+# Signing
+signing_report.txt
+
+# === Build outputs & downloaded toolchains (regenerable, never commit) ===
+wrapper/dists/
+.gradle_home/
+app/release/
+*.apk
+*.aab
+*.dm
+*.ap_
+
+# === Duplicate iOS backup folder (3 nested copies, ~206MB audio + dup source) ===
+# Real iOS source lives in ios/ and iosApp/ — keep those, exclude this backup mess
+focuspathios/

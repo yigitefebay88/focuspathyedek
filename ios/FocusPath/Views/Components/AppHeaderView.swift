@@ -1,0 +1,162 @@
+import SwiftUI
+
+struct AppHeaderView: View {
+    @EnvironmentObject var appVM: AppViewModel
+    @State private var toastVisible = false
+    @State private var showLogoutConfirm = false
+
+    private let tabTitles = ["Ana Sayfa", "Görevler", "Oyunlar", "Takvim", "Sanal Ofis", "Su Hatırlatıcı"]
+
+    private var currentTitle: String {
+        guard appVM.selectedTabIndex >= 0 && appVM.selectedTabIndex < tabTitles.count else { return "FocusPath" }
+        return tabTitles[appVM.selectedTabIndex]
+    }
+
+    private var isActiveAuth: Bool {
+        appVM.authState == .authenticated || appVM.authState == .localMode
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 18) {
+                Text(currentTitle)
+                    .font(.system(size: 21, weight: .bold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer()
+                headerIcon("magnifyingglass") { appVM.selectedTabIndex = 1 }
+                headerIcon("bell") { showNoNotificationToast() }
+                headerIcon("gearshape.fill") { appVM.showSettings = true }
+                profileIcon
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+
+            HStack(spacing: 0) {
+                stripButton("QUEST") { appVM.showQuest = true }
+                stripButton("INCOMING") { appVM.showIncomingTasks = true }
+                stripButton("ACHIEVE") { appVM.showAchievements = true }
+                stripButton("NOTES") { appVM.showNotes = true }
+            }
+
+            Text(isActiveAuth ? "Giriş: \(appVM.userEmail)" : "ÇEVRİMDIŞI MOD")
+                .font(.system(size: 11))
+                .foregroundColor(Color.themePrimary.opacity(0.6))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 3)
+        }
+        .background(Color.darkBackground.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .top) {
+            if toastVisible {
+                Text("Yeni bildirim yok.")
+                    .font(.system(size: 13))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.surfaceColor)
+                    .cornerRadius(16)
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.terminalGreen.opacity(0.4), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.5), radius: 8)
+                    .padding(.top, 52)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .confirmationDialog("Çıkış Yap", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
+            Button("Çıkış Yap", role: .destructive) {
+                appVM.logout()
+            }
+            Button("İptal", role: .cancel) {}
+        } message: {
+            Text("Oturumu kapat. Yerel verilerin korunur.")
+        }
+    }
+
+    private func headerIcon(_ systemName: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 18))
+                .foregroundColor(.white)
+        }
+    }
+
+    private func stripButton(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: 10, weight: .heavy))
+                .foregroundColor(Color.themePrimary)
+                .frame(maxWidth: .infinity)
+                .lineLimit(1)
+                .padding(.vertical, 6)
+        }
+    }
+
+    @ViewBuilder
+    private var profileIcon: some View {
+        if isActiveAuth {
+            Button {
+                showLogoutConfirm = true
+            } label: {
+                Group {
+                    if let photoUrl = appVM.userProfile.photoUrl, let url = URL(string: photoUrl), !photoUrl.isEmpty {
+                        AsyncImage(url: url) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                avatarInitial
+                            }
+                        }
+                    } else {
+                        avatarInitial
+                    }
+                }
+                .frame(width: 30, height: 30)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(Color.terminalGreen.opacity(0.5), lineWidth: 1))
+            }
+        } else {
+            Button {
+                appVM.showAuth = true
+            } label: {
+                Image(systemName: "person.crop.circle.badge.plus")
+                    .font(.system(size: 20))
+                    .foregroundColor(.white)
+            }
+        }
+    }
+
+    private var displayName: String {
+        if !appVM.userProfile.username.isEmpty && appVM.userProfile.username != "Kullanıcı" {
+            return appVM.userProfile.username
+        }
+        if appVM.userEmail.contains("@") {
+            if let atIndex = appVM.userEmail.firstIndex(of: "@") {
+                return String(appVM.userEmail[..<atIndex])
+            }
+        }
+        return appVM.userProfile.username
+    }
+
+    private var avatarInitial: some View {
+        ZStack {
+            Circle()
+                .fill(LinearGradient(colors: [.terminalGreen, .accentCyan], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Text(String(displayName.prefix(1)).uppercased())
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.black)
+        }
+    }
+
+    private func showNoNotificationToast() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            toastVisible = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            withAnimation(.easeIn(duration: 0.3)) {
+                toastVisible = false
+            }
+        }
+    }
+}

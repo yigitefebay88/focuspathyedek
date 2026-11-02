@@ -1,0 +1,107 @@
+name: FocusPath
+options:
+  bundleIdPrefix: com.focuspath
+  deploymentTarget:
+    iOS: "17.4"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+  developmentLanguage: tr
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    INFOPLIST_KEY_CFBundleDisplayName: FocusPath
+    INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+    INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+    INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    from: "11.0.0"
+  GoogleGenerativeAI:
+    url: https://github.com/google-gemini/generative-ai-swift
+    from: "0.5.0"
+  SwiftSoup:
+    url: https://github.com/scinfu/SwiftSoup.git
+    from: "2.7.0"
+  Lottie:
+    url: https://github.com/airbnb/lottie-ios.git
+    from: "4.4.0"
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: "8.0.0"
+
+targets:
+  FocusPath:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.4"
+    sources:
+      - path: FocusPath
+    resources:
+      - path: FocusPath/Resources
+    info:
+      path: FocusPath/Info.plist
+      properties:
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UIBackgroundModes:
+          - audio
+          - fetch
+        NSMicrophoneUsageDescription: "Sesli komut ve AI asistan için mikrofon erişimi gerekiyor."
+        NSCameraUsageDescription: "Görsel arama ve profil fotoğrafı için kamera erişimi gerekiyor."
+        NSPhotoLibraryUsageDescription: "Kitap içe aktarımı ve profil fotoğrafı için fotoğraf galerisine erişim gerekiyor."
+        NSDocumentsFolderUsageDescription: "Kitap dosyalarını okumak için erişim gerekiyor."
+        NSUserNotificationsUsageDescription: "Görev hatırlatıcıları ve odak seansı bildirimleri için izin gerekiyor."
+        ITSAppUsesNonExemptEncryption: false
+        FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
+    postCompileScripts:
+      - name: Google Sign-In URL Scheme
+        basedOnDependencyAnalysis: false
+        script: |
+          GSI="${SRCROOT}/FocusPath/Resources/GoogleService-Info.plist"
+          INFO="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
+          if [ -f "$GSI" ] && [ -f "$INFO" ]; then
+            REV=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" "$GSI" 2>/dev/null)
+            if [ -n "$REV" ]; then
+              /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$INFO" 2>/dev/null || true
+              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REV" "$INFO"
+            fi
+          fi
+    dependencies:
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseStorage
+      - package: Firebase
+        product: FirebaseAnalytics
+      - package: GoogleGenerativeAI
+        product: GoogleGenerativeAI
+      - package: SwiftSoup
+        product: SwiftSoup
+      - package: Lottie
+        product: Lottie
+      - package: GoogleSignIn
+        product: GoogleSignIn
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.focuspath.app
+
+  FocusPathTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.4"
+    sources:
+      - path: FocusPathTests
+    dependencies:
+      - target: FocusPath
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.focuspath.app.tests

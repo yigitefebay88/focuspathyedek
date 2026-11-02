@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">FocusPath</string>
+    <string name="plan_today">Планировать Сегодня</string>
+    <string name="remember_tomorrow">Помнить Завтра</string>
+    <string name="planning_title">ЕЖЕДНЕВНЫЙ ЦИКЛ</string>
+</resources>

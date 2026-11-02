@@ -1,0 +1,750 @@
+import SwiftUI
+
+// MARK: - IQ Test Game
+
+struct IQTestGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @State private var finished = false
+    @State private var questions: [IQQuestion] = []
+    @State private var curIdx = 0
+    @State private var selectedOpt: Int? = nil
+    @State private var advanceDelay: UInt64 = 1_500_000_000
+
+    struct IQQuestion {
+        let text: String
+        let options: [String]
+        let correctIdx: Int
+    }
+
+    private static let allQuestions: [IQQuestion] = [
+        IQQuestion(text: "Sayı Dizisi: 2, 4, 8, 16, ?\n\nSoru işareti yerine ne gelmelidir?", options: ["24", "32", "30", "20"], correctIdx: 1),
+        IQQuestion(text: "Mantık: Hangi sayı diğerlerinden farklıdır?", options: ["13", "17", "21", "19"], correctIdx: 2),
+        IQQuestion(text: "Hesaplama: 2 elma (5 TL) + 1 armut (10 TL) toplam kaç TL?", options: ["15", "25", "20", "30"], correctIdx: 2),
+        IQQuestion(text: "Analoji: Kitap : Sayfa :: Araba : ?", options: ["Tekerlek", "Hız", "Yol", "Sürücü"], correctIdx: 0),
+        IQQuestion(text: "Harf Dizisi: A, C, E, G, ?", options: ["H", "I", "J", "K"], correctIdx: 1)
+    ]
+
+    var body: some View {
+        Group {
+            if finished {
+                MoreGameResultView(score: score, gameTitle: "IQ Testi", reward: score / 5, onClaim: claim)
+            } else if !isPlaying {
+                MoreGameIntroView(icon: "brain.head.profile", title: "IQ Testi", description: "Zekâ sorularını yanıtla.", buttonTitle: "BAŞLAT", onStart: start)
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("Soru \(curIdx + 1)/\(questions.count)")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.terminalGreen)
+                Spacer()
+                MoreHintButton {
+                    guard selectedOpt == nil, !finished else { return }
+                    advanceDelay = 1_000_000_000
+                    selectedOpt = questions[curIdx].correctIdx
+                    score += 25
+                }
+            }
+            .padding(.horizontal, 12)
+            Text(questions[curIdx].text)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundColor(.white)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
+            VStack(spacing: 10) {
+                ForEach(questions[curIdx].options.indices, id: \.self) { i in
+                    let opt = questions[curIdx].options[i]
+                    let isCorrect = i == questions[curIdx].correctIdx
+                    Button {
+                        guard selectedOpt == nil else { return }
+                        selectedOpt = i
+                        if isCorrect {
+                            score += 25
+                            NotificationService.shared.haptic(.light)
+                        } else {
+                            NotificationService.shared.haptic(.heavy)
+                        }
+                    } label: {
+                        Text(opt)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(optionColor(index: i, isCorrect: isCorrect))
+                            .cornerRadius(10)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            Spacer()
+        }
+        .task(id: selectedOpt) {
+            guard selectedOpt != nil else { return }
+            try? await Task.sleep(nanoseconds: advanceDelay)
+            if curIdx < questions.count - 1 {
+                curIdx += 1
+                selectedOpt = nil
+            } else {
+                finished = true
+            }
+        }
+    }
+
+    private func optionColor(index: Int, isCorrect: Bool) -> Color {
+        guard let selected = selectedOpt else { return Color.surfaceColor }
+        if index == selected && isCorrect { return Color.terminalGreen.opacity(0.3) }
+        if index == selected && !isCorrect { return Color.accentRed.opacity(0.3) }
+        if isCorrect { return Color.terminalGreen.opacity(0.3) }
+        return Color.surfaceColor
+    }
+
+    private func start() {
+        score = 0
+        finished = false
+        questions = Self.allQuestions.shuffled()
+        curIdx = 0
+        selectedOpt = nil
+        isPlaying = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        finished = false
+    }
+}
+
+// MARK: - Pattern Repeat Game
+
+struct PatternRepeatGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @State private var state: State = .start
+    @State private var pattern: [Int] = []
+    @State private var userPattern: [Int] = []
+    @State private var activeTile = -1
+
+    enum State { case start, showing, playing, gameOver }
+
+    private let tileColors: [Color] = [.accentRed, .accentBlue, .terminalGreen, .accentYellow]
+
+    var body: some View {
+        Group {
+            if state == .gameOver {
+                MoreGameResultView(score: score, gameTitle: "Desen Tekrarı", reward: score / 3, onClaim: claim)
+            } else if !isPlaying {
+                MoreGameIntroView(icon: "square.grid.3x3.square", title: "Desen Tekrarı", description: "Yanıp sönen deseni sırasıyla tekrarla.", buttonTitle: "OYUNU BAŞLAT", onStart: start)
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 12) {
+            Text("SKOR: \(score)")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.terminalGreen)
+            if state == .start {
+                Spacer()
+                Button("OYUNU BAŞLAT") { beginRound() }
+                    .buttonStyle(.gameStart)
+                Spacer()
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(0..<4, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(activeTile == index ? tileColors[index] : tileColors[index].opacity(0.2))
+                            .frame(width: 110, height: 110)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(activeTile == index ? Color.white : Color.clear, lineWidth: 2)
+                            )
+                            .onTapGesture {
+                                guard state == .playing else { return }
+                                userPattern.append(index)
+                                if userPattern.last != pattern[userPattern.count - 1] {
+                                    state = .gameOver
+                                } else if userPattern.count == pattern.count {
+                                    score += 10
+                                    pattern.append(Int.random(in: 0..<4))
+                                    state = .showing
+                                }
+                            }
+                    }
+                }
+                Spacer()
+            }
+        }
+        .padding(.horizontal)
+        .task(id: state) {
+            if state == .showing {
+                userPattern = []
+                for value in pattern {
+                    activeTile = value
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    activeTile = -1
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                }
+                activeTile = -1
+                state = .playing
+            }
+        }
+    }
+
+    private func beginRound() {
+        pattern = [Int.random(in: 0..<4)]
+        userPattern = []
+        state = .showing
+    }
+
+    private func start() {
+        score = 0
+        pattern = []
+        userPattern = []
+        state = .start
+        isPlaying = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        state = .start
+    }
+}
+
+// MARK: - Ring & Nail Game
+
+struct RingNailGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @State private var nailY: Double = 0
+    @State private var ringX: Double = 0
+    @State private var ringDir: Double = 1
+    @State private var isFalling = false
+    @State private var attempts = 5
+
+    var body: some View {
+        Group {
+            if !isPlaying && attempts > 0 {
+                MoreGameIntroView(icon: "circle.dashed", title: "Halka ve Çivi", description: "Halka hareket ederken çiviyi bırak.", buttonTitle: "BAŞLAT", onStart: start)
+            } else if attempts <= 0 && !isFalling {
+                MoreGameResultView(score: score, gameTitle: "Halka ve Çivi", reward: score / 10, onClaim: claim)
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 12) {
+            Text("Kalan Deneme: \(attempts)")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.white)
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.black.opacity(0.2))
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.terminalGreen.opacity(0.4), lineWidth: 1)
+                Rectangle()
+                    .fill(isFalling ? Color.white : Color.terminalGreen)
+                    .frame(width: 6, height: 45)
+                    .offset(y: CGFloat(nailY) * 300)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 15)
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(Color.accentYellow, lineWidth: 3)
+                    .frame(width: 55, height: 26)
+                    .offset(x: CGFloat(ringX) * 150, y: -30)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+            .frame(height: 300)
+            .padding(.horizontal, 20)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard !isFalling else { return }
+                isFalling = true
+            }
+            Spacer()
+            Text("Halkayı Çiviyle Hizala Ve Dokun!")
+                .font(.system(size: 10))
+                .foregroundColor(.gray)
+            Spacer()
+        }
+        .task(id: isFalling) {
+            guard attempts > 0 else { return }
+            if isFalling {
+                while nailY < 0.85 {
+                    try? await Task.sleep(nanoseconds: 10_000_000)
+                    nailY += 0.05
+                }
+                if abs(ringX) < 0.15 {
+                    score += 40
+                    NotificationService.shared.haptic(.medium)
+                }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                isFalling = false
+                nailY = 0
+                attempts -= 1
+            } else {
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 16_000_000)
+                    let speed = min(0.015 + Double(score) * 0.0005, 0.1)
+                    ringX += speed * ringDir
+                    if ringX > 0.8 || ringX < -0.8 { ringDir *= -1 }
+                }
+            }
+        }
+    }
+
+    private func start() {
+        score = 0
+        attempts = 5
+        nailY = 0
+        isFalling = false
+        ringX = Double.random(in: -0.4...0.4)
+        isPlaying = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        attempts = 5
+    }
+}
+
+// MARK: - Cube Tower Game
+
+struct CubeTowerGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @State private var cubeX: Double = 0
+    @State private var dir: Double = 1
+    @State private var towerCubes: [Double] = []
+    @State private var isGameOver = false
+
+    var body: some View {
+        Group {
+            if !isPlaying && !isGameOver {
+                MoreGameIntroView(icon: "chart.bar.fill", title: "Küp Kulesi", description: "Hareket eden küpü doğru zamanda bırak.", buttonTitle: "BAŞLAT", onStart: start)
+            } else if isGameOver {
+                MoreGameResultView(score: score, gameTitle: "Küp Kulesi", reward: score / 5, onClaim: claim)
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 12) {
+            Text("Kat Sayısı: \(towerCubes.count)")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.white)
+            ZStack {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.black.opacity(0.2))
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.terminalGreen.opacity(0.3), lineWidth: 1)
+                ForEach(Array(towerCubes.enumerated()), id: \.offset) { index, x in
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color.terminalGreen.opacity(max(0.3, 0.8 - Double(index) * 0.05)))
+                        .frame(width: 60, height: 30)
+                        .overlay(Rectangle().stroke(Color.white.opacity(0.5), lineWidth: 1))
+                        .offset(x: CGFloat(x) * 150, y: -CGFloat(index) * 30)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                }
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color.terminalGreen)
+                    .frame(width: 60, height: 30)
+                    .overlay(Rectangle().stroke(Color.white, lineWidth: 2))
+                    .offset(x: CGFloat(cubeX) * 150, y: -CGFloat(towerCubes.count) * 30)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+            .frame(height: 300)
+            .padding(.horizontal, 20)
+            .clipped()
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard !isGameOver else { return }
+                let lastX = towerCubes.last ?? 0
+                if towerCubes.isEmpty || abs(cubeX - lastX) < 0.4 {
+                    towerCubes.append(cubeX)
+                    score += 20
+                    cubeX = Bool.random() ? -0.8 : 0.8
+                } else {
+                    isGameOver = true
+                }
+            }
+            Spacer()
+            Text("Küpü Bırakmak İçin Dokun!")
+                .font(.system(size: 10))
+                .foregroundColor(.gray)
+            Spacer()
+        }
+        .task(id: isGameOver) {
+            guard !isGameOver else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 16_000_000)
+                cubeX += (0.02 + Double(towerCubes.count) * 0.002) * dir
+                if cubeX > 0.8 || cubeX < -0.8 { dir *= -1 }
+            }
+        }
+    }
+
+    private func start() {
+        score = 0
+        towerCubes = []
+        isGameOver = false
+        cubeX = Bool.random() ? -0.8 : 0.8
+        isPlaying = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        isGameOver = false
+        towerCubes = []
+    }
+}
+
+// MARK: - Shadow Match Game
+
+struct ShadowMatchGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @State private var currentItem = ""
+    @State private var level = 1
+    @State private var selectedOpt: String? = nil
+    @State private var options: [String] = []
+    @State private var finished = false
+
+    private let items = ["desktopcomputer", "airplane", "anchor", "paintbrush.fill", "camera.fill", "car.fill", "puzzlepiece.fill", "heart.fill", "house.fill", "key.fill", "lightbulb.fill", "music.note", "paperplane.fill", "star.fill", "timer", "sun.max.fill"]
+
+    private var currentIcon: String {
+        currentItem.isEmpty ? "star.fill" : currentItem
+    }
+
+    var body: some View {
+        Group {
+            if finished {
+                MoreGameResultView(score: score, gameTitle: "Görsel Puzzle", reward: score / 5, onClaim: claim)
+            } else if !isPlaying {
+                MoreGameIntroView(icon: "viewfinder", title: "Görsel Puzzle", description: "Nesnenin gölgesini bul.", buttonTitle: "BAŞLAT", onStart: start)
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 12) {
+            Text("SEVİYE: \(level)/5")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(.white)
+            Text("NESNENİN GÖLGESİNİ BUL!")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.terminalGreen)
+            RoundedRectangle(cornerRadius: 10)
+                .fill(Color.terminalGreen.opacity(0.1))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.terminalGreen.opacity(0.3), lineWidth: 1))
+                .frame(width: 80, height: 80)
+                .overlay(
+                    Image(systemName: currentIcon)
+                        .font(.system(size: 44))
+                        .foregroundColor(.terminalGreen)
+                )
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                ForEach(options, id: \.self) { opt in
+                    Button {
+                        guard selectedOpt == nil else { return }
+                        selectedOpt = opt
+                        if opt == currentItem {
+                            score += 20
+                            NotificationService.shared.haptic(.light)
+                        } else {
+                            NotificationService.shared.haptic(.heavy)
+                        }
+                    } label: {
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(optionColor(opt))
+                            .frame(height: 110)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(opt == currentItem && selectedOpt != nil ? Color.terminalGreen : Color.clear, lineWidth: 2)
+                            )
+                            .overlay(
+                                Image(systemName: opt)
+                                    .font(.system(size: 40))
+                                    .foregroundColor(.white)
+                            )
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            Spacer()
+        }
+        .task(id: selectedOpt) {
+            guard selectedOpt != nil else { return }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            level += 1
+            selectedOpt = nil
+            if level > 5 {
+                finished = true
+            } else {
+                newRound()
+            }
+        }
+    }
+
+    private func optionColor(_ opt: String) -> Color {
+        guard let selected = selectedOpt else { return Color.surfaceColor }
+        if opt == selected && opt == currentItem { return Color.terminalGreen.opacity(0.2) }
+        if opt == selected && opt != currentItem { return Color.accentRed.opacity(0.2) }
+        if opt == currentItem { return Color.terminalGreen.opacity(0.2) }
+        return Color.surfaceColor
+    }
+
+    private func newRound() {
+        currentItem = items.randomElement() ?? "star.fill"
+        var list = [currentItem]
+        while list.count < 4 {
+            let fake = items.randomElement() ?? "star.fill"
+            if !list.contains(fake) { list.append(fake) }
+        }
+        options = list.shuffled()
+    }
+
+    private func start() {
+        score = 0
+        level = 1
+        finished = false
+        selectedOpt = nil
+        newRound()
+        isPlaying = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        finished = false
+        level = 1
+    }
+}
+
+// MARK: - What Is Missing Game
+
+struct WhatIsMissingGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @State private var state: State = .preview
+    @State private var level = 1
+    @State private var currentIcons: [String] = []
+    @State private var missingIcon: String? = nil
+    @State private var options: [String] = []
+    @State private var finished = false
+
+    private let allIcons = ["heart.fill", "star.fill", "sun.max.fill", "bolt.fill", "timer", "gearshape.fill", "camera.fill", "anchor", "paintbrush.fill", "house.fill", "key.fill", "paperplane.fill", "puzzlepiece.fill", "car.fill", "airplane"]
+
+    enum State { case preview, missing }
+
+    var body: some View {
+        Group {
+            if finished {
+                MoreGameResultView(score: score, gameTitle: "Ne Eksik?", reward: score / 5, onClaim: claim)
+            } else if !isPlaying {
+                MoreGameIntroView(icon: "eye.slash.fill", title: "Ne Eksik?", description: "Gördüğün nesnelerden hangisi kayboldu?", buttonTitle: "BAŞLAT", onStart: start)
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 12) {
+            Text("SEVİYE: \(level)/5")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(.white)
+            Text(state == .preview ? "NESNELERİ AKLINDA TUT!" : "HANGİSİ KAYBOLDU?")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.terminalGreen)
+            let cell = (min(UIScreen.main.bounds.width, 330.0) - 40) / 4
+            VStack(spacing: 10) {
+                ForEach(0..<(currentIcons.count / 4 + (currentIcons.count % 4 == 0 ? 0 : 1)), id: \.self) { row in
+                    HStack(spacing: 10) {
+                        ForEach(0..<4, id: \.self) { col in
+                            let idx = row * 4 + col
+                            if idx < currentIcons.count {
+                                RoundedRectangle(cornerRadius: 8)
+                                    .fill(Color.terminalGreen.opacity(0.1))
+                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.terminalGreen.opacity(0.3), lineWidth: 1))
+                                    .frame(width: cell, height: cell)
+                                    .overlay(
+                                        Image(systemName: currentIcons[idx])
+                                            .font(.system(size: 26))
+                                            .foregroundColor(.terminalGreen)
+                                    )
+                            } else {
+                                Color.clear.frame(width: cell, height: cell)
+                            }
+                        }
+                    }
+                }
+            }
+            if state == .missing {
+                Text("SEÇENEKLER:")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.white)
+                HStack(spacing: 12) {
+                    ForEach(options, id: \.self) { opt in
+                        Button {
+                            if opt == missingIcon {
+                                score += 20
+                                level += 1
+                                if level > 5 {
+                                    finished = true
+                                } else {
+                                    state = .preview
+                                }
+                                NotificationService.shared.haptic(.light)
+                            } else {
+                                level = 6
+                                finished = true
+                            }
+                        } label: {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(Color.surfaceColor)
+                                .frame(width: 60, height: 60)
+                                .overlay(
+                                    Image(systemName: opt)
+                                        .font(.system(size: 28))
+                                        .foregroundColor(.white)
+                                )
+                        }
+                    }
+                }
+            }
+            Spacer()
+        }
+        .task(id: state) {
+            if state == .preview {
+                let selected = Array(allIcons.shuffled().prefix(min(level + 3, 8)))
+                currentIcons = selected
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                let missing = selected.randomElement() ?? "star.fill"
+                missingIcon = missing
+                currentIcons = selected.filter { $0 != missing }
+                let fakes = Array(allIcons.filter { !selected.contains($0) }.shuffled().prefix(3))
+                options = (fakes + [missing]).shuffled()
+                state = .missing
+            }
+        }
+    }
+
+    private func start() {
+        score = 0
+        level = 1
+        finished = false
+        state = .preview
+        currentIcons = []
+        missingIcon = nil
+        isPlaying = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        finished = false
+        level = 1
+        state = .preview
+    }
+}
+
+// MARK: - Number Puzzle Game
+
+struct NumberPuzzleGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @State private var finished = false
+    @State private var numbers: [Int] = []
+    @State private var nextTarget = 1
+    @State private var startTime = Date()
+    @State private var wrongClicks = 0
+
+    var body: some View {
+        Group {
+            if finished {
+                MoreGameResultView(score: score, gameTitle: "Sayı Bulmacası", reward: score / 5, onClaim: claim)
+            } else if !isPlaying {
+                MoreGameIntroView(icon: "number", title: "Sayı Bulmacası", description: "Sayıları sırayla (1 -> 12) bul.", buttonTitle: "BAŞLAT", onStart: start)
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 12) {
+            Text("HEDEF: \(nextTarget)")
+                .font(.system(size: 24, weight: .black))
+                .foregroundColor(.terminalGreen)
+            Text("Sayıları sırayla (1 -> 12) bul!")
+                .font(.system(size: 12))
+                .foregroundColor(.dimText)
+            let cell = (min(UIScreen.main.bounds.width, 320.0) - 32) / 3
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 8), count: 3), spacing: 8) {
+                ForEach(numbers.indices, id: \.self) { idx in
+                    let num = numbers[idx]
+                    let isFound = num < nextTarget
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(isFound ? Color.gray.opacity(0.2) : Color.terminalGreen.opacity(0.2))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(isFound ? Color.clear : Color.terminalGreen, lineWidth: 1))
+                        .frame(width: cell, height: cell)
+                        .overlay(
+                            Text(isFound ? "✓" : "\(num)")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(isFound ? .gray : .white)
+                        )
+                        .onTapGesture {
+                            if num == nextTarget {
+                                nextTarget += 1
+                                NotificationService.shared.haptic(.light)
+                                if nextTarget > 12 {
+                                    finish()
+                                }
+                            } else {
+                                wrongClicks += 1
+                                NotificationService.shared.haptic(.heavy)
+                            }
+                        }
+                }
+            }
+            .padding(.horizontal, 16)
+            Spacer()
+        }
+    }
+
+    private func finish() {
+        let totalSeconds = max(1, Int(Date().timeIntervalSince(startTime)) + 1)
+        var result = min(max(50000 / totalSeconds, 10), 100) - wrongClicks * 5
+        result = max(10, result)
+        score = result
+        finished = true
+    }
+
+    private func start() {
+        score = 0
+        finished = false
+        nextTarget = 1
+        wrongClicks = 0
+        numbers = Array(1...12).shuffled()
+        startTime = Date()
+        isPlaying = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        finished = false
+        nextTarget = 1
+        wrongClicks = 0
+    }
+}

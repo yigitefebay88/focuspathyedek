@@ -1,0 +1,38 @@
+{
+  "project_info": {
+    "project_number": "208111707825",
+    "project_id": "focuspathson",
+    "storage_bucket": "focuspathson.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:208111707825:android:d13578c70781486c726490",
+        "android_client_info": {
+          "package_name": "com.focuspath.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "208111707825-lr3hfub72hhppq2mod33dv08ragro9hl.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.focuspath.app",
+            "certificate_hash": "ce9b25853f7dbdfdde89898b0ec67e3483d767c2"
+          }
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDC_-s_Uui-R04UzQULLGM0yznWXFg2pXw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">FocusPath</string>
+    <string name="plan_today">Plan Today</string>
+    <string name="remember_tomorrow">Remember Tomorrow</string>
+    <string name="planning_title">DAILY CYCLE</string>
+    <string name="default_web_client_id">208111707825-5fr1genn4gdi6kptalfq6tv2i87pfffs.apps.googleusercontent.com</string>
+</resources>

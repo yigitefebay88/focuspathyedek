@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">FocusPath</string>
+    <string name="plan_today">आज योजना बनाएं</string>
+    <string name="remember_tomorrow">कल याद रखें</string>
+    <string name="planning_title">दैनिक चक्र</string>
+</resources>
