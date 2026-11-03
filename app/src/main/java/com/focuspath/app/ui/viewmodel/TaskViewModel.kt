@@ -1159,7 +1159,7 @@ class TaskViewModel @Inject constructor(
         if (rememberMe && !savedEmail.isNullOrBlank() && !savedPass.isNullOrBlank() && (current == null || current.isAnonymous)) {
             loginEmail(savedEmail, savedPass, true, {}, { err ->
                 android.util.Log.w("FocusPathAuth", "Auto login failed: $err")
-                Toast.makeText(application, err, Toast.LENGTH_LONG).show()
+                // Silently switch to local offline mode for smooth user experience
                 loginLocal(savedEmail, savedPass, false)
             })
         }
@@ -1498,20 +1498,6 @@ class TaskViewModel @Inject constructor(
         keyboardSoundId = soundPool?.load(application, R.raw.keyboard_tap, 1) ?: 0
         mouseSoundId = soundPool?.load(application, R.raw.mouse_click, 1) ?: 0
         dragonSoundId = soundPool?.load(application, R.raw.dragon_correct, 1) ?: 0
-        
-        try {
-            rainPlayer = MediaPlayer.create(application, R.raw.rain).apply {
-                isLooping = true
-                setVolume(0.45f, 0.45f)
-            }
-        } catch (e: Exception) {}
-
-        try {
-            fireplacePlayer = MediaPlayer.create(application, R.raw.fireplace).apply {
-                isLooping = true
-                setVolume(0.55f, 0.55f)
-            }
-        } catch (e: Exception) {}
     }
 
     fun toggleRain() {
@@ -1537,7 +1523,17 @@ class TaskViewModel @Inject constructor(
                 }
                 if (rainPlayer?.isPlaying == false) rainPlayer?.start()
             } else {
-                if (rainPlayer?.isPlaying == true) rainPlayer?.pause()
+                try {
+                    if (rainPlayer != null) {
+                        if (rainPlayer?.isPlaying == true) {
+                            rainPlayer?.stop()
+                        }
+                        rainPlayer?.release()
+                        rainPlayer = null
+                    }
+                } catch (e: Exception) {
+                    rainPlayer = null
+                }
             }
         } catch (e: Exception) {}
 
@@ -1551,7 +1547,17 @@ class TaskViewModel @Inject constructor(
                 }
                 if (fireplacePlayer?.isPlaying == false) fireplacePlayer?.start()
             } else {
-                if (fireplacePlayer?.isPlaying == true) fireplacePlayer?.pause()
+                try {
+                    if (fireplacePlayer != null) {
+                        if (fireplacePlayer?.isPlaying == true) {
+                            fireplacePlayer?.stop()
+                        }
+                        fireplacePlayer?.release()
+                        fireplacePlayer = null
+                    }
+                } catch (e: Exception) {
+                    fireplacePlayer = null
+                }
             }
         } catch (e: Exception) {}
     }

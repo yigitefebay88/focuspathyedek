@@ -234,7 +234,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     var showDirectChat by remember { mutableStateOf<String?>(null) }
     var isSortByPriority by rememberSaveable { mutableStateOf(false) }
     var showZenMode by rememberSaveable { mutableStateOf(false) }
-    var selectedFocusSound by rememberSaveable { mutableStateOf("rain") }
+    var selectedFocusSound by rememberSaveable { mutableStateOf("none") }
     var dailyFocus by rememberSaveable { mutableStateOf("") }
     
     val todayStats by vm.todayStats.collectAsState()
@@ -384,14 +384,16 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     val currentMonthName = SimpleDateFormat("MMMM yyyy", com.focuspath.app.util.AppLanguage.locale(currentLangCode)).format(Date())
 
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
-    LaunchedEffect(selectedFocusSound) {
+    LaunchedEffect(selectedFocusSound, vm.isRainEnabled.value) {
         mediaPlayer?.let { try { if (it.isPlaying) it.stop(); it.release() } catch (e: Exception) {} }
         mediaPlayer = null
         try {
-            val resId = context.resources.getIdentifier(selectedFocusSound, "raw", context.packageName)
-            if (resId != 0) {
-                val player = MediaPlayer.create(context, resId)
-                player?.let { it.isLooping = true; it.setVolume(0.7f, 0.7f); mediaPlayer = it; if (timerRunning) it.start() }
+            if (vm.isRainEnabled.value && selectedFocusSound.isNotBlank() && selectedFocusSound != "none") {
+                val resId = context.resources.getIdentifier(selectedFocusSound, "raw", context.packageName)
+                if (resId != 0) {
+                    val player = MediaPlayer.create(context, resId)
+                    player?.let { it.isLooping = true; it.setVolume(0.7f, 0.7f); mediaPlayer = it; if (timerRunning) it.start() }
+                }
             }
         } catch (e: Exception) {}
     }
@@ -1146,25 +1148,72 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                                 Column(modifier = Modifier.fillMaxSize()) {
                                     // Header
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Column {
-                                            Text(text = com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "AI ARAŞTIRMA & KÜTÜPHANE", "AI RESEARCH & LIBRARY"), style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
+                                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                                            Text(
+                                                text = com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "AI ARAŞTIRMA & KÜTÜPHANE", "AI RESEARCH & LIBRARY"),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(text = com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "⚡ 7/24 SINIRSIZ ODAK (MESAİ YOK)", "⚡ 24/7 UNLIMITED (NO SHIFTS)"), style = MaterialTheme.typography.labelSmall, color = AccentYellow, fontWeight = FontWeight.Black)
+                                                Text(
+                                                    text = com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "⚡ 7/24 SINIRSIZ ODAK", "⚡ 24/7 UNLIMITED"),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = AccentYellow,
+                                                    fontWeight = FontWeight.Black,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                                 if (vm.isAutoDndEnabled.value) {
-                                                    Spacer(Modifier.width(8.dp))
+                                                    Spacer(Modifier.width(6.dp))
                                                     Surface(color = AccentRed.copy(0.1f), shape = RoundedCornerShape(8.dp), border = BorderStroke(0.5.dp, AccentRed.copy(alpha = 0.5f))) {
                                                         Text("STRICT", modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp), color = AccentRed.copy(alpha = 0.8f), fontSize = 7.sp, fontWeight = FontWeight.Bold)
                                                     }
                                                 }
                                             }
                                         }
-                                        Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))) {
-                                            val displayTime = if (vm.isPomodoroMode.value) timeLeft else timeElapsed
-                                            val totalSecs = displayTime / 1000
-                                            val hrs = totalSecs / 3600; val mins = (totalSecs % 3600) / 60; val secs = totalSecs % 60
-                                            val timeText = if (hrs > 0) String.format(Locale.getDefault(), "%02d:%02d:%02d", hrs, mins, secs)
-                                                           else String.format(Locale.getDefault(), "%02d:%02d", mins, secs)
-                                            Text(text = timeText, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Surface(
+                                                onClick = { vm.toggleRain() },
+                                                color = if (vm.isRainEnabled.value) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.05f),
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.dp, if (vm.isRainEnabled.value) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.3f))
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                ) {
+                                                    Text("🌧️", fontSize = 12.sp)
+                                                    Text(
+                                                        text = if (vm.isRainEnabled.value) "AÇIK" else "KAPALI",
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (vm.isRainEnabled.value) MaterialTheme.colorScheme.primary else Color.Gray,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+
+                                            Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))) {
+                                                val displayTime = if (vm.isPomodoroMode.value) timeLeft else timeElapsed
+                                                val totalSecs = displayTime / 1000
+                                                val hrs = totalSecs / 3600; val mins = (totalSecs % 3600) / 60; val secs = totalSecs % 60
+                                                val timeText = if (hrs > 0) String.format(Locale.getDefault(), "%02d:%02d:%02d", hrs, mins, secs)
+                                                               else String.format(Locale.getDefault(), "%02d:%02d", mins, secs)
+                                                Text(
+                                                    text = timeText,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 14.sp,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
                                     }
                                     Spacer(Modifier.height(16.dp))
