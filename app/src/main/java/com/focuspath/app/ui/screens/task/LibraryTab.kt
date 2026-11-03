@@ -31,8 +31,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
@@ -403,6 +408,243 @@ fun BookDetailDialog(
     }
 }
 
+object PageFlipSoundPlayer {
+    private var soundPool: android.media.SoundPool? = null
+    private var soundId: Int = 0
+
+    fun play(context: Context) {
+        try {
+            if (soundPool == null) {
+                val attributes = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                soundPool = android.media.SoundPool.Builder()
+                    .setMaxStreams(5)
+                    .setAudioAttributes(attributes)
+                    .build()
+                soundId = soundPool?.load(context.applicationContext, com.focuspath.app.R.raw.page_flip, 1) ?: 0
+            }
+            if (soundPool != null && soundId != 0) {
+                soundPool?.play(soundId, 0.9f, 0.9f, 1, 0, 1f)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("PageFlipSound", "Error playing sound", e)
+        }
+    }
+}
+
+fun paginateText(text: String, charsPerPage: Int = 1200): List<String> {
+    if (text.isBlank()) return listOf("İçerik yüklenemedi.")
+    val pages = mutableListOf<String>()
+    var currentIndex = 0
+    while (currentIndex < text.length) {
+        val endIndex = (currentIndex + charsPerPage).coerceAtMost(text.length)
+        val breakIndex = if (endIndex < text.length) {
+            val spaceIndex = text.lastIndexOf(' ', endIndex)
+            val newlineIndex = text.lastIndexOf('\n', endIndex)
+            val bestBreak = maxOf(spaceIndex, newlineIndex)
+            if (bestBreak > currentIndex + (charsPerPage / 2)) bestBreak else endIndex
+        } else {
+            endIndex
+        }
+        val pageText = text.substring(currentIndex, breakIndex).trim()
+        if (pageText.isNotBlank()) {
+            pages.add(pageText)
+        }
+        currentIndex = breakIndex
+    }
+    return if (pages.isEmpty()) listOf(text) else pages
+}
+
+@Composable
+fun Book3DPageFlipper(
+    pageCount: Int,
+    currentPage: Int,
+    onPageChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    pageContent: @Composable (pageIndex: Int) -> Unit
+) {
+    if (pageCount <= 0) return
+
+    val pagerState = rememberPagerState(
+        initialPage = currentPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+    ) { pageCount }
+
+    val context = LocalContext.current
+    var isFirstLaunch by remember { mutableStateOf(true) }
+
+    LaunchedEffect(currentPage) {
+        if (pagerState.currentPage != currentPage && currentPage in 0 until pageCount) {
+            pagerState.animateScrollToPage(currentPage)
+        }
+    }
+
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage != currentPage) {
+            onPageChange(pagerState.currentPage)
+        }
+        if (isFirstLaunch) {
+            isFirstLaunch = false
+        } else {
+            PageFlipSoundPlayer.play(context)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF16161A))
+    ) {
+        // Book binder / spine center shadow
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(20.dp)
+                .align(Alignment.Center)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = 0.5f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.5f)
+                        )
+                    )
+                )
+        )
+
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { pageIndex ->
+            val pageOffset = (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
+            val absOffset = kotlin.math.abs(pageOffset)
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .graphicsLayer {
+                        // 3D Realistic Y-axis page rotation (page turn curl effect)
+                        rotationY = (pageOffset * -36f).coerceIn(-90f, 90f)
+
+                        // Pivot at book spine edge
+                        transformOrigin = if (pageOffset > 0) {
+                            TransformOrigin(0f, 0.5f)
+                        } else {
+                            TransformOrigin(1f, 0.5f)
+                        }
+
+                        cameraDistance = 16 * density
+
+                        val scale = 1f - (absOffset * 0.04f).coerceIn(0f, 0.08f)
+                        scaleX = scale
+                        scaleY = scale
+
+                        alpha = (1f - (absOffset * 0.4f)).coerceIn(0.4f, 1f)
+                    }
+                    .background(Color.White, shape = RoundedCornerShape(8.dp))
+            ) {
+                pageContent(pageIndex)
+
+                // Page fold shadow gradient overlay
+                if (absOffset > 0.01f) {
+                    val shadowAlpha = (absOffset * 0.45f).coerceIn(0f, 0.5f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = if (pageOffset > 0) {
+                                        listOf(
+                                            Color.Black.copy(alpha = shadowAlpha),
+                                            Color.Black.copy(alpha = shadowAlpha * 0.4f),
+                                            Color.Transparent
+                                        )
+                                    } else {
+                                        listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = shadowAlpha * 0.4f),
+                                            Color.Black.copy(alpha = shadowAlpha)
+                                        )
+                                    }
+                                )
+                            )
+                    )
+                }
+
+                // Paper inner edge texture & subtle gradient
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.02f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.04f)
+                                )
+                            )
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PdfPageImage(
+    filePath: String,
+    pageIndex: Int,
+    modifier: Modifier = Modifier
+) {
+    var bitmap by remember(filePath, pageIndex) { mutableStateOf<Bitmap?>(null) }
+    var isLoading by remember(filePath, pageIndex) { mutableStateOf(true) }
+
+    LaunchedEffect(filePath, pageIndex) {
+        withContext(Dispatchers.IO) {
+            try {
+                val pfd = ParcelFileDescriptor.open(
+                    java.io.File(filePath),
+                    ParcelFileDescriptor.MODE_READ_ONLY
+                )
+                PdfRenderer(pfd).use { renderer ->
+                    if (pageIndex in 0 until renderer.pageCount) {
+                        renderer.openPage(pageIndex).use { page ->
+                            val width = page.width
+                            val height = page.height
+                            val scale = 2
+                            val bmp = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
+                            bmp.eraseColor(android.graphics.Color.WHITE)
+                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            bitmap = bmp
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("PdfReader", "Error rendering page $pageIndex", e)
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (isLoading) {
+            CircularProgressIndicator(modifier = Modifier.size(36.dp))
+        } else {
+            bitmap?.let { bmp ->
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Sayfa ${pageIndex + 1}",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun BookReaderView(
     book: BookEntity,
@@ -411,33 +653,34 @@ fun BookReaderView(
     onDismiss: () -> Unit
 ) {
     var currentPage by rememberSaveable { mutableStateOf(book.currentPage) }
-    val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
 
     Scaffold(
         topBar = {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.ArrowBack, null)
                 }
-                Text(
-                    book.title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                if (book.totalPages > 0) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "${currentPage + 1}/${book.totalPages}",
-                        fontSize = 12.sp,
-                        color = Color.Gray,
-                        modifier = Modifier.padding(end = 4.dp)
+                        book.title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    if (book.author.isNotBlank()) {
+                        Text(
+                            book.author,
+                            fontSize = 11.sp,
+                            color = Color.Gray,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 IconButton(onClick = { vm.shareBookFile(book, context) }) {
                     Icon(
@@ -459,7 +702,7 @@ fun BookReaderView(
         }
     ) { inner ->
         Box(modifier = Modifier.padding(inner).fillMaxSize()) {
-            when (book.fileType) {
+            when (book.fileType.uppercase()) {
                 "PDF" -> PdfReaderView(
                     filePath = book.filePath,
                     currentPage = currentPage,
@@ -468,8 +711,23 @@ fun BookReaderView(
                         vm.updateReadingProgress(book.id, page)
                     }
                 )
-                "TXT" -> TxtReaderView(filePath = book.filePath)
-                "EPUB" -> EpubReaderView(filePath = book.filePath, book = book)
+                "TXT" -> TxtReaderView(
+                    filePath = book.filePath,
+                    currentPage = currentPage,
+                    onPageChange = { page ->
+                        currentPage = page
+                        vm.updateReadingProgress(book.id, page)
+                    }
+                )
+                "EPUB" -> EpubReaderView(
+                    filePath = book.filePath,
+                    book = book,
+                    currentPage = currentPage,
+                    onPageChange = { page ->
+                        currentPage = page
+                        vm.updateReadingProgress(book.id, page)
+                    }
+                )
                 else -> Text(
                     if (isEnglish) "Unsupported format" else "Desteklenmeyen format",
                     color = Color.Gray,
@@ -486,10 +744,7 @@ fun PdfReaderView(
     currentPage: Int,
     onPageChange: (Int) -> Unit
 ) {
-    val context = LocalContext.current
     var totalPages by remember { mutableStateOf(0) }
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(filePath) {
         withContext(Dispatchers.IO) {
@@ -507,138 +762,178 @@ fun PdfReaderView(
         }
     }
 
-    LaunchedEffect(currentPage, totalPages) {
-        if (totalPages > 0 && currentPage in 0 until totalPages) {
-            isLoading = true
-            withContext(Dispatchers.IO) {
-                try {
-                    val pfd = ParcelFileDescriptor.open(
-                        java.io.File(filePath),
-                        ParcelFileDescriptor.MODE_READ_ONLY
-                    )
-                    PdfRenderer(pfd).use { renderer ->
-                        renderer.openPage(currentPage).use { page ->
-                            val width = page.width
-                            val height = page.height
-                            val scale = 2
-                            val bmp = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
-                            bmp.eraseColor(android.graphics.Color.WHITE)
-                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                            bitmap = bmp
-                        }
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.e("PdfReader", "Error rendering page", e)
-                } finally {
-                    isLoading = false
-                }
-            }
+    if (totalPages <= 0) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
         }
+        return
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator()
-            } else {
-                bitmap?.let { bmp ->
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Page ${currentPage + 1}",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
-                }
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Book3DPageFlipper(
+                pageCount = totalPages,
+                currentPage = currentPage,
+                onPageChange = onPageChange
+            ) { pageIndex ->
+                PdfPageImage(filePath = filePath, pageIndex = pageIndex)
             }
         }
 
-        if (totalPages > 0) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { if (currentPage > 0) onPageChange(currentPage - 1) },
+                enabled = currentPage > 0
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
+                Icon(
+                    Icons.Default.ArrowBack,
+                    contentDescription = "Önceki Sayfa",
+                    tint = if (currentPage > 0) MaterialTheme.colorScheme.primary else Color.Gray
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+            ) {
+                Text(
+                    "${currentPage + 1} / $totalPages",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    BouncyScaleButton(
-                        onClick = { if (currentPage > 0) onPageChange(currentPage - 1) },
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Icon(
-                            Icons.Default.ArrowBack,
-                            "Önceki sayfa",
-                            tint = Color.Black,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                ) {
-                    Text(
-                        "${currentPage + 1} / $totalPages",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    BouncyScaleButton(
-                        onClick = { if (currentPage < totalPages - 1) onPageChange(currentPage + 1) },
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Icon(
-                            Icons.Default.ArrowForward,
-                            "Sonraki sayfa",
-                            tint = Color.Black,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+            }
+
+            IconButton(
+                onClick = { if (currentPage < totalPages - 1) onPageChange(currentPage + 1) },
+                enabled = currentPage < totalPages - 1
+            ) {
+                Icon(
+                    Icons.Default.ArrowForward,
+                    contentDescription = "Sonraki Sayfa",
+                    tint = if (currentPage < totalPages - 1) MaterialTheme.colorScheme.primary else Color.Gray
+                )
             }
         }
     }
 }
 
 @Composable
-fun TxtReaderView(filePath: String) {
-    val scrollState = rememberScrollState()
+fun TxtReaderView(
+    filePath: String,
+    currentPage: Int = 0,
+    onPageChange: (Int) -> Unit = {}
+) {
     var text by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(filePath) {
         withContext(Dispatchers.IO) {
             try { text = java.io.File(filePath).readText() } catch (e: Exception) {}
+            isLoading = false
         }
     }
 
+    if (isLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    val pages = remember(text) { paginateText(text) }
+    val pageCount = pages.size
+
     Column(modifier = Modifier.fillMaxSize()) {
-        Text(
-            text = text,
-            modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(12.dp),
-            fontSize = 14.sp,
-            lineHeight = 22.sp,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Book3DPageFlipper(
+                pageCount = pageCount,
+                currentPage = currentPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)),
+                onPageChange = onPageChange
+            ) { pageIndex ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp)
+                ) {
+                    Text(
+                        text = pages.getOrElse(pageIndex) { "" },
+                        fontSize = 15.sp,
+                        lineHeight = 24.sp,
+                        color = Color(0xFF2B2B2B),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+
+        if (pageCount > 0) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { if (currentPage > 0) onPageChange(currentPage - 1) },
+                    enabled = currentPage > 0
+                ) {
+                    Icon(
+                        Icons.Default.ArrowBack,
+                        contentDescription = "Önceki Sayfa",
+                        tint = if (currentPage > 0) MaterialTheme.colorScheme.primary else Color.Gray
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                ) {
+                    Text(
+                        "${currentPage + 1} / $pageCount",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = { if (currentPage < pageCount - 1) onPageChange(currentPage + 1) },
+                    enabled = currentPage < pageCount - 1
+                ) {
+                    Icon(
+                        Icons.Default.ArrowForward,
+                        contentDescription = "Sonraki Sayfa",
+                        tint = if (currentPage < pageCount - 1) MaterialTheme.colorScheme.primary else Color.Gray
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
-fun EpubReaderView(filePath: String, book: BookEntity) {
-    val scrollState = rememberScrollState()
+fun EpubReaderView(
+    filePath: String,
+    book: BookEntity,
+    currentPage: Int = 0,
+    onPageChange: (Int) -> Unit = {}
+) {
     var text by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(filePath) {
         withContext(Dispatchers.IO) {
@@ -657,17 +952,89 @@ fun EpubReaderView(filePath: String, book: BookEntity) {
                 }
                 text = sb.toString()
             } catch (e: Exception) {}
+            isLoading = false
         }
     }
 
+    if (isLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    val pages = remember(text) { paginateText(text) }
+    val pageCount = pages.size
+
     Column(modifier = Modifier.fillMaxSize()) {
-        Text(
-            text = text,
-            modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(12.dp),
-            fontSize = 14.sp,
-            lineHeight = 22.sp,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Book3DPageFlipper(
+                pageCount = pageCount,
+                currentPage = currentPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)),
+                onPageChange = onPageChange
+            ) { pageIndex ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp)
+                ) {
+                    Text(
+                        text = pages.getOrElse(pageIndex) { "" },
+                        fontSize = 15.sp,
+                        lineHeight = 24.sp,
+                        color = Color(0xFF2B2B2B),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+
+        if (pageCount > 0) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { if (currentPage > 0) onPageChange(currentPage - 1) },
+                    enabled = currentPage > 0
+                ) {
+                    Icon(
+                        Icons.Default.ArrowBack,
+                        contentDescription = "Önceki Sayfa",
+                        tint = if (currentPage > 0) MaterialTheme.colorScheme.primary else Color.Gray
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                ) {
+                    Text(
+                        "${currentPage + 1} / $pageCount",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = { if (currentPage < pageCount - 1) onPageChange(currentPage + 1) },
+                    enabled = currentPage < pageCount - 1
+                ) {
+                    Icon(
+                        Icons.Default.ArrowForward,
+                        contentDescription = "Sonraki Sayfa",
+                        tint = if (currentPage < pageCount - 1) MaterialTheme.colorScheme.primary else Color.Gray
+                    )
+                }
+            }
+        }
     }
 }
 
