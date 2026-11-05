@@ -178,6 +178,8 @@ class TaskViewModel @Inject constructor(
     val currentLibraryRoomId = mutableStateOf(normalizeLibraryRoomId(prefs.getString("LIBRARY_ROOM_ID", DEFAULT_LIBRARY_ROOM_ID) ?: DEFAULT_LIBRARY_ROOM_ID))
     private val _libraryRoomCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     val libraryRoomCounts: StateFlow<Map<String, Int>> = _libraryRoomCounts
+    private val _librarySubRoomCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val librarySubRoomCounts: StateFlow<Map<String, Int>> = _librarySubRoomCounts
     private var lastLibrarySnapshot: com.google.firebase.firestore.QuerySnapshot? = null
     private var libraryRoomRegistration: com.google.firebase.firestore.ListenerRegistration? = null
     private var libraryRoomHeartbeatJob: kotlinx.coroutines.Job? = null
@@ -1777,10 +1779,18 @@ class TaskViewModel @Inject constructor(
     }
 
     fun joinLibraryRoom() {
-        val identity = libraryIdentity()
-        if (identity.isBlank()) return
+        var identity = libraryIdentity()
+        if (identity.isBlank()) {
+            loginLocal("", "", false)
+            identity = libraryIdentity()
+        }
+        if (identity.isBlank()) {
+            libraryRoomError.value = if (isEnglishState) "Could not start a library session. Try again." else "Kütüphane oturumu başlatılamadı. Tekrar deneyin."
+            return
+        }
         if (currentLibraryRoomId.value !in LIBRARY_ROOM_IDS) {
             currentLibraryRoomId.value = DEFAULT_LIBRARY_ROOM_ID
+            prefs.edit().putString("LIBRARY_ROOM_ID", DEFAULT_LIBRARY_ROOM_ID).apply()
         }
         isInLibraryRoom.value = true
         if (libraryRoomJoinedAt == 0L) libraryRoomJoinedAt = System.currentTimeMillis()
@@ -1892,10 +1902,11 @@ class TaskViewModel @Inject constructor(
                 if (isMe && !inRoomState) return@forEach
 
                 if (!liveMembersMap.containsKey(email)) {
-                    // Distribute real users across planets deterministically by email hash
-                    val planetIdx = kotlin.math.abs(email.hashCode()) % LIBRARY_PLANETS.size
-                    val assignedPlanet = LIBRARY_PLANETS[planetIdx].id
-                    val assignedRoom = "${assignedPlanet}_1"
+                    // Distribute real users across planets and rooms deterministically by email hash
+                    val hash = kotlin.math.abs(email.hashCode())
+                    val assignedPlanet = LIBRARY_PLANETS[hash % LIBRARY_PLANETS.size].id
+                    val assignedSubRoom = (hash / LIBRARY_PLANETS.size) % ROOMS_PER_PLANET + 1
+                    val assignedRoom = "${assignedPlanet}_$assignedSubRoom"
 
                     liveMembersMap[email] = LibraryRoomMember(
                         email = email,
@@ -1924,12 +1935,16 @@ class TaskViewModel @Inject constructor(
         }
         _libraryRoomCounts.value = counts
 
-        // Filter members specifically for the selected planet / room
+        // Filter members strictly for the selected sub-room (rooms on the same planet are separate)
         val currentRoom = currentLibraryRoomId.value
         val currentPlanet = currentRoom.substringBefore("_")
-        
-        val roomMembers = allVisible.filter { 
-            (it.isMe && inRoomState) || it.roomId.startsWith("${currentPlanet}_") || it.roomId == currentPlanet || it.roomId == currentRoom 
+
+        _librarySubRoomCounts.value = libraryRoomsForPlanet(currentPlanet).associate { room ->
+            room.id to allVisible.count { it.roomId == room.id && (!it.isMe || inRoomState) }
+        }
+
+        val roomMembers = allVisible.filter {
+            it.roomId == currentRoom && (!it.isMe || inRoomState)
         }
 
         val sorted = roomMembers.sortedWith(
@@ -2952,7 +2967,13 @@ class TaskViewModel @Inject constructor(
     fun loginLocal(email: String, pass: String, saveCredentials: Boolean) {
         val cleanEmail = email.trim().lowercase().ifBlank {
             val saved = prefs.getString("saved_email", null)
-            if (!saved.isNullOrBlank()) saved else "user_${(1000..9999).random()}@focuspath.app"
+            if (!saved.isNullOrBlank()) saved
+            else {
+                val existing = prefs.getString("guest_email", null)
+                existing ?: ("misafir_" + java.util.UUID.randomUUID().toString().substring(0, 8) + "@focuspath.app").also {
+                    prefs.edit().putString("guest_email", it).apply()
+                }
+            }
         }
         if (saveCredentials) {
             prefs.edit().apply {
@@ -2966,6 +2987,10 @@ class TaskViewModel @Inject constructor(
         userEmail.value = cleanEmail
         val nameFromEmail = cleanEmail.split("@").getOrNull(0) ?: "User"
         userName.value = prefs.getString("user_name", nameFromEmail) ?: nameFromEmail
+        if (cleanEmail.startsWith("misafir_") && (userName.value.isBlank() || userName.value == nameFromEmail || userName.value == "User")) {
+            val n = nameFromEmail.removePrefix("misafir_")
+            userName.value = "Misafir-$n"
+        }
         userPhotoUrl.value = prefs.getString("user_photo_url", null)
         
         // Sync local states used in combine/flows
@@ -3985,8 +4010,57 @@ class TaskViewModel @Inject constructor(
         isVisualSearching.value = false
     }
 
+    private suspend fun downloadEpubBook(book: InternetBookResult, context: Context): com.focuspath.app.core.data.local.BookEntity? {
+        return try {
+            val client = okhttp3.OkHttpClient.Builder()
+                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+            val request = okhttp3.Request.Builder()
+                .url(book.epubDownloadLink)
+                .get()
+                .addHeader("User-Agent", "Mozilla/5.0")
+                .build()
+            val response = client.newCall(request).execute()
+            if (!response.isSuccessful) { response.close(); return null }
+            val booksDir = java.io.File(context.filesDir, "books").apply { mkdirs() }
+            val safeName = book.title.replace(Regex("[^a-zA-Z0-9]"), "_").take(40)
+            val destFile = java.io.File(booksDir, "internet_${System.currentTimeMillis()}_$safeName.epub")
+            response.body!!.byteStream().use { input ->
+                java.io.FileOutputStream(destFile).use { output -> input.copyTo(output) }
+            }
+            response.close()
+            val firstBytes = ByteArray(2)
+            destFile.inputStream().use { it.read(firstBytes) }
+            if (!String(firstBytes, Charsets.US_ASCII).startsWith("PK") || destFile.length() < 1000) {
+                destFile.delete()
+                return null
+            }
+            isExtractingText.value = true
+            val textContent = extractText(destFile, "EPUB")
+            isExtractingText.value = false
+            val entity = com.focuspath.app.core.data.local.BookEntity(
+                title = book.title,
+                author = book.authors,
+                filePath = destFile.absolutePath,
+                fileType = "EPUB",
+                fileSize = destFile.length(),
+                totalPages = 0,
+                category = book.categories,
+                textContent = textContent?.take(50000)
+            )
+            bookDao.insertBook(entity)
+            entity
+        } catch (e: Exception) {
+            isExtractingText.value = false
+            android.util.Log.e("Library", "EPUB download error", e)
+            null
+        }
+    }
+
     fun downloadInternetBook(book: InternetBookResult, context: Context) {
-        if (book.pdfDownloadLink.isBlank() && book.previewLink.isBlank()) return
+        if (book.pdfDownloadLink.isBlank() && book.epubDownloadLink.isBlank() && book.previewLink.isBlank()) return
         viewModelScope.launch {
             isDownloadingBook.value = true
             downloadProgress.value = 0
@@ -3994,6 +4068,10 @@ class TaskViewModel @Inject constructor(
             downloadFallbackUrl.value = ""
             try {
                 val entity = withContext(Dispatchers.IO) {
+                    if (book.epubDownloadLink.isNotBlank()) {
+                        val epubEntity = downloadEpubBook(book, context)
+                        if (epubEntity != null) return@withContext epubEntity
+                    }
                     val ia = book.pdfDownloadLink.substringAfterLast("/")
                     android.util.Log.d("Library", "IA identifier: $ia")
 
@@ -4370,7 +4448,7 @@ val LIBRARY_ROOM_IDS: Set<String> = LIBRARY_ROOMS.map { it.id }.toSet()
 val DEFAULT_LIBRARY_ROOM_ID = "dunya_1"
 
 fun normalizeLibraryRoomId(roomId: String): String {
-    if (roomId.contains("_")) return roomId
+    if (roomId.contains("_") && roomId in LIBRARY_ROOM_IDS) return roomId
     return if (LIBRARY_PLANETS.any { it.id == roomId }) "${roomId}_1" else DEFAULT_LIBRARY_ROOM_ID
 }
 

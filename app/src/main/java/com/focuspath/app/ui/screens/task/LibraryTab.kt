@@ -38,6 +38,27 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
@@ -463,134 +484,379 @@ fun Book3DPageFlipper(
     currentPage: Int,
     onPageChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    soundEnabled: Boolean = true,
+    nightMode: Boolean = false,
+    isRtl: Boolean = false,
     pageContent: @Composable (pageIndex: Int) -> Unit
 ) {
     if (pageCount <= 0) return
 
-    val pagerState = rememberPagerState(
-        initialPage = currentPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-    ) { pageCount }
-
     val context = LocalContext.current
-    var isFirstLaunch by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(currentPage) {
-        if (pagerState.currentPage != currentPage && currentPage in 0 until pageCount) {
-            pagerState.animateScrollToPage(currentPage)
+    val clampedInitial = currentPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+    var shownPage by remember { mutableIntStateOf(clampedInitial) }
+
+    var flipActive by remember { mutableStateOf(false) }
+    var flipFrom by remember { mutableIntStateOf(0) }
+    var flipTo by remember { mutableIntStateOf(0) }
+    var flipForward by remember { mutableStateOf(true) }
+    var flipManual by remember { mutableStateOf(false) }
+    val flipProgress = remember { Animatable(0f) }
+    val zoomAnim = remember { Animatable(1f) }
+    var panOffset by remember { mutableStateOf(Offset.Zero) }
+
+    fun notifyChange(page: Int) { if (page != currentPage) onPageChange(page) }
+
+    fun beginFlip(target: Int, forward: Boolean) {
+        if (flipActive || target !in 0 until pageCount) return
+        flipFrom = shownPage
+        flipTo = target
+        flipForward = forward
+        flipManual = false
+        flipActive = true
+        if (soundEnabled) PageFlipSoundPlayer.play(context)
+        scope.launch {
+            flipProgress.snapTo(0f)
+            flipProgress.animateTo(1f, tween(440, easing = FastOutSlowInEasing))
+            shownPage = target
+            flipActive = false
+            flipProgress.snapTo(0f)
+            notifyChange(target)
         }
     }
 
-    LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage != currentPage) {
-            onPageChange(pagerState.currentPage)
-        }
-        if (isFirstLaunch) {
-            isFirstLaunch = false
+    suspend fun settleFlip(complete: Boolean) {
+        if (complete) {
+            flipProgress.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
+            shownPage = flipTo
         } else {
-            PageFlipSoundPlayer.play(context)
+            flipProgress.animateTo(0f, tween(200, easing = FastOutSlowInEasing))
+        }
+        val finalPage = flipTo
+        flipActive = false
+        flipManual = false
+        flipProgress.snapTo(0f)
+        if (complete) notifyChange(finalPage)
+    }
+
+    LaunchedEffect(currentPage) {
+        if (!flipActive && currentPage != shownPage && currentPage in 0 until pageCount) {
+            beginFlip(currentPage, forward = currentPage > shownPage)
+        }
+    }
+
+    val pageBackground = if (nightMode) Color(0xFF1A1A2E) else Color(0xFF16161A)
+    val nightOverlay = Color(0xFF1A1A2E).copy(alpha = 0.72f)
+    val paperBack = Color(0xFFEFE7D8)
+
+    @Composable
+    fun PageLayer(pageIndex: Int) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().background(Color.White)) { pageContent(pageIndex) }
+            if (nightMode) Box(Modifier.fillMaxSize().background(nightOverlay))
         }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF16161A))
-    ) {
-        // Book binder / spine center shadow
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(20.dp)
-                .align(Alignment.Center)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Black.copy(alpha = 0.5f),
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.5f)
-                        )
-                    )
-                )
-        )
-
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize()
-        ) { pageIndex ->
-            val pageOffset = (pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction
-            val absOffset = kotlin.math.abs(pageOffset)
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                    .graphicsLayer {
-                        // 3D Realistic Y-axis page rotation (page turn curl effect)
-                        rotationY = (pageOffset * -36f).coerceIn(-90f, 90f)
-
-                        // Pivot at book spine edge
-                        transformOrigin = if (pageOffset > 0) {
-                            TransformOrigin(0f, 0.5f)
-                        } else {
-                            TransformOrigin(1f, 0.5f)
+            .background(pageBackground)
+            .pointerInput(pageCount, isRtl) {
+                detectTapGestures(
+                    onDoubleTap = { offset ->
+                        scope.launch {
+                            if (zoomAnim.value > 1.01f) {
+                                panOffset = Offset.Zero
+                                zoomAnim.animateTo(1f, tween(250, easing = FastOutSlowInEasing))
+                            } else {
+                                zoomAnim.animateTo(2.5f, tween(250, easing = FastOutSlowInEasing))
+                            }
                         }
-
-                        cameraDistance = 16 * density
-
-                        val scale = 1f - (absOffset * 0.04f).coerceIn(0f, 0.08f)
-                        scaleX = scale
-                        scaleY = scale
-
-                        alpha = (1f - (absOffset * 0.4f)).coerceIn(0.4f, 1f)
+                    },
+                    onTap = { offset ->
+                        if (zoomAnim.value <= 1.01f) {
+                            val w = size.width.toFloat()
+                            val nextFromRight = offset.x > w * 0.62f
+                            val nextFromLeft = offset.x < w * 0.38f
+                            if (nextFromRight || nextFromLeft) {
+                                val wantNext = nextFromRight != isRtl
+                                if (wantNext) beginFlip(shownPage + 1, forward = !isRtl)
+                                else beginFlip(shownPage - 1, forward = isRtl)
+                            }
+                        }
                     }
-                    .background(Color.White, shape = RoundedCornerShape(8.dp))
-            ) {
-                pageContent(pageIndex)
-
-                // Page fold shadow gradient overlay
-                if (absOffset > 0.01f) {
-                    val shadowAlpha = (absOffset * 0.45f).coerceIn(0f, 0.5f)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = if (pageOffset > 0) {
-                                        listOf(
-                                            Color.Black.copy(alpha = shadowAlpha),
-                                            Color.Black.copy(alpha = shadowAlpha * 0.4f),
-                                            Color.Transparent
-                                        )
-                                    } else {
-                                        listOf(
-                                            Color.Transparent,
-                                            Color.Black.copy(alpha = shadowAlpha * 0.4f),
-                                            Color.Black.copy(alpha = shadowAlpha)
-                                        )
-                                    }
-                                )
-                            )
-                    )
-                }
-
-                // Paper inner edge texture & subtle gradient
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Black.copy(alpha = 0.02f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.04f)
-                                )
-                            )
-                        )
                 )
             }
+            .pointerInput(pageCount, isRtl) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var dragging = false
+                    var accumulated = 0f
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.isEmpty()) break
+                        if (pressed.size >= 2) {
+                            val z = event.calculateZoom()
+                            if (z != 1f) {
+                                val newZoom = (zoomAnim.value * z).coerceIn(1f, 4f)
+                                scope.launch { zoomAnim.snapTo(newZoom) }
+                            }
+                            val pan = event.calculatePan()
+                            val zx = zoomAnim.value
+                            if (zx > 1.01f) {
+                                val w = size.width.toFloat() * zx
+                                val h = size.height.toFloat() * zx
+                                val maxX = ((w - size.width) / 2f).coerceAtLeast(0f)
+                                val maxY = ((h - size.height) / 2f).coerceAtLeast(0f)
+                                val nx = (panOffset.x + pan.x).coerceIn(-maxX, maxX)
+                                val ny = (panOffset.y + pan.y).coerceIn(-maxY, maxY)
+                                panOffset = Offset(nx, ny)
+                            }
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } else {
+                            val change = pressed.first()
+                            if (zoomAnim.value > 1.01f) {
+                                val dx = change.positionChange().x
+                                val dy = change.positionChange().y
+                                val w = size.width.toFloat() * zoomAnim.value
+                                val h = size.height.toFloat() * zoomAnim.value
+                                val maxX = ((w - size.width) / 2f).coerceAtLeast(0f)
+                                val maxY = ((h - size.height) / 2f).coerceAtLeast(0f)
+                                panOffset = Offset(
+                                    (panOffset.x + dx).coerceIn(-maxX, maxX),
+                                    (panOffset.y + dy).coerceIn(-maxY, maxY)
+                                )
+                                if (change.positionChanged()) change.consume()
+                            } else {
+                                val dx = change.positionChange().x
+                                accumulated += dx
+                                if (!dragging && kotlin.math.abs(accumulated) > viewConfiguration.touchSlop * 2f) {
+                                    dragging = true
+                                    val forward = (accumulated < 0f) != isRtl
+                                    val target = if (forward) shownPage + 1 else shownPage - 1
+                                    if (target in 0 until pageCount) {
+                                        flipFrom = shownPage
+                                        flipTo = target
+                                        flipForward = forward
+                                        flipManual = true
+                                        flipActive = true
+                                        if (soundEnabled) PageFlipSoundPlayer.play(context)
+                                        scope.launch { flipProgress.snapTo(0f) }
+                                    } else {
+                                        dragging = false
+                                    }
+                                }
+                                if (dragging && flipActive && flipManual) {
+                                    val delta = (if (flipForward) -dx else dx) / size.width
+                                    val next = (flipProgress.value + delta).coerceIn(0f, 1f)
+                                    scope.launch { flipProgress.snapTo(next) }
+                                    if (change.positionChanged()) change.consume()
+                                }
+                            }
+                        }
+                    } while (true)
+                    if (dragging && flipActive && flipManual) {
+                        val complete = flipProgress.value > 0.35f
+                        scope.launch { settleFlip(complete) }
+                    }
+                }
+            }
+    ) {
+        val zoom = zoomAnim.value
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = zoom
+                    scaleY = zoom
+                    translationX = panOffset.x
+                    translationY = panOffset.y
+                }
+        ) {
+            val basePageIndex = if (flipActive) (if (flipForward) flipTo else flipFrom) else shownPage
+            val leafPageIndex = if (flipForward) flipFrom else flipTo
+
+            PageLayer(basePageIndex)
+
+            if (flipActive) {
+                val dir = if (flipForward) 1f else -1f
+                val p = flipProgress.value
+                val lift = kotlin.math.sin(Math.PI * p).toFloat()
+
+                var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .onSizeChanged { canvasSize = it }
+                ) {
+                    val w = canvasSize.width.toFloat()
+                    val h = canvasSize.height.toFloat()
+                    if (w > 0f && h > 0f) {
+                        val pxPerDp = LocalDensity.current.density
+                        val spineX = if (dir > 0) 0f else w
+                        val freeX = w - spineX
+                        val fx = freeX + (spineX - freeX) * p
+                        val bulge = 8f * pxPerDp + 26f * pxPerDp * lift
+                        fun foldX(u: Float): Float = fx - dir * bulge * 2f * u * (1f - u)
+
+                        val flatPath = Path().apply {
+                            moveTo(spineX, 0f)
+                            lineTo(foldX(0f), 0f)
+                            var i = 1
+                            while (i <= 30) { val u = i / 30f; lineTo(foldX(u), h * u); i++ }
+                            lineTo(spineX, h)
+                            close()
+                        }
+                        val crescentPath = Path().apply {
+                            moveTo(foldX(0f), 0f)
+                            var i = 1
+                            while (i <= 30) { val u = i / 30f; lineTo(foldX(u), h * u); i++ }
+                            lineTo(2f * foldX(1f) - w, h)
+                            var j = 30
+                            while (j >= 0) { val u = j / 30f; lineTo(2f * foldX(u) - w, h * u); j-- }
+                            close()
+                        }
+                        val baseShadowPath = Path().apply {
+                            moveTo(foldX(0f), 0f)
+                            var i = 1
+                            while (i <= 30) { val u = i / 30f; lineTo(foldX(u), h * u); i++ }
+                            lineTo(freeX, h)
+                            lineTo(freeX, 0f)
+                            close()
+                        }
+
+                        val midX = foldX(0.5f)
+
+                        Canvas(Modifier.fillMaxSize()) {
+                            drawPath(
+                                baseShadowPath,
+                                Brush.horizontalGradient(
+                                    listOf(Color.Black.copy(alpha = 0.32f * lift), Color.Transparent),
+                                    startX = midX,
+                                    endX = midX + dir * 70f * pxPerDp
+                                )
+                            )
+                        }
+
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .drawWithContent {
+                                    clipPath(flatPath) { this@drawWithContent.drawContent() }
+                                    drawPath(
+                                        flatPath,
+                                        Brush.horizontalGradient(
+                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.20f * lift)),
+                                            startX = midX - dir * 110f * pxPerDp,
+                                            endX = midX + dir * 4f * pxPerDp
+                                        )
+                                    )
+                                }
+                        ) { PageLayer(leafPageIndex) }
+
+                        val mirrorAxis = (fx - dir * bulge * 0.25f) / w
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .drawWithContent {
+                                    clipPath(crescentPath) { this@drawWithContent.drawContent() }
+                                    drawPath(crescentPath, paperBack.copy(alpha = 0.55f))
+                                    drawPath(
+                                        crescentPath,
+                                        Brush.horizontalGradient(
+                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.34f * lift)),
+                                            startX = midX - dir * 80f * pxPerDp,
+                                            endX = midX
+                                        )
+                                    )
+                                }
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = -1f
+                                        transformOrigin = TransformOrigin(mirrorAxis, 0.5f)
+                                        cameraDistance = 24f * density
+                                    }
+                            ) { PageLayer(leafPageIndex) }
+                        }
+                    }
+                }
+            }
         }
+
+        PageProgressBar(
+            fraction = (shownPage + 1f) / pageCount,
+            isRtl = isRtl,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp)
+        )
+        PageProgressBar(
+            fraction = (shownPage + 1f) / pageCount,
+            isRtl = isRtl,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+        )
     }
 }
+
+@Composable
+private fun PageProgressBar(fraction: Float, isRtl: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth(0.9f)
+            .height(3.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(Color.White.copy(alpha = 0.12f))
+    ) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(fraction.coerceIn(0.02f, 1f))
+                .align(if (isRtl) Alignment.CenterEnd else Alignment.CenterStart)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.primary)
+        )
+    }
+}
+
+/** Rendered PDF pages are cached so page flips are instant (no spinner on every turn). */
+private object PdfPageBitmapCache {
+    private val cache = object : android.util.LruCache<String, Bitmap>(96 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    fun get(key: String): Bitmap? = cache.get(key)
+    fun put(key: String, bmp: Bitmap) { cache.put(key, bmp) }
+}
+
+private suspend fun renderPdfPageCached(filePath: String, pageIndex: Int, targetWidthPx: Int): Bitmap? =
+    withContext(Dispatchers.IO) {
+        val key = "$filePath#$pageIndex"
+        PdfPageBitmapCache.get(key)?.let { return@withContext it }
+        try {
+            val pfd = ParcelFileDescriptor.open(java.io.File(filePath), ParcelFileDescriptor.MODE_READ_ONLY)
+            PdfRenderer(pfd).use { renderer ->
+                if (pageIndex !in 0 until renderer.pageCount) return@withContext null
+                renderer.openPage(pageIndex).use { page ->
+                    val scale = (targetWidthPx.toFloat() / page.width.coerceAtLeast(1)).coerceIn(1f, 2f)
+                    val bmp = Bitmap.createBitmap(
+                        (page.width * scale).toInt().coerceAtLeast(1),
+                        (page.height * scale).toInt().coerceAtLeast(1),
+                        Bitmap.Config.ARGB_8888
+                    )
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    PdfPageBitmapCache.put(key, bmp)
+                    bmp
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("PdfReader", "Error rendering page $pageIndex", e)
+            null
+        }
+    }
 
 @Composable
 fun PdfPageImage(
@@ -598,35 +864,20 @@ fun PdfPageImage(
     pageIndex: Int,
     modifier: Modifier = Modifier
 ) {
-    var bitmap by remember(filePath, pageIndex) { mutableStateOf<Bitmap?>(null) }
-    var isLoading by remember(filePath, pageIndex) { mutableStateOf(true) }
+    val key = "$filePath#$pageIndex"
+    var bitmap by remember(key) { mutableStateOf(PdfPageBitmapCache.get(key)) }
+    var isLoading by remember(key) { mutableStateOf(bitmap == null) }
+    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.coerceAtLeast(240)
+    val targetWidthPx = screenW * 3 / 2
 
     LaunchedEffect(filePath, pageIndex) {
-        withContext(Dispatchers.IO) {
-            try {
-                val pfd = ParcelFileDescriptor.open(
-                    java.io.File(filePath),
-                    ParcelFileDescriptor.MODE_READ_ONLY
-                )
-                PdfRenderer(pfd).use { renderer ->
-                    if (pageIndex in 0 until renderer.pageCount) {
-                        renderer.openPage(pageIndex).use { page ->
-                            val width = page.width
-                            val height = page.height
-                            val scale = 2
-                            val bmp = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
-                            bmp.eraseColor(android.graphics.Color.WHITE)
-                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                            bitmap = bmp
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("PdfReader", "Error rendering page $pageIndex", e)
-            } finally {
-                isLoading = false
-            }
+        if (bitmap == null) {
+            bitmap = renderPdfPageCached(filePath, pageIndex, targetWidthPx)
+            isLoading = false
         }
+        // Pre-render neighbouring pages so the next flip has no wait at all
+        renderPdfPageCached(filePath, pageIndex + 1, targetWidthPx)
+        renderPdfPageCached(filePath, pageIndex - 1, targetWidthPx)
     }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -653,6 +904,11 @@ fun BookReaderView(
     onDismiss: () -> Unit
 ) {
     var currentPage by rememberSaveable { mutableStateOf(book.currentPage) }
+    var soundOn by rememberSaveable { mutableStateOf(true) }
+    var nightOn by rememberSaveable { mutableStateOf(false) }
+    val isRtl = remember {
+        java.util.Locale.getDefault().language in setOf("ar", "he", "iw", "fa", "ur")
+    }
     val context = LocalContext.current
 
     Scaffold(
@@ -682,6 +938,22 @@ fun BookReaderView(
                         )
                     }
                 }
+                IconButton(onClick = { soundOn = !soundOn }) {
+                    Icon(
+                        imageVector = if (soundOn) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
+                        contentDescription = if (isEnglish) "Page sound" else "Sayfa sesi",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                IconButton(onClick = { nightOn = !nightOn }) {
+                    Icon(
+                        imageVector = if (nightOn) Icons.Default.LightMode else Icons.Default.DarkMode,
+                        contentDescription = if (isEnglish) "Night mode" else "Gece modu",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
                 IconButton(onClick = { vm.shareBookFile(book, context) }) {
                     Icon(
                         imageVector = Icons.Default.Share,
@@ -706,6 +978,9 @@ fun BookReaderView(
                 "PDF" -> PdfReaderView(
                     filePath = book.filePath,
                     currentPage = currentPage,
+                    soundEnabled = soundOn,
+                    nightMode = nightOn,
+                    isRtl = isRtl,
                     onPageChange = { page ->
                         currentPage = page
                         vm.updateReadingProgress(book.id, page)
@@ -714,6 +989,9 @@ fun BookReaderView(
                 "TXT" -> TxtReaderView(
                     filePath = book.filePath,
                     currentPage = currentPage,
+                    soundEnabled = soundOn,
+                    nightMode = nightOn,
+                    isRtl = isRtl,
                     onPageChange = { page ->
                         currentPage = page
                         vm.updateReadingProgress(book.id, page)
@@ -723,6 +1001,9 @@ fun BookReaderView(
                     filePath = book.filePath,
                     book = book,
                     currentPage = currentPage,
+                    soundEnabled = soundOn,
+                    nightMode = nightOn,
+                    isRtl = isRtl,
                     onPageChange = { page ->
                         currentPage = page
                         vm.updateReadingProgress(book.id, page)
@@ -742,6 +1023,9 @@ fun BookReaderView(
 fun PdfReaderView(
     filePath: String,
     currentPage: Int,
+    soundEnabled: Boolean = true,
+    nightMode: Boolean = false,
+    isRtl: Boolean = false,
     onPageChange: (Int) -> Unit
 ) {
     var totalPages by remember { mutableStateOf(0) }
@@ -774,6 +1058,9 @@ fun PdfReaderView(
             Book3DPageFlipper(
                 pageCount = totalPages,
                 currentPage = currentPage,
+                soundEnabled = soundEnabled,
+                nightMode = nightMode,
+                isRtl = isRtl,
                 onPageChange = onPageChange
             ) { pageIndex ->
                 PdfPageImage(filePath = filePath, pageIndex = pageIndex)
@@ -831,6 +1118,9 @@ fun PdfReaderView(
 fun TxtReaderView(
     filePath: String,
     currentPage: Int = 0,
+    soundEnabled: Boolean = true,
+    nightMode: Boolean = false,
+    isRtl: Boolean = false,
     onPageChange: (Int) -> Unit = {}
 ) {
     var text by remember { mutableStateOf("") }
@@ -858,6 +1148,9 @@ fun TxtReaderView(
             Book3DPageFlipper(
                 pageCount = pageCount,
                 currentPage = currentPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)),
+                soundEnabled = soundEnabled,
+                nightMode = nightMode,
+                isRtl = isRtl,
                 onPageChange = onPageChange
             ) { pageIndex ->
                 Box(
@@ -930,6 +1223,9 @@ fun EpubReaderView(
     filePath: String,
     book: BookEntity,
     currentPage: Int = 0,
+    soundEnabled: Boolean = true,
+    nightMode: Boolean = false,
+    isRtl: Boolean = false,
     onPageChange: (Int) -> Unit = {}
 ) {
     var text by remember { mutableStateOf("") }
@@ -971,6 +1267,9 @@ fun EpubReaderView(
             Book3DPageFlipper(
                 pageCount = pageCount,
                 currentPage = currentPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)),
+                soundEnabled = soundEnabled,
+                nightMode = nightMode,
+                isRtl = isRtl,
                 onPageChange = onPageChange
             ) { pageIndex ->
                 Box(

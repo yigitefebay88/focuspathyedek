@@ -1060,6 +1060,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                             }
                             val roomMembers by vm.libraryRoomMembers.collectAsState()
                             val roomCounts by vm.libraryRoomCounts.collectAsState()
+                            val subRoomCounts by vm.librarySubRoomCounts.collectAsState()
                             val books by vm.books.collectAsState(initial = emptyList())
                             var liveSearchQuery by remember { mutableStateOf("") }
                             var liveReadingBook by remember { mutableStateOf<com.focuspath.app.core.data.local.BookEntity?>(null) }
@@ -1463,7 +1464,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                                                                         }
                                                                         Spacer(Modifier.height(6.dp))
                                                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                                            if (book.hasPdf || book.pdfDownloadLink.isNotBlank()) {
+                                                                            if (book.hasPdf || book.pdfDownloadLink.isNotBlank() || book.hasEpub || book.epubDownloadLink.isNotBlank()) {
                                                                                 Button(
                                                                                     onClick = { vm.downloadInternetBook(book, context) },
                                                                                     modifier = Modifier.weight(1f),
@@ -1693,7 +1694,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                                                                 modifier = Modifier.clickable { vm.switchLibraryRoom(room.id) }
                                                             ) {
                                                                 Text(
-                                                                    "${currentPlanet.emoji} ${com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, currentPlanet.nameTr, currentPlanet.nameEn)} ${room.subRoom} · ${roomCounts[currentPlanet.id] ?: 0}",
+                                                                    "${currentPlanet.emoji} ${com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, currentPlanet.nameTr, currentPlanet.nameEn)} ${room.subRoom} · ${subRoomCounts[room.id] ?: 0}",
                                                                     color = if (selected) Color.Black else Color.White,
                                                                     fontSize = 10.sp,
                                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
