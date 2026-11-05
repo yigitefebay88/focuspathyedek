@@ -518,7 +518,7 @@ fun Book3DPageFlipper(
         if (soundEnabled) PageFlipSoundPlayer.play(context)
         scope.launch {
             flipProgress.snapTo(0f)
-            flipProgress.animateTo(1f, tween(440, easing = FastOutSlowInEasing))
+            flipProgress.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
             shownPage = target
             flipActive = false
             flipProgress.snapTo(0f)
@@ -548,7 +548,7 @@ fun Book3DPageFlipper(
 
     val pageBackground = if (nightMode) Color(0xFF1A1A2E) else Color(0xFF16161A)
     val nightOverlay = Color(0xFF1A1A2E).copy(alpha = 0.72f)
-    val paperBack = Color(0xFFEFE7D8)
+    val paperBack = if (nightMode) Color(0xFF2E2E40) else Color(0xFFF7F1E4)
 
     @Composable
     fun PageLayer(pageIndex: Int) {
@@ -677,7 +677,6 @@ fun Book3DPageFlipper(
                 }
         ) {
             val basePageIndex = if (flipActive) (if (flipForward) flipTo else flipFrom) else shownPage
-            val leafPageIndex = if (flipForward) flipFrom else flipTo
 
             PageLayer(basePageIndex)
 
@@ -698,92 +697,96 @@ fun Book3DPageFlipper(
                         val pxPerDp = LocalDensity.current.density
                         val spineX = if (dir > 0) 0f else w
                         val freeX = w - spineX
-                        val fx = freeX + (spineX - freeX) * p
-                        val bulge = 8f * pxPerDp + 26f * pxPerDp * lift
-                        fun foldX(u: Float): Float = fx - dir * bulge * 2f * u * (1f - u)
+                        val rollPhase = ((p - 0.68f) / 0.32f).coerceIn(0f, 1f)
+                        val rollEased = rollPhase * rollPhase * (3f - 2f * rollPhase)
+                        val rollX = freeX + (spineX - freeX) * rollEased
+                        val rollBow = (6f + 10f * lift) * pxPerDp
+                        fun trailX(u: Float): Float = rollX + dir * rollBow * 2f * u * (1f - u)
 
-                        val flatPath = Path().apply {
-                            moveTo(spineX, 0f)
-                            lineTo(foldX(0f), 0f)
+                        val sweep = (p / 0.82f).coerceIn(0f, 1f)
+                        val lead = freeX + (spineX - freeX) * sweep * sweep
+                        val tiltFade = (1f - (p - 0.5f) / 0.25f).coerceIn(0f, 1f)
+                        val tilt = 0.5f * w * tiltFade *
+                            kotlin.math.sin(Math.PI * p).toFloat() * (2f * p - 1f) * 2f
+                        val bulge = (10f + 24f * lift) * pxPerDp
+                        fun leadX(u: Float): Float {
+                            val raw = lead - dir * (bulge * 2f * u * (1f - u) + tilt * (0.5f - u))
+                            return if (dir > 0f) kotlin.math.min(raw, trailX(u)) else kotlin.math.max(raw, trailX(u))
+                        }
+
+                        val bandPath = Path().apply {
+                            moveTo(leadX(0f), 0f)
                             var i = 1
-                            while (i <= 30) { val u = i / 30f; lineTo(foldX(u), h * u); i++ }
+                            while (i <= 30) { val u = i / 30f; lineTo(leadX(u), h * u); i++ }
+                            var j = 30
+                            while (j >= 0) { val u = j / 30f; lineTo(trailX(u), h * u); j-- }
+                            close()
+                        }
+                        val shadowPath = Path().apply {
+                            moveTo(spineX, 0f)
+                            lineTo(leadX(0f), 0f)
+                            var i = 1
+                            while (i <= 30) { val u = i / 30f; lineTo(leadX(u), h * u); i++ }
                             lineTo(spineX, h)
                             close()
                         }
-                        val crescentPath = Path().apply {
-                            moveTo(foldX(0f), 0f)
-                            var i = 1
-                            while (i <= 30) { val u = i / 30f; lineTo(foldX(u), h * u); i++ }
-                            lineTo(2f * foldX(1f) - w, h)
-                            var j = 30
-                            while (j >= 0) { val u = j / 30f; lineTo(2f * foldX(u) - w, h * u); j-- }
-                            close()
-                        }
-                        val baseShadowPath = Path().apply {
-                            moveTo(foldX(0f), 0f)
-                            var i = 1
-                            while (i <= 30) { val u = i / 30f; lineTo(foldX(u), h * u); i++ }
-                            lineTo(freeX, h)
-                            lineTo(freeX, 0f)
-                            close()
-                        }
 
-                        val midX = foldX(0.5f)
+                        val midLead = leadX(0.5f)
+                        val midTrail = trailX(0.5f)
 
                         Canvas(Modifier.fillMaxSize()) {
                             drawPath(
-                                baseShadowPath,
+                                shadowPath,
                                 Brush.horizontalGradient(
                                     listOf(Color.Black.copy(alpha = 0.32f * lift), Color.Transparent),
-                                    startX = midX,
-                                    endX = midX + dir * 70f * pxPerDp
+                                    startX = midLead,
+                                    endX = midLead - dir * 78f * pxPerDp
                                 )
                             )
+                            drawPath(bandPath, paperBack)
+                            drawPath(
+                                bandPath,
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.24f * lift),
+                                        Color.White.copy(alpha = if (nightMode) 0.10f else 0.40f * lift),
+                                        Color.Transparent
+                                    ),
+                                    startX = midLead - dir * 3f * pxPerDp,
+                                    endX = midLead + dir * 40f * pxPerDp
+                                )
+                            )
+                            if (rollPhase > 0.01f) {
+                                drawPath(
+                                    bandPath,
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color.Black.copy(alpha = (0.22f + 0.18f * rollPhase) * lift),
+                                            Color.Transparent
+                                        ),
+                                        startX = midTrail,
+                                        endX = midTrail - dir * 30f * pxPerDp
+                                    )
+                                )
+                                val rollShadow = Path().apply {
+                                    moveTo(freeX, 0f)
+                                    lineTo(trailX(0f), 0f)
+                                    var k = 1
+                                    while (k <= 30) { val u = k / 30f; lineTo(trailX(u), h * u); k++ }
+                                    lineTo(freeX, h)
+                                    close()
+                                }
+                                drawPath(
+                                    rollShadow,
+                                    Brush.horizontalGradient(
+                                        listOf(Color.Black.copy(alpha = 0.26f * lift), Color.Transparent),
+                                        startX = midTrail,
+                                        endX = midTrail + dir * 60f * pxPerDp
+                                    )
+                                )
+                            }
                         }
 
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .drawWithContent {
-                                    clipPath(flatPath) { this@drawWithContent.drawContent() }
-                                    drawPath(
-                                        flatPath,
-                                        Brush.horizontalGradient(
-                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.20f * lift)),
-                                            startX = midX - dir * 110f * pxPerDp,
-                                            endX = midX + dir * 4f * pxPerDp
-                                        )
-                                    )
-                                }
-                        ) { PageLayer(leafPageIndex) }
-
-                        val mirrorAxis = (fx - dir * bulge * 0.25f) / w
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .drawWithContent {
-                                    clipPath(crescentPath) { this@drawWithContent.drawContent() }
-                                    drawPath(crescentPath, paperBack.copy(alpha = 0.55f))
-                                    drawPath(
-                                        crescentPath,
-                                        Brush.horizontalGradient(
-                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.34f * lift)),
-                                            startX = midX - dir * 80f * pxPerDp,
-                                            endX = midX
-                                        )
-                                    )
-                                }
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        scaleX = -1f
-                                        transformOrigin = TransformOrigin(mirrorAxis, 0.5f)
-                                        cameraDistance = 24f * density
-                                    }
-                            ) { PageLayer(leafPageIndex) }
-                        }
                     }
                 }
             }
