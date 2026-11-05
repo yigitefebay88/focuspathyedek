@@ -1833,6 +1833,7 @@ class TaskViewModel @Inject constructor(
         val identity = libraryIdentity()
         val serverNow = System.currentTimeMillis() + libraryServerClockOffset
         val localNow = System.currentTimeMillis()
+        val inRoomState = isInLibraryRoom.value
         
         val liveMembersMap = mutableMapOf<String, LibraryRoomMember>()
 
@@ -1859,6 +1860,9 @@ class TaskViewModel @Inject constructor(
                     else -> localNow - lastUpdate
                 }
                 
+                // If user is not currently in library room, skip 'isMe' from room members
+                if (isMe && !inRoomState) return@forEach
+
                 // 24 hour threshold for library presence
                 if (isMe || age <= 24 * 3600_000L) {
                     liveMembersMap[email] = LibraryRoomMember(
@@ -1885,6 +1889,8 @@ class TaskViewModel @Inject constructor(
             val email = lbUser.email.trim().lowercase()
             if (email.isNotBlank() && !email.endsWith("@focus.bot") && !lbUser.uid.startsWith("bot_")) {
                 val isMe = email == myEmail || lbUser.uid == firebaseAuth.currentUser?.uid
+                if (isMe && !inRoomState) return@forEach
+
                 if (!liveMembersMap.containsKey(email)) {
                     // Distribute real users across planets deterministically by email hash
                     val planetIdx = kotlin.math.abs(email.hashCode()) % LIBRARY_PLANETS.size
@@ -1913,7 +1919,7 @@ class TaskViewModel @Inject constructor(
 
         // Calculate member counts for each planet
         val counts = LIBRARY_PLANETS.associate { planet ->
-            val c = allVisible.count { it.isMe || it.roomId.startsWith("${planet.id}_") || it.roomId == planet.id }
+            val c = allVisible.count { (it.isMe && inRoomState) || it.roomId.startsWith("${planet.id}_") || it.roomId == planet.id }
             planet.id to c
         }
         _libraryRoomCounts.value = counts
@@ -1923,7 +1929,7 @@ class TaskViewModel @Inject constructor(
         val currentPlanet = currentRoom.substringBefore("_")
         
         val roomMembers = allVisible.filter { 
-            it.isMe || it.roomId.startsWith("${currentPlanet}_") || it.roomId == currentPlanet || it.roomId == currentRoom 
+            (it.isMe && inRoomState) || it.roomId.startsWith("${currentPlanet}_") || it.roomId == currentPlanet || it.roomId == currentRoom 
         }
 
         val sorted = roomMembers.sortedWith(
