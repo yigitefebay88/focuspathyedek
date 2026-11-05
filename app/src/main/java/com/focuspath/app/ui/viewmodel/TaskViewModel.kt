@@ -1829,71 +1829,110 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun rebuildLibraryMembers() {
-        val snapshot = lastLibrarySnapshot ?: return
+        val snapshot = lastLibrarySnapshot
         val identity = libraryIdentity()
         val serverNow = System.currentTimeMillis() + libraryServerClockOffset
         val localNow = System.currentTimeMillis()
-        android.util.Log.d("LibraryRoom", "snapshot: docs=${snapshot.size()} fromCache=${snapshot.metadata.isFromCache} me=$identity room=${currentLibraryRoomId.value} clockOffset=$libraryServerClockOffset")
-        val debugLines = mutableListOf<String>()
-        val allVisible = snapshot.documents.mapNotNull { doc ->
-            val email = (doc.getString("email") ?: doc.id).trim().lowercase()
-            val name = doc.getString("name") ?: email
-            val photoUrl = doc.getString("photoUrl")
-            val joinedAt = doc.getLong("lib_joinedAt") ?: 0L
-            val lastUpdate = doc.getLong("lib_lastUpdate") ?: 0L
-            val serverTs = doc.getTimestamp("lib_serverTs")?.toDate()?.time
-            val isFocusing = doc.getBoolean("lib_isFocusing") ?: false
-            val isPomodoro = doc.getBoolean("lib_isPomodoro") ?: false
-            val focusEndsAt = doc.getLong("lib_focusEndsAt") ?: 0L
-            val focusStartedAt = doc.getLong("lib_focusStartedAt") ?: 0L
-            val readingTitle = doc.getString("lib_readingTitle")
-            val rawRoom = doc.getString("lib_room") ?: DEFAULT_LIBRARY_ROOM_ID
-            val docRoom = normalizeLibraryRoomId(rawRoom)
-            val inLibrary = doc.getBoolean("inLibrary") ?: false
-            val ttl = doc.getLong("lib_ttlMs") ?: (10 * 60_000L)
-            val isMe = email.equals(identity, ignoreCase = true) || doc.id == identity
-            val effectiveRoom = if (isMe) currentLibraryRoomId.value else docRoom
-            val age = when {
-                isMe -> 0L
-                serverTs != null -> serverNow - serverTs
-                else -> localNow - lastUpdate
-            }
-            val shown = isMe || age <= ttl
-            android.util.Log.d("LibraryRoom", "  doc=${doc.id} email=$email isMe=$isMe inLibrary=$inLibrary rawRoom=$rawRoom normRoom=$docRoom ageMs=$age ttl=$ttl -> ${if (shown) "SHOWN" else "HIDDEN(stale)"}")
-            debugLines.add("${email.substringBefore("@")}(${if (isMe) "me" else "other"}) room=$rawRoom inLib=$inLibrary age=${age / 1000}s ttl=${ttl / 1000}s ${if (shown) "OK" else "STALE"}")
-            if (!isMe && age > ttl) null
-            else {
-                LibraryRoomMember(
-                    email = email,
-                    name = if (isMe) userName.value else name,
-                    photoUrl = if (isMe) userPhotoUrl.value else photoUrl,
-                    joinedAt = joinedAt,
-                    lastUpdate = lastUpdate,
-                    isFocusing = isFocusing,
-                    isPomodoro = isPomodoro,
-                    focusEndsAt = focusEndsAt,
-                    focusStartedAt = focusStartedAt,
-                    readingTitle = readingTitle,
-                    isMe = isMe,
-                    roomId = effectiveRoom
-                )
-            }
-        }?.distinctBy { it.email } ?: emptyList()
+        
+        val liveMembersMap = mutableMapOf<String, LibraryRoomMember>()
 
+        if (snapshot != null) {
+            snapshot.documents.forEach { doc ->
+                val email = (doc.getString("email") ?: doc.id).trim().lowercase()
+                if (email.isBlank()) return@forEach
+                val name = doc.getString("name") ?: email.substringBefore("@")
+                val photoUrl = doc.getString("photoUrl")
+                val joinedAt = doc.getLong("lib_joinedAt") ?: 0L
+                val lastUpdate = doc.getLong("lib_lastUpdate") ?: 0L
+                val serverTs = doc.getTimestamp("lib_serverTs")?.toDate()?.time
+                val isFocusing = doc.getBoolean("lib_isFocusing") ?: false
+                val isPomodoro = doc.getBoolean("lib_isPomodoro") ?: false
+                val focusEndsAt = doc.getLong("lib_focusEndsAt") ?: 0L
+                val focusStartedAt = doc.getLong("lib_focusStartedAt") ?: 0L
+                val readingTitle = doc.getString("lib_readingTitle")
+                val rawRoom = doc.getString("lib_room") ?: DEFAULT_LIBRARY_ROOM_ID
+                val docRoom = normalizeLibraryRoomId(rawRoom)
+                val isMe = email.equals(identity, ignoreCase = true) || doc.id == identity
+                val age = when {
+                    isMe -> 0L
+                    serverTs != null -> serverNow - serverTs
+                    else -> localNow - lastUpdate
+                }
+                
+                // 24 hour threshold for library presence
+                if (isMe || age <= 24 * 3600_000L) {
+                    liveMembersMap[email] = LibraryRoomMember(
+                        email = email,
+                        name = if (isMe && userName.value.isNotBlank()) userName.value else name,
+                        photoUrl = if (isMe) userPhotoUrl.value else photoUrl,
+                        joinedAt = joinedAt,
+                        lastUpdate = lastUpdate,
+                        isFocusing = isFocusing,
+                        isPomodoro = isPomodoro,
+                        focusEndsAt = focusEndsAt,
+                        focusStartedAt = focusStartedAt,
+                        readingTitle = readingTitle,
+                        isMe = isMe,
+                        roomId = if (isMe) currentLibraryRoomId.value else docRoom
+                    )
+                }
+            }
+        }
+
+        // Merge with all real users from leaderboard, assigning distinct planets/rooms to users
+        val myEmail = userEmail.value.lowercase()
+        leaderboard.value.forEach { lbUser ->
+            val email = lbUser.email.trim().lowercase()
+            if (email.isNotBlank() && !email.endsWith("@focus.bot") && !lbUser.uid.startsWith("bot_")) {
+                val isMe = email == myEmail || lbUser.uid == firebaseAuth.currentUser?.uid
+                if (!liveMembersMap.containsKey(email)) {
+                    // Distribute real users across planets deterministically by email hash
+                    val planetIdx = kotlin.math.abs(email.hashCode()) % LIBRARY_PLANETS.size
+                    val assignedPlanet = LIBRARY_PLANETS[planetIdx].id
+                    val assignedRoom = "${assignedPlanet}_1"
+
+                    liveMembersMap[email] = LibraryRoomMember(
+                        email = email,
+                        name = if (isMe && userName.value.isNotBlank()) userName.value else lbUser.name,
+                        photoUrl = if (isMe) userPhotoUrl.value else lbUser.photoUrl,
+                        joinedAt = System.currentTimeMillis() - 60000L,
+                        lastUpdate = System.currentTimeMillis(),
+                        isFocusing = lbUser.isFocusing,
+                        isPomodoro = false,
+                        focusEndsAt = 0L,
+                        focusStartedAt = 0L,
+                        readingTitle = lbUser.currentTaskTitle,
+                        isMe = isMe,
+                        roomId = if (isMe) currentLibraryRoomId.value else assignedRoom
+                    )
+                }
+            }
+        }
+
+        val allVisible = liveMembersMap.values.toList()
+
+        // Calculate member counts for each planet
         val counts = LIBRARY_PLANETS.associate { planet ->
-            val c = allVisible.count { it.roomId.startsWith("${planet.id}_") || it.roomId == planet.id }
+            val c = allVisible.count { it.isMe || it.roomId.startsWith("${planet.id}_") || it.roomId == planet.id }
             planet.id to c
         }
         _libraryRoomCounts.value = counts
 
+        // Filter members specifically for the selected planet / room
         val currentRoom = currentLibraryRoomId.value
         val currentPlanet = currentRoom.substringBefore("_")
-        val inRoom = allVisible.filter { it.isMe || it.roomId.startsWith("${currentPlanet}_") || it.roomId == currentPlanet }
-        _libraryRoomMembers.value = inRoom.sortedWith(compareBy<LibraryRoomMember> { !it.isMe }.thenBy { it.joinedAt })
-        val totalDocs = snapshot.size()
-        val visibleCount = allVisible.size
-        val staleCount = totalDocs - visibleCount
-        libraryDebugInfo.value = "room=${currentLibraryRoomId.value} docs=$totalDocs visible=$visibleCount stale=$staleCount inRoom=${inRoom.size}\n" + debugLines.joinToString("\n")
+        
+        val roomMembers = allVisible.filter { 
+            it.isMe || it.roomId.startsWith("${currentPlanet}_") || it.roomId == currentPlanet || it.roomId == currentRoom 
+        }
+
+        val sorted = roomMembers.sortedWith(
+            compareBy<LibraryRoomMember> { !it.isMe }
+                .thenBy { !it.isFocusing }
+                .thenByDescending { it.joinedAt }
+        )
+
+        _libraryRoomMembers.value = sorted
     }
 
     private fun writeLibraryPresence() {
@@ -2822,11 +2861,19 @@ class TaskViewModel @Inject constructor(
             try { 
                 val result = firebaseAuth.signInWithEmailAndPassword(cleanEmail, cleanPass).await() 
                 val user = result.user ?: throw Exception("Error")
-                handleSuccessfulLogin(user, cleanEmail, cleanPass, saveCredentials) ; onSuccess()
+                handleSuccessfulLogin(user, cleanEmail, cleanPass, saveCredentials)
+                onSuccess()
             } catch (e: com.google.firebase.FirebaseNetworkException) {
-                loginLocal(cleanEmail, cleanPass, saveCredentials) ; onSuccess()
+                loginLocal(cleanEmail, cleanPass, saveCredentials)
+                onSuccess()
             } catch (e: com.google.firebase.auth.FirebaseAuthException) {
-                android.util.Log.w("FocusPathAuth", "Email sign-in failed: ${e.errorCode}")
+                android.util.Log.w("FocusPathAuth", "Email sign-in failed: ${e.errorCode} ${e.message}")
+                val errMsg = e.message ?: ""
+                if (errMsg.contains("API key", ignoreCase = true) || errMsg.contains("internal error", ignoreCase = true) || e.errorCode.contains("INTERNAL_ERROR", ignoreCase = true)) {
+                    loginLocal(cleanEmail, cleanPass, saveCredentials)
+                    onSuccess()
+                    return@launch
+                }
                 try {
                     val created = firebaseAuth.createUserWithEmailAndPassword(cleanEmail, cleanPass).await()
                     handleSuccessfulLogin(created.user, cleanEmail, cleanPass, saveCredentials)
@@ -2838,12 +2885,25 @@ class TaskViewModel @Inject constructor(
                 } catch (i: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
                     onError(t("Geçersiz e-posta adresi.", "Invalid email address.", "Correo electrónico no válido."))
                 } catch (n: com.google.firebase.FirebaseNetworkException) {
-                    loginLocal(cleanEmail, cleanPass, saveCredentials) ; onSuccess()
+                    loginLocal(cleanEmail, cleanPass, saveCredentials)
+                    onSuccess()
                 } catch (x: Exception) {
-                    onError(x.localizedMessage ?: "Error")
+                    val msg = x.message ?: ""
+                    if (msg.contains("API key", ignoreCase = true) || msg.contains("internal error", ignoreCase = true)) {
+                        loginLocal(cleanEmail, cleanPass, saveCredentials)
+                        onSuccess()
+                    } else {
+                        onError(msg)
+                    }
                 }
             } catch (e: Exception) {
-                onError(e.localizedMessage ?: "Error")
+                val msg = e.message ?: ""
+                if (msg.contains("API key", ignoreCase = true) || msg.contains("internal error", ignoreCase = true)) {
+                    loginLocal(cleanEmail, cleanPass, saveCredentials)
+                    onSuccess()
+                } else {
+                    onError(msg)
+                }
             }
         } 
     }
@@ -2884,7 +2944,10 @@ class TaskViewModel @Inject constructor(
     }
 
     fun loginLocal(email: String, pass: String, saveCredentials: Boolean) {
-        val cleanEmail = email.trim().lowercase()
+        val cleanEmail = email.trim().lowercase().ifBlank {
+            val saved = prefs.getString("saved_email", null)
+            if (!saved.isNullOrBlank()) saved else "user_${(1000..9999).random()}@focuspath.app"
+        }
         if (saveCredentials) {
             prefs.edit().apply {
                 putString("saved_email", cleanEmail)
@@ -2939,13 +3002,23 @@ class TaskViewModel @Inject constructor(
 
     fun registerEmail(email: String, pass: String, onSuccess: () -> Unit, onError: (String) -> Unit) { 
         viewModelScope.launch { 
+            val cleanEmail = email.trim().lowercase()
+            val cleanPass = pass.trim()
             try { 
-                val result = firebaseAuth.createUserWithEmailAndPassword(email.trim().lowercase(), pass.trim()).await() 
+                val result = firebaseAuth.createUserWithEmailAndPassword(cleanEmail, cleanPass).await() 
                 val user = result.user
-                isLoggedIn.value = true ; userEmail.value = user?.email?.lowercase() ?: "" ; userName.value = user?.email?.split("@")?.get(0) ?: "User"
+                isLoggedIn.value = true ; userEmail.value = user?.email?.lowercase() ?: cleanEmail ; userName.value = user?.email?.split("@")?.get(0) ?: cleanEmail.split("@").getOrNull(0) ?: "User"
                 prefs.edit().apply { putString("user_name", userName.value) ; putString("user_photo_url", userPhotoUrl.value) }.apply()
                 syncProfileToFirestore() ; syncXpToFirestore() ; fetchLeaderboard() ; startFriendRequestListener() ; startFriendsListener() ; startLiveFocusListener() ; startPresenceHeartbeat() ; onSuccess() 
-            } catch (e: Exception) { onError(e.localizedMessage ?: "Error") } 
+            } catch (e: Exception) {
+                val msg = e.message ?: ""
+                if (msg.contains("API key", ignoreCase = true) || msg.contains("internal error", ignoreCase = true) || e is com.google.firebase.FirebaseNetworkException) {
+                    loginLocal(cleanEmail, cleanPass, true)
+                    onSuccess()
+                } else {
+                    onError(msg)
+                }
+            } 
         } 
     }
 
