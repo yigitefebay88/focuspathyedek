@@ -1932,16 +1932,31 @@ class TaskViewModel @Inject constructor(
         if (identity.isBlank()) return
         if (firebaseAuth.currentUser == null) {
             viewModelScope.launch {
-                val signedIn = try {
-                    firebaseAuth.signInAnonymously().await()
-                    true
-                } catch (e: Exception) {
-                    android.util.Log.w("FocusPathAuth", "Anonymous sign-in failed: ${e.message}")
-                    libraryRoomError.value = if (isEnglishState)
-                        "No session: could not sign in for the library. Try logging in again."
-                    else
-                        "Oturum yok: kütüphane için oturum açılamadı. Tekrar giriş yapmayı deneyin."
-                    false
+                val savedEmail = prefs.getString("saved_email", null)
+                val savedPass = prefs.getString("saved_password", null)
+                var signedIn = false
+                if (prefs.getBoolean("remember_me", false) && !savedEmail.isNullOrBlank() && !savedPass.isNullOrBlank()) {
+                    signedIn = try {
+                        firebaseAuth.signInWithEmailAndPassword(savedEmail, savedPass).await()
+                        android.util.Log.d("FocusPathAuth", "Library session repaired with saved account: $savedEmail")
+                        true
+                    } catch (e: Exception) {
+                        android.util.Log.w("FocusPathAuth", "Saved-account repair failed: ${e.message}")
+                        false
+                    }
+                }
+                if (!signedIn) {
+                    signedIn = try {
+                        firebaseAuth.signInAnonymously().await()
+                        true
+                    } catch (e: Exception) {
+                        android.util.Log.w("FocusPathAuth", "Anonymous sign-in failed: ${e.message}")
+                        libraryRoomError.value = if (isEnglishState)
+                            "No session: could not sign in for the library. Try logging in again."
+                        else
+                            "Oturum yok: kütüphane için oturum açılamadı. Tekrar giriş yapmayı deneyin."
+                        false
+                    }
                 }
                 if (signedIn) writeLibraryPresence()
             }
@@ -2883,12 +2898,14 @@ class TaskViewModel @Inject constructor(
                 onSuccess()
             } catch (e: com.google.firebase.FirebaseNetworkException) {
                 loginLocal(cleanEmail, cleanPass, saveCredentials)
+                notifyOfflineFallback(t("İnternet bağlantısı yok: misafir (çevrimdışı) modunda açıldı.", "No internet: opened in guest (offline) mode.", "Sin internet: se abrió en modo invitado (sin conexión)."))
                 onSuccess()
             } catch (e: com.google.firebase.auth.FirebaseAuthException) {
                 android.util.Log.w("FocusPathAuth", "Email sign-in failed: ${e.errorCode} ${e.message}")
                 val errMsg = e.message ?: ""
                 if (errMsg.contains("API key", ignoreCase = true) || errMsg.contains("internal error", ignoreCase = true) || e.errorCode.contains("INTERNAL_ERROR", ignoreCase = true)) {
                     loginLocal(cleanEmail, cleanPass, saveCredentials)
+                    notifyOfflineFallback(t("Sunucu hatası: misafir (çevrimdışı) modunda açıldı.", "Server error: opened in guest (offline) mode.", "Error del servidor: se abrió en modo invitado."))
                     onSuccess()
                     return@launch
                 }
@@ -2904,11 +2921,13 @@ class TaskViewModel @Inject constructor(
                     onError(t("Geçersiz e-posta adresi.", "Invalid email address.", "Correo electrónico no válido."))
                 } catch (n: com.google.firebase.FirebaseNetworkException) {
                     loginLocal(cleanEmail, cleanPass, saveCredentials)
+                    notifyOfflineFallback(t("İnternet bağlantısı yok: misafir (çevrimdışı) modunda açıldı.", "No internet: opened in guest (offline) mode.", "Sin internet: se abrió en modo invitado (sin conexión)."))
                     onSuccess()
                 } catch (x: Exception) {
                     val msg = x.message ?: ""
                     if (msg.contains("API key", ignoreCase = true) || msg.contains("internal error", ignoreCase = true)) {
                         loginLocal(cleanEmail, cleanPass, saveCredentials)
+                        notifyOfflineFallback(t("Sunucu hatası: misafir (çevrimdışı) modunda açıldı.", "Server error: opened in guest (offline) mode.", "Error del servidor: se abrió en modo invitado."))
                         onSuccess()
                     } else {
                         onError(msg)
@@ -2918,12 +2937,18 @@ class TaskViewModel @Inject constructor(
                 val msg = e.message ?: ""
                 if (msg.contains("API key", ignoreCase = true) || msg.contains("internal error", ignoreCase = true)) {
                     loginLocal(cleanEmail, cleanPass, saveCredentials)
+                    notifyOfflineFallback(t("Sunucu hatası: misafir (çevrimdışı) modunda açıldı.", "Server error: opened in guest (offline) mode.", "Error del servidor: se abrió en modo invitado."))
                     onSuccess()
                 } else {
                     onError(msg)
                 }
             }
         } 
+    }
+
+    private fun notifyOfflineFallback(reason: String) {
+        android.util.Log.w("FocusPathAuth", "Local-mode fallback: $reason")
+        android.widget.Toast.makeText(application, reason, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun handleSuccessfulLogin(user: com.google.firebase.auth.FirebaseUser?, email: String, pass: String, saveCredentials: Boolean) {
@@ -2948,6 +2973,7 @@ class TaskViewModel @Inject constructor(
         prefs.edit().apply {
             putString("user_name", userName.value)
             putString("user_photo_url", userPhotoUrl.value)
+            putBoolean("is_local_mode", false)
         }.apply()
         
         fetchUserDataFromFirestore { loadSucceeded ->
