@@ -1838,6 +1838,7 @@ class TaskViewModel @Inject constructor(
                 }
             }
             rebuildLibraryMembers()
+            android.util.Log.d("LibraryRoom", "library snapshot: ${snapshot?.size() ?: 0} docs, room ${currentLibraryRoomId.value} shows ${_libraryRoomMembers.value?.size ?: 0} members")
         }
     }
 
@@ -1929,6 +1930,23 @@ class TaskViewModel @Inject constructor(
     private fun writeLibraryPresence() {
         val identity = libraryIdentity()
         if (identity.isBlank()) return
+        if (firebaseAuth.currentUser == null) {
+            viewModelScope.launch {
+                val signedIn = try {
+                    firebaseAuth.signInAnonymously().await()
+                    true
+                } catch (e: Exception) {
+                    android.util.Log.w("FocusPathAuth", "Anonymous sign-in failed: ${e.message}")
+                    libraryRoomError.value = if (isEnglishState)
+                        "No session: could not sign in for the library. Try logging in again."
+                    else
+                        "Oturum yok: kütüphane için oturum açılamadı. Tekrar giriş yapmayı deneyin."
+                    false
+                }
+                if (signedIn) writeLibraryPresence()
+            }
+            return
+        }
         val photo = when {
             userPhotoUrl.value?.startsWith("http") == true -> userPhotoUrl.value
             else -> firebaseAuth.currentUser?.photoUrl?.toString() ?: ""
@@ -1959,7 +1977,15 @@ class TaskViewModel @Inject constructor(
         )
         firestore.collection("live_focus").document(livePresenceDocId(identity)).set(map, com.google.firebase.firestore.SetOptions.merge())
             .addOnSuccessListener { android.util.Log.d("LibraryRoom", "presence write OK doc=${livePresenceDocId(identity)} room=${currentLibraryRoomId.value}") }
-            .addOnFailureListener { android.util.Log.e("LibraryRoom", "presence write failed", it) }
+            .addOnFailureListener {
+                android.util.Log.e("LibraryRoom", "presence write failed", it)
+                if ((it as? com.google.firebase.firestore.FirebaseFirestoreException)?.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    libraryRoomError.value = if (isEnglishState)
+                        "Server rejected library presence. Check your login session."
+                    else
+                        "Sunucu kütüphane kaydını reddetti. Oturumunuzu kontrol edin."
+                }
+            }
     }
 
     fun switchLibraryRoom(roomId: String) {
