@@ -518,11 +518,19 @@ fun Book3DPageFlipper(
     var panOffset by remember { mutableStateOf(Offset.Zero) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var renderTick by remember { mutableIntStateOf(0) }
-    val cornerFolded = shownPage in bookmarkedPages
-    val dogEarProgress = remember { Animatable(if (cornerFolded) 1f else 0f) }
+    val dogEarProgress = remember { Animatable(if (shownPage in bookmarkedPages) 1f else 0f) }
 
-    LaunchedEffect(cornerFolded) {
-        dogEarProgress.animateTo(if (cornerFolded) 1f else 0f, tween(420, easing = FastOutSlowInEasing))
+    // Page changed (flip landed): fold state of the new page applies instantly, no animation.
+    LaunchedEffect(shownPage) {
+        dogEarProgress.snapTo(if (shownPage in bookmarkedPages) 1f else 0f)
+    }
+
+    // Ayraç added/removed while standing on this page: fold in / unfold visibly.
+    LaunchedEffect(shownPage, bookmarkedPages) {
+        dogEarProgress.animateTo(
+            if (shownPage in bookmarkedPages) 1f else 0f,
+            tween(420, easing = FastOutSlowInEasing)
+        )
     }
 
     val pageCache = remember(pageCount) { mutableMapOf<Int, Bitmap>() }
@@ -817,8 +825,8 @@ fun Book3DPageFlipper(
                     }
                 }
 
-                val cornerBmp = if (!flipActive && shownPage in bookmarkedPages) requestPage(shownPage) else null
-                if (cornerBmp != null && dogEarProgress.value > 0f) {
+                val cornerBmp = if (!flipActive && dogEarProgress.value > 0f) requestPage(shownPage) else null
+                if (cornerBmp != null) {
                     val cs = min(w / cornerBmp.width, h / cornerBmp.height)
                     val cw = cornerBmp.width * cs
                     val ch = cornerBmp.height * cs
