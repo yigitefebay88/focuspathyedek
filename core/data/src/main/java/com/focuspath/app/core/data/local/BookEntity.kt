@@ -16,6 +16,7 @@ data class BookEntity(
     val tags: String = "",
     val totalPages: Int = 0,
     val currentPage: Int = 0,
+    val bookmarks: String = "",
     val lastOpenedAt: Long = 0,
     val addedAt: Long = System.currentTimeMillis(),
     val summary: String? = null,

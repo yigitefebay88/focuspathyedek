@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.pager.HorizontalPager
@@ -51,13 +53,18 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +81,8 @@ import com.focuspath.app.ui.theme.AccentRed
 import com.focuspath.app.ui.viewmodel.InternetBookResult
 import com.focuspath.app.ui.viewmodel.TaskViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -487,12 +496,14 @@ fun Book3DPageFlipper(
     soundEnabled: Boolean = true,
     nightMode: Boolean = false,
     isRtl: Boolean = false,
-    pageContent: @Composable (pageIndex: Int) -> Unit
+    bookmarkedPages: Set<Int> = emptySet(),
+    pageBitmap: suspend (pageIndex: Int, widthPx: Int, heightPx: Int) -> Bitmap?
 ) {
     if (pageCount <= 0) return
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val pageDensity = LocalDensity.current.density
 
     val clampedInitial = currentPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
     var shownPage by remember { mutableIntStateOf(clampedInitial) }
@@ -505,6 +516,55 @@ fun Book3DPageFlipper(
     val flipProgress = remember { Animatable(0f) }
     val zoomAnim = remember { Animatable(1f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var renderTick by remember { mutableIntStateOf(0) }
+    val cornerFolded = shownPage in bookmarkedPages
+    val dogEarProgress = remember { Animatable(if (cornerFolded) 1f else 0f) }
+
+    LaunchedEffect(cornerFolded) {
+        dogEarProgress.animateTo(if (cornerFolded) 1f else 0f, tween(420, easing = FastOutSlowInEasing))
+    }
+
+    val pageCache = remember(pageCount) { mutableMapOf<Int, Bitmap>() }
+    val pendingPages = remember(pageCount) { mutableSetOf<Int>() }
+
+    fun requestPage(index: Int): Bitmap? {
+        if (index !in 0 until pageCount || canvasSize.width <= 0 || canvasSize.height <= 0) return null
+        pageCache[index]?.let { return it }
+        if (pendingPages.add(index)) {
+            val ss = min(1.5f, 2560f / maxOf(canvasSize.width, canvasSize.height))
+            val w = (canvasSize.width * ss).toInt().coerceAtLeast(200)
+            val h = (canvasSize.height * ss).toInt().coerceAtLeast(200)
+            scope.launch(Dispatchers.IO) {
+                val bmp = runCatching { pageBitmap(index, w, h) }.getOrNull()
+                if (bmp != null) pageCache[index] = bmp
+                pendingPages.remove(index)
+                if (pageCache.size > 8) {
+                    pageCache.keys.filter { kotlin.math.abs(it - shownPage) > 3 }.forEach { pageCache.remove(it) }
+                }
+                renderTick++
+            }
+        }
+        return null
+    }
+
+    LaunchedEffect(canvasSize) {
+        if (canvasSize.width > 0) {
+            pageCache.clear()
+            pendingPages.clear()
+            requestPage(shownPage)
+        }
+    }
+
+    LaunchedEffect(canvasSize, shownPage, flipActive, flipFrom, flipTo) {
+        requestPage(shownPage)
+        requestPage(shownPage - 1)
+        requestPage(shownPage + 1)
+        if (flipActive) {
+            requestPage(flipTo)
+            requestPage(flipFrom)
+        }
+    }
 
     fun notifyChange(page: Int) { if (page != currentPage) onPageChange(page) }
 
@@ -547,16 +607,7 @@ fun Book3DPageFlipper(
     }
 
     val pageBackground = if (nightMode) Color(0xFF1A1A2E) else Color(0xFF16161A)
-    val nightOverlay = Color(0xFF1A1A2E).copy(alpha = 0.72f)
-    val paperBack = if (nightMode) Color(0xFF2E2E40) else Color(0xFFF7F1E4)
-
-    @Composable
-    fun PageLayer(pageIndex: Int) {
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().background(Color.White)) { pageContent(pageIndex) }
-            if (nightMode) Box(Modifier.fillMaxSize().background(nightOverlay))
-        }
-    }
+    val paperTint = if (nightMode) Color(0xFF2E2E40).copy(alpha = 0.60f) else Color(0xFFFDFBF3).copy(alpha = 0.45f)
 
     Box(
         modifier = modifier
@@ -564,7 +615,7 @@ fun Book3DPageFlipper(
             .background(pageBackground)
             .pointerInput(pageCount, isRtl) {
                 detectTapGestures(
-                    onDoubleTap = { offset ->
+                    onDoubleTap = {
                         scope.launch {
                             if (zoomAnim.value > 1.01f) {
                                 panOffset = Offset.Zero
@@ -664,132 +715,125 @@ fun Book3DPageFlipper(
                 }
             }
     ) {
-        val zoom = zoomAnim.value
+        Canvas(Modifier.fillMaxSize().onSizeChanged { canvasSize = it }) {
+            renderTick
+            val w = size.width
+            val h = size.height
+            if (w <= 0 || h <= 0) return@Canvas
+            drawRect(color = pageBackground)
 
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = zoom
-                    scaleY = zoom
-                    translationX = panOffset.x
-                    translationY = panOffset.y
-                }
-        ) {
-            val basePageIndex = if (flipActive) (if (flipForward) flipTo else flipFrom) else shownPage
+            val zoom = zoomAnim.value
+            withTransform({
+                scale(zoom, zoom, pivot = Offset(w / 2f, h / 2f))
+                translate(panOffset.x, panOffset.y)
+            }) {
+                if (!flipActive) {
+                    requestPage(shownPage)?.let { drawPageBitmap(it, w, h) }
+                } else {
+                    val p = flipProgress.value
+                    val dir = if (flipForward) 1f else -1f
+                    val fromBmp = requestPage(flipFrom)
+                    val toBmp = requestPage(flipTo)
 
-            PageLayer(basePageIndex)
+                    toBmp?.let { drawPageBitmap(it, w, h) }
 
-            if (flipActive) {
-                val dir = if (flipForward) 1f else -1f
-                val p = flipProgress.value
-                val lift = kotlin.math.sin(Math.PI * p).toFloat()
+                    if (fromBmp != null) {
+                        val s = min(w / fromBmp.width, h / fromBmp.height)
+                        val pageLeft = (w - fromBmp.width * s) / 2f
+                        val pageTop = (h - fromBmp.height * s) / 2f
+                        val pageRight = pageLeft + fromBmp.width * s
+                        val pageBottom = pageTop + fromBmp.height * s
 
-                var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .onSizeChanged { canvasSize = it }
-                ) {
-                    val w = canvasSize.width.toFloat()
-                    val h = canvasSize.height.toFloat()
-                    if (w > 0f && h > 0f) {
-                        val pxPerDp = LocalDensity.current.density
-                        val spineX = if (dir > 0) 0f else w
-                        val freeX = w - spineX
-                        val rollPhase = ((p - 0.68f) / 0.32f).coerceIn(0f, 1f)
-                        val rollEased = rollPhase * rollPhase * (3f - 2f * rollPhase)
-                        val rollX = freeX + (spineX - freeX) * rollEased
-                        val rollBow = (6f + 10f * lift) * pxPerDp
-                        fun trailX(u: Float): Float = rollX + dir * rollBow * 2f * u * (1f - u)
+                        val lift = kotlin.math.sin(kotlin.math.PI * p).toFloat()
+                        val tiltTan = 0.34f * lift
+                        val rollW = (6f + 26f * lift) * pageDensity
+                        val shadowW = rollW * 1.7f
+                        val xMid = if (dir > 0) w - p * w * 1.04f else -w * 0.04f + p * w * 1.08f
 
-                        val sweep = (p / 0.82f).coerceIn(0f, 1f)
-                        val lead = freeX + (spineX - freeX) * sweep * sweep
-                        val tiltFade = (1f - (p - 0.5f) / 0.25f).coerceIn(0f, 1f)
-                        val tilt = 0.5f * w * tiltFade *
-                            kotlin.math.sin(Math.PI * p).toFloat() * (2f * p - 1f) * 2f
-                        val bulge = (10f + 24f * lift) * pxPerDp
-                        fun leadX(u: Float): Float {
-                            val raw = lead - dir * (bulge * 2f * u * (1f - u) + tilt * (0.5f - u))
-                            return if (dir > 0f) kotlin.math.min(raw, trailX(u)) else kotlin.math.max(raw, trailX(u))
-                        }
+                        val n = 96
+                        for (i in 0 until n) {
+                            val y0 = (i * h / n).toInt()
+                            val y1 = ((i + 1) * h / n).toInt()
+                            if (y1 <= pageTop || y0 >= pageBottom) continue
+                            val yc = (y0 + y1) / 2f
+                            val xc = xMid + dir * (yc - h / 2f) * tiltTan
+                            val rem = if (dir > 0) pageRight - xc else xc - pageLeft
+                            if (rem <= 0f) continue
+                            val fy0 = y0.toFloat()
+                            val fy1 = y1.toFloat()
 
-                        val bandPath = Path().apply {
-                            moveTo(leadX(0f), 0f)
-                            var i = 1
-                            while (i <= 30) { val u = i / 30f; lineTo(leadX(u), h * u); i++ }
-                            var j = 30
-                            while (j >= 0) { val u = j / 30f; lineTo(trailX(u), h * u); j-- }
-                            close()
-                        }
-                        val shadowPath = Path().apply {
-                            moveTo(spineX, 0f)
-                            lineTo(leadX(0f), 0f)
-                            var i = 1
-                            while (i <= 30) { val u = i / 30f; lineTo(leadX(u), h * u); i++ }
-                            lineTo(spineX, h)
-                            close()
-                        }
+                            val un0 = if (dir > 0) pageLeft else xc
+                            val un1 = if (dir > 0) xc else pageRight
+                            if (un1 > un0) {
+                                clipRect(un0, fy0, un1, fy1) { drawPageBitmap(fromBmp, w, h) }
+                            }
 
-                        val midLead = leadX(0.5f)
-                        val midTrail = trailX(0.5f)
+                            withTransform({
+                                translate(2f * xc, 0f)
+                                scale(-1f, 1f, pivot = Offset.Zero)
+                            }) {
+                                val fl0 = if (dir > 0) xc else pageLeft
+                                val fl1 = if (dir > 0) pageRight else xc
+                                clipRect(fl0, fy0, fl1, fy1) { drawPageBitmap(fromBmp, w, h) }
+                            }
 
-                        Canvas(Modifier.fillMaxSize()) {
-                            drawPath(
-                                shadowPath,
-                                Brush.horizontalGradient(
-                                    listOf(Color.Black.copy(alpha = 0.32f * lift), Color.Transparent),
-                                    startX = midLead,
-                                    endX = midLead - dir * 78f * pxPerDp
-                                )
-                            )
-                            drawPath(bandPath, paperBack)
-                            drawPath(
-                                bandPath,
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        Color.Black.copy(alpha = 0.24f * lift),
-                                        Color.White.copy(alpha = if (nightMode) 0.10f else 0.40f * lift),
-                                        Color.Transparent
-                                    ),
-                                    startX = midLead - dir * 3f * pxPerDp,
-                                    endX = midLead + dir * 40f * pxPerDp
-                                )
-                            )
-                            if (rollPhase > 0.01f) {
-                                drawPath(
-                                    bandPath,
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color.Black.copy(alpha = (0.22f + 0.18f * rollPhase) * lift),
-                                            Color.Transparent
-                                        ),
-                                        startX = midTrail,
-                                        endX = midTrail - dir * 30f * pxPerDp
-                                    )
-                                )
-                                val rollShadow = Path().apply {
-                                    moveTo(freeX, 0f)
-                                    lineTo(trailX(0f), 0f)
-                                    var k = 1
-                                    while (k <= 30) { val u = k / 30f; lineTo(trailX(u), h * u); k++ }
-                                    lineTo(freeX, h)
-                                    close()
-                                }
-                                drawPath(
-                                    rollShadow,
-                                    Brush.horizontalGradient(
-                                        listOf(Color.Black.copy(alpha = 0.26f * lift), Color.Transparent),
-                                        startX = midTrail,
-                                        endX = midTrail + dir * 60f * pxPerDp
-                                    )
-                                )
+                            val flapL = if (dir > 0) 2f * xc - pageRight else xc
+                            val flapR = if (dir > 0) xc else 2f * xc - pageLeft
+                            if (flapR > flapL) {
+                                drawRect(paperTint, Offset(flapL, fy0), Size(flapR - flapL, fy1 - fy0))
                             }
                         }
 
+                        val creaseTopX = xMid + dir * (0f - h / 2f) * tiltTan
+                        val creaseBotX = xMid + dir * (h / 2f) * tiltTan
+                        val angleDeg = Math.toDegrees(
+                            kotlin.math.atan2((creaseBotX - creaseTopX).toDouble(), h.toDouble())
+                        ).toFloat()
+                        withTransform({
+                            translate(xMid, h / 2f)
+                            rotate(-angleDeg, pivot = Offset.Zero)
+                            scale(dir, 1f, pivot = Offset.Zero)
+                        }) {
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent),
+                                    startX = 0f, endX = shadowW
+                                ),
+                                Offset(0f, -h), Size(shadowW, 2f * h)
+                            )
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.10f),
+                                        Color.White.copy(alpha = if (nightMode) 0.10f else 0.40f),
+                                        Color.White.copy(alpha = if (nightMode) 0.13f else 0.55f),
+                                        Color.Black.copy(alpha = 0.34f)
+                                    ),
+                                    startX = -rollW, endX = 0f
+                                ),
+                                Offset(-rollW, -h), Size(rollW, 2f * h)
+                            )
+                        }
                     }
                 }
+
+                val cornerBmp = if (!flipActive && shownPage in bookmarkedPages) requestPage(shownPage) else null
+                if (cornerBmp != null && dogEarProgress.value > 0f) {
+                    val cs = min(w / cornerBmp.width, h / cornerBmp.height)
+                    val cw = cornerBmp.width * cs
+                    val ch = cornerBmp.height * cs
+                    drawDogEar(
+                        progress = dogEarProgress.value,
+                        nightMode = nightMode,
+                        pageLeft = (w - cw) / 2f,
+                        pageTop = (h - ch) / 2f,
+                        pageRight = (w - cw) / 2f + cw,
+                        isRtl = isRtl
+                    )
+                }
             }
+
+            if (nightMode) drawRect(Color(0xFF1A1A2E).copy(alpha = 0.72f))
         }
 
         PageProgressBar(
@@ -804,7 +848,6 @@ fun Book3DPageFlipper(
         )
     }
 }
-
 @Composable
 private fun PageProgressBar(fraction: Float, isRtl: Boolean, modifier: Modifier = Modifier) {
     Box(
@@ -825,6 +868,51 @@ private fun PageProgressBar(fraction: Float, isRtl: Boolean, modifier: Modifier 
     }
 }
 
+private fun DrawScope.drawDogEar(
+    progress: Float,
+    nightMode: Boolean,
+    pageLeft: Float,
+    pageTop: Float,
+    pageRight: Float,
+    isRtl: Boolean
+) {
+    if (progress <= 0.005f) return
+    val pageW = pageRight - pageLeft
+    if (pageW <= 0f) return
+    val fold = 44.dp.toPx().coerceAtMost(pageW / 5f)
+    val f = fold * progress
+    val flap = Path().apply { moveTo(-f, 0f); lineTo(0f, f); lineTo(-f, f); close() }
+    withTransform({
+        if (isRtl) {
+            translate(pageLeft, pageTop)
+            scale(-1f, 1f, pivot = Offset.Zero)
+        } else {
+            translate(pageRight, pageTop)
+        }
+    }) {
+        drawPath(
+            Path().apply { moveTo(-f, 0f); lineTo(0f, 0f); lineTo(0f, f); close() },
+            Color.Black.copy(alpha = if (nightMode) 0.65f else 0.45f)
+        )
+        drawPath(
+            Path().apply { addPath(flap, Offset(-2.dp.toPx(), 2.dp.toPx())) },
+            Color.Black.copy(alpha = 0.25f)
+        )
+        drawPath(
+            flap,
+            Brush.linearGradient(
+                colors = listOf(
+                    if (nightMode) Color(0xFF3E3E58) else Color(0xFFFFFBF0),
+                    if (nightMode) Color(0xFF2A2A3E) else Color(0xFFDCD4BC)
+                ),
+                start = Offset(-f * 0.5f, f * 0.5f),
+                end = Offset(-f, f)
+            )
+        )
+        drawLine(Color.Black.copy(alpha = 0.22f), Offset(-f, 0f), Offset(0f, f), strokeWidth = 1.2f)
+    }
+}
+
 /** Rendered PDF pages are cached so page flips are instant (no spinner on every turn). */
 private object PdfPageBitmapCache {
     private val cache = object : android.util.LruCache<String, Bitmap>(96 * 1024 * 1024) {
@@ -834,6 +922,59 @@ private object PdfPageBitmapCache {
     fun put(key: String, bmp: Bitmap) { cache.put(key, bmp) }
 }
 
+/** Rendered text pages (TXT/EPUB) are cached so flips are instant. */
+private object TextPageBitmapCache {
+    private val cache = object : android.util.LruCache<String, Bitmap>(64 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    fun get(key: String): Bitmap? = cache.get(key)
+    fun put(key: String, bmp: Bitmap) { cache.put(key, bmp) }
+}
+
+suspend fun renderTextPageCached(pageText: String, widthPx: Int, heightPx: Int, density: Float): Bitmap =
+    withContext(Dispatchers.IO) {
+        val key = "${pageText.length}#${pageText.hashCode()}#$widthPx#$heightPx"
+        TextPageBitmapCache.get(key)?.let { return@withContext it }
+        val pad = (20 * density).toInt().coerceAtLeast(8)
+        val textWidth = (widthPx - 2 * pad).coerceAtLeast(100)
+        val textPaint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 15f * density
+            color = 0xFF2B2B2B.toInt()
+        }
+        val layout = android.text.StaticLayout.Builder
+            .obtain(pageText, 0, pageText.length, textPaint, textWidth)
+            .setLineSpacing(9f * density, 1f)
+            .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+            .setIncludePad(true)
+            .build()
+        val bmp = Bitmap.createBitmap(
+            widthPx.coerceIn(200, 2560),
+            heightPx.coerceIn(200, 2560),
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = android.graphics.Canvas(bmp)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        canvas.save()
+        canvas.translate(pad.toFloat(), pad.toFloat())
+        layout.draw(canvas)
+        canvas.restore()
+        TextPageBitmapCache.put(key, bmp)
+        bmp
+    }
+
+private fun DrawScope.drawPageBitmap(bmp: Bitmap, viewW: Float, viewH: Float) {
+    val s = min(viewW / bmp.width, viewH / bmp.height)
+    val dw = bmp.width * s
+    val dh = bmp.height * s
+    val left = (viewW - dw) / 2f
+    val top = (viewH - dh) / 2f
+    drawImage(
+        bmp.asImageBitmap(),
+        dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+        dstSize = IntSize(dw.roundToInt(), dh.roundToInt()),
+        filterQuality = FilterQuality.Medium
+    )
+}
 private suspend fun renderPdfPageCached(filePath: String, pageIndex: Int, targetWidthPx: Int): Bitmap? =
     withContext(Dispatchers.IO) {
         val key = "$filePath#$pageIndex"
@@ -862,44 +1003,6 @@ private suspend fun renderPdfPageCached(filePath: String, pageIndex: Int, target
     }
 
 @Composable
-fun PdfPageImage(
-    filePath: String,
-    pageIndex: Int,
-    modifier: Modifier = Modifier
-) {
-    val key = "$filePath#$pageIndex"
-    var bitmap by remember(key) { mutableStateOf(PdfPageBitmapCache.get(key)) }
-    var isLoading by remember(key) { mutableStateOf(bitmap == null) }
-    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.coerceAtLeast(240)
-    val targetWidthPx = screenW * 3 / 2
-
-    LaunchedEffect(filePath, pageIndex) {
-        if (bitmap == null) {
-            bitmap = renderPdfPageCached(filePath, pageIndex, targetWidthPx)
-            isLoading = false
-        }
-        // Pre-render neighbouring pages so the next flip has no wait at all
-        renderPdfPageCached(filePath, pageIndex + 1, targetWidthPx)
-        renderPdfPageCached(filePath, pageIndex - 1, targetWidthPx)
-    }
-
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (isLoading) {
-            CircularProgressIndicator(modifier = Modifier.size(36.dp))
-        } else {
-            bitmap?.let { bmp ->
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "Sayfa ${pageIndex + 1}",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun BookReaderView(
     book: BookEntity,
     vm: TaskViewModel,
@@ -909,6 +1012,11 @@ fun BookReaderView(
     var currentPage by rememberSaveable { mutableStateOf(book.currentPage) }
     var soundOn by rememberSaveable { mutableStateOf(true) }
     var nightOn by rememberSaveable { mutableStateOf(false) }
+    var bookmarks by rememberSaveable { mutableStateOf(book.bookmarks) }
+    var showBookmarkList by rememberSaveable { mutableStateOf(false) }
+    val bookmarkPages = remember(bookmarks) { bookmarks.split(",").mapNotNull { it.trim().toIntOrNull() }.distinct().sorted() }
+    val bookmarkPageSet = remember(bookmarkPages) { bookmarkPages.toSet() }
+    val isBookmarked = bookmarkPages.contains(currentPage)
     val isRtl = remember {
         java.util.Locale.getDefault().language in setOf("ar", "he", "iw", "fa", "ur")
     }
@@ -940,6 +1048,22 @@ fun BookReaderView(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+                IconButton(onClick = { bookmarks = vm.toggleBookmark(book, currentPage, bookmarks) }) {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = if (isEnglish) "Bookmark" else "Ayraç",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                IconButton(onClick = { showBookmarkList = true }) {
+                    Icon(
+                        imageVector = Icons.Default.Bookmarks,
+                        contentDescription = if (isEnglish) "Bookmark list" else "Ayraç listesi",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
                 IconButton(onClick = { soundOn = !soundOn }) {
                     Icon(
@@ -984,6 +1108,7 @@ fun BookReaderView(
                     soundEnabled = soundOn,
                     nightMode = nightOn,
                     isRtl = isRtl,
+                    bookmarkedPages = bookmarkPageSet,
                     onPageChange = { page ->
                         currentPage = page
                         vm.updateReadingProgress(book.id, page)
@@ -995,6 +1120,7 @@ fun BookReaderView(
                     soundEnabled = soundOn,
                     nightMode = nightOn,
                     isRtl = isRtl,
+                    bookmarkedPages = bookmarkPageSet,
                     onPageChange = { page ->
                         currentPage = page
                         vm.updateReadingProgress(book.id, page)
@@ -1007,6 +1133,7 @@ fun BookReaderView(
                     soundEnabled = soundOn,
                     nightMode = nightOn,
                     isRtl = isRtl,
+                    bookmarkedPages = bookmarkPageSet,
                     onPageChange = { page ->
                         currentPage = page
                         vm.updateReadingProgress(book.id, page)
@@ -1020,6 +1147,68 @@ fun BookReaderView(
             }
         }
     }
+
+    if (showBookmarkList) {
+        AlertDialog(
+            onDismissRequest = { showBookmarkList = false },
+            title = {
+                Text(
+                    if (isEnglish) "Bookmarks" else "Ayraçlar",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                if (bookmarkPages.isEmpty()) {
+                    Text(
+                        if (isEnglish) "No bookmarks yet. Tap the bookmark icon in the top bar to mark the current page."
+                        else "Henüz ayraç yok. Bulunduğun sayfayı işaretlemek için üst bardaki ayraç simgesine dokun.",
+                        color = Color.Gray,
+                        fontSize = 13.sp
+                    )
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        items(bookmarkPages, key = { it }) { p ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        currentPage = p
+                                        showBookmarkList = false
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.Bookmark,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (isEnglish) "Page ${p + 1}" else "Sayfa ${p + 1}",
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { bookmarks = vm.removeBookmark(book, p, bookmarks) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, null, tint = Color.Gray, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBookmarkList = false }) {
+                    Text(if (isEnglish) "Close" else "Kapat")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -1029,6 +1218,7 @@ fun PdfReaderView(
     soundEnabled: Boolean = true,
     nightMode: Boolean = false,
     isRtl: Boolean = false,
+    bookmarkedPages: Set<Int> = emptySet(),
     onPageChange: (Int) -> Unit
 ) {
     var totalPages by remember { mutableStateOf(0) }
@@ -1064,9 +1254,10 @@ fun PdfReaderView(
                 soundEnabled = soundEnabled,
                 nightMode = nightMode,
                 isRtl = isRtl,
+                bookmarkedPages = bookmarkedPages,
                 onPageChange = onPageChange
-            ) { pageIndex ->
-                PdfPageImage(filePath = filePath, pageIndex = pageIndex)
+            ) { pageIndex, renderW, _ ->
+                renderPdfPageCached(filePath, pageIndex, renderW)
             }
         }
 
@@ -1124,10 +1315,12 @@ fun TxtReaderView(
     soundEnabled: Boolean = true,
     nightMode: Boolean = false,
     isRtl: Boolean = false,
+    bookmarkedPages: Set<Int> = emptySet(),
     onPageChange: (Int) -> Unit = {}
 ) {
     var text by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
+    val textDensity = LocalDensity.current.density
 
     LaunchedEffect(filePath) {
         withContext(Dispatchers.IO) {
@@ -1154,21 +1347,10 @@ fun TxtReaderView(
                 soundEnabled = soundEnabled,
                 nightMode = nightMode,
                 isRtl = isRtl,
+                bookmarkedPages = bookmarkedPages,
                 onPageChange = onPageChange
-            ) { pageIndex ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(20.dp)
-                ) {
-                    Text(
-                        text = pages.getOrElse(pageIndex) { "" },
-                        fontSize = 15.sp,
-                        lineHeight = 24.sp,
-                        color = Color(0xFF2B2B2B),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+            ) { pageIndex, renderW, renderH ->
+                pages.getOrNull(pageIndex)?.let { renderTextPageCached(it, renderW, renderH, textDensity) }
             }
         }
 
@@ -1229,10 +1411,12 @@ fun EpubReaderView(
     soundEnabled: Boolean = true,
     nightMode: Boolean = false,
     isRtl: Boolean = false,
+    bookmarkedPages: Set<Int> = emptySet(),
     onPageChange: (Int) -> Unit = {}
 ) {
     var text by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
+    val textDensity = LocalDensity.current.density
 
     LaunchedEffect(filePath) {
         withContext(Dispatchers.IO) {
@@ -1273,21 +1457,10 @@ fun EpubReaderView(
                 soundEnabled = soundEnabled,
                 nightMode = nightMode,
                 isRtl = isRtl,
+                bookmarkedPages = bookmarkedPages,
                 onPageChange = onPageChange
-            ) { pageIndex ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(20.dp)
-                ) {
-                    Text(
-                        text = pages.getOrElse(pageIndex) { "" },
-                        fontSize = 15.sp,
-                        lineHeight = 24.sp,
-                        color = Color(0xFF2B2B2B),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+            ) { pageIndex, renderW, renderH ->
+                pages.getOrNull(pageIndex)?.let { renderTextPageCached(it, renderW, renderH, textDensity) }
             }
         }
 

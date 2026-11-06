@@ -186,6 +186,7 @@ class TaskViewModel @Inject constructor(
     private var libraryRoomJoinedAt = 0L
     private var libraryReadingTitle: String? = null
     val libraryRoomError = mutableStateOf<String?>(null)
+    val libraryRoomConnected = mutableStateOf(false)
     val libraryDebugInfo = mutableStateOf<String?>(null)
     private var libraryServerClockOffset = 0L
     private var libraryListenerRetryJob: kotlinx.coroutines.Job? = null
@@ -1818,6 +1819,7 @@ class TaskViewModel @Inject constructor(
                     else -> if (isEnglishState) "Library connection lost, retrying..." else "Kütüphane bağlantısı koptu, yeniden deneniyor..."
                 }
                 libraryRoomRegistration = null
+                libraryRoomConnected.value = false
                 libraryListenerRetryJob = viewModelScope.launch {
                     delay(5000)
                     if (isInLibraryRoom.value) startLibraryRoomListener()
@@ -1825,6 +1827,7 @@ class TaskViewModel @Inject constructor(
                 return@addSnapshotListener
             }
             if (snapshot != null && !snapshot.metadata.isFromCache) libraryRoomError.value = null
+            libraryRoomConnected.value = snapshot != null
             lastLibrarySnapshot = snapshot
             val identity = libraryIdentity()
             snapshot?.documents?.firstOrNull { (it.getString("email") ?: it.id).equals(identity, ignoreCase = true) }?.let { mine ->
@@ -1873,8 +1876,8 @@ class TaskViewModel @Inject constructor(
                 // If user is not currently in library room, skip 'isMe' from room members
                 if (isMe && !inRoomState) return@forEach
 
-                // 24 hour threshold for library presence
-                if (isMe || age <= 24 * 3600_000L) {
+                // Show only users whose presence heartbeat is fresh (currently in the library)
+                if (isMe || age <= LIBRARY_PRESENCE_WINDOW_MS) {
                     liveMembersMap[email] = LibraryRoomMember(
                         email = email,
                         name = if (isMe && userName.value.isNotBlank()) userName.value else name,
@@ -1888,39 +1891,6 @@ class TaskViewModel @Inject constructor(
                         readingTitle = readingTitle,
                         isMe = isMe,
                         roomId = if (isMe) currentLibraryRoomId.value else docRoom
-                    )
-                }
-            }
-        }
-
-        // Merge with all real users from leaderboard, assigning distinct planets/rooms to users
-        val myEmail = userEmail.value.lowercase()
-        leaderboard.value.forEach { lbUser ->
-            val email = lbUser.email.trim().lowercase()
-            if (email.isNotBlank() && !email.endsWith("@focus.bot") && !lbUser.uid.startsWith("bot_")) {
-                val isMe = email == myEmail || lbUser.uid == firebaseAuth.currentUser?.uid
-                if (isMe && !inRoomState) return@forEach
-
-                if (!liveMembersMap.containsKey(email)) {
-                    // Distribute real users across planets and rooms deterministically by email hash
-                    val hash = kotlin.math.abs(email.hashCode())
-                    val assignedPlanet = LIBRARY_PLANETS[hash % LIBRARY_PLANETS.size].id
-                    val assignedSubRoom = (hash / LIBRARY_PLANETS.size) % ROOMS_PER_PLANET + 1
-                    val assignedRoom = "${assignedPlanet}_$assignedSubRoom"
-
-                    liveMembersMap[email] = LibraryRoomMember(
-                        email = email,
-                        name = if (isMe && userName.value.isNotBlank()) userName.value else lbUser.name,
-                        photoUrl = if (isMe) userPhotoUrl.value else lbUser.photoUrl,
-                        joinedAt = System.currentTimeMillis() - 60000L,
-                        lastUpdate = System.currentTimeMillis(),
-                        isFocusing = lbUser.isFocusing,
-                        isPomodoro = false,
-                        focusEndsAt = 0L,
-                        focusStartedAt = 0L,
-                        readingTitle = lbUser.currentTaskTitle,
-                        isMe = isMe,
-                        roomId = if (isMe) currentLibraryRoomId.value else assignedRoom
                     )
                 }
             }
@@ -2026,6 +1996,7 @@ class TaskViewModel @Inject constructor(
         libraryRoomRegistration?.remove()
         libraryRoomRegistration = null
         libraryRoomError.value = null
+        libraryRoomConnected.value = false
         _libraryRoomMembers.value = emptyList()
         _libraryRoomCounts.value = emptyMap()
         lastLibrarySnapshot = null
@@ -3580,6 +3551,26 @@ class TaskViewModel @Inject constructor(
         }
     }
 
+    fun toggleBookmark(book: BookEntity, page: Int, currentBookmarks: String): String {
+        val next = currentBookmarks.split(",").mapNotNull { it.trim().toIntOrNull() }.toMutableSet()
+        if (!next.add(page)) next.remove(page)
+        val newValue = next.sorted().joinToString(",")
+        viewModelScope.launch(Dispatchers.IO) {
+            bookDao.updateBookmarks(book.id, newValue)
+        }
+        return newValue
+    }
+
+    fun removeBookmark(book: BookEntity, page: Int, currentBookmarks: String): String {
+        val next = currentBookmarks.split(",").mapNotNull { it.trim().toIntOrNull() }.toMutableSet()
+        next.remove(page)
+        val newValue = next.sorted().joinToString(",")
+        viewModelScope.launch(Dispatchers.IO) {
+            bookDao.updateBookmarks(book.id, newValue)
+        }
+        return newValue
+    }
+
     fun updateBookRating(bookId: Long, rating: Int) {
         viewModelScope.launch(Dispatchers.IO) {
             bookDao.updateRating(bookId, rating)
@@ -4446,6 +4437,9 @@ val LIBRARY_ROOMS: List<LibraryRoom> = LIBRARY_PLANETS.flatMap { planet ->
 val LIBRARY_ROOM_IDS: Set<String> = LIBRARY_ROOMS.map { it.id }.toSet()
 
 val DEFAULT_LIBRARY_ROOM_ID = "dunya_1"
+
+/** Only users whose library heartbeat is newer than this are shown as "currently in the library". */
+const val LIBRARY_PRESENCE_WINDOW_MS = 3 * 60_000L
 
 fun normalizeLibraryRoomId(roomId: String): String {
     if (roomId.contains("_") && roomId in LIBRARY_ROOM_IDS) return roomId

@@ -35,6 +35,9 @@ interface BookDao {
     @Query("UPDATE books SET currentPage = :page, lastOpenedAt = :time WHERE id = :id")
     suspend fun updateReadingProgress(id: Long, page: Int, time: Long)
 
+    @Query("UPDATE books SET bookmarks = :bookmarks WHERE id = :id")
+    suspend fun updateBookmarks(id: Long, bookmarks: String)
+
     @Query("UPDATE books SET summary = :summary WHERE id = :id")
     suspend fun updateSummary(id: Long, summary: String)
 

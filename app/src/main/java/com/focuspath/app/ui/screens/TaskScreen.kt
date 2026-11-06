@@ -1719,7 +1719,14 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                                                     }
                                                     if (roomMembers.isEmpty()) {
                                                         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                                            Text(com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Kütüphaneye bağlanılıyor...", "Connecting to library..."), color = Color.Gray, fontSize = 11.sp)
+                                                            Text(
+                                                                if (vm.libraryRoomConnected.value)
+                                                                    com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Bu odada şu an kimse yok", "This room is empty right now")
+                                                                else
+                                                                    com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Kütüphaneye bağlanılıyor...", "Connecting to library..."),
+                                                                color = Color.Gray,
+                                                                fontSize = 11.sp
+                                                            )
                                                         }
                                                     } else {
                                                         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
