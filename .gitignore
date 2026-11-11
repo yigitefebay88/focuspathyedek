@@ -43,3 +43,5 @@ app/release/
 # === Duplicate iOS backup folder (3 nested copies, ~206MB audio + dup source) ===
 # Real iOS source lives in ios/ and iosApp/ — keep those, exclude this backup mess
 focuspathios/
+.secrets/
+keystore.properties
