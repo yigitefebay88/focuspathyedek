@@ -14,11 +14,19 @@
       },
       "oauth_client": [
         {
-          "client_id": "208111707825-lr3hfub72hhppq2mod33dv08ragro9hl.apps.googleusercontent.com",
+          "client_id": "208111707825-6kqvabfav586ittvshpmrspdlqdfj4rb.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.focuspath.app",
-            "certificate_hash": "ce9b25853f7dbdfdde89898b0ec67e3483d767c2"
+            "certificate_hash": "464317736b71491d1c2d53784c5842117b0fc89a"
+          }
+        },
+        {
+          "client_id": "208111707825-pd6jri9i02flfcodmmqjf5cafokb3vk9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.focuspath.app",
+            "certificate_hash": "a86c5db290353022f7cf1cf3eb0a8155cdc43dd9"
           }
         }
       ],

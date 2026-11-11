@@ -187,6 +187,7 @@ class TaskViewModel @Inject constructor(
     private var libraryReadingTitle: String? = null
     val libraryRoomError = mutableStateOf<String?>(null)
     val libraryRoomConnected = mutableStateOf(false)
+    private val libraryBotManager = LibraryBotManager()
     val libraryDebugInfo = mutableStateOf<String?>(null)
     private var libraryServerClockOffset = 0L
     private var libraryListenerRetryJob: kotlinx.coroutines.Job? = null
@@ -1805,6 +1806,7 @@ class TaskViewModel @Inject constructor(
             }
         }
         startLibraryRoomListener()
+        libraryBotManager.start(currentLibraryRoomId.value, viewModelScope) { rebuildLibraryMembers() }
     }
 
     private fun startLibraryRoomListener() {
@@ -1820,10 +1822,13 @@ class TaskViewModel @Inject constructor(
                 }
                 libraryRoomRegistration = null
                 libraryRoomConnected.value = false
-                libraryListenerRetryJob = viewModelScope.launch {
-                    delay(5000)
-                    if (isInLibraryRoom.value) startLibraryRoomListener()
-                }
+                // Geçici bağlantı kopmalarında hata gösterme; botlar odayı canlı tutar, dinleyici 5 sn sonra yeniden kurulur.
+                // Yalnızca kalıcı kural reddi (PERMISSION_DENIED) bildirilir.
+                val denied = (error as? com.google.firebase.firestore.FirebaseFirestoreException)?.code ==
+                    com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED
+                libraryRoomError.value = if (denied) {
+                    if (isEnglishState) "Library access denied by server (Firestore rules)." else "Sunucu kütüphane erişimini reddetti (Firestore kuralları)."
+                } else null
                 return@addSnapshotListener
             }
             if (snapshot != null && !snapshot.metadata.isFromCache) libraryRoomError.value = null
@@ -1897,6 +1902,13 @@ class TaskViewModel @Inject constructor(
             }
         }
 
+        // Yerel çalışma arkadaşı botları (sadece bu cihazda görünür)
+        if (inRoomState && libraryBotManager.isActive) {
+            libraryBotManager.snapshotBots().forEach { bot ->
+                liveMembersMap[bot.email] = bot
+            }
+        }
+
         val allVisible = liveMembersMap.values.toList()
 
         // Calculate member counts for each planet
@@ -1951,10 +1963,7 @@ class TaskViewModel @Inject constructor(
                         true
                     } catch (e: Exception) {
                         android.util.Log.w("FocusPathAuth", "Anonymous sign-in failed: ${e.message}")
-                        libraryRoomError.value = if (isEnglishState)
-                            "No session: could not sign in for the library. Try logging in again."
-                        else
-                            "Oturum yok: kütüphane için oturum açılamadı. Tekrar giriş yapmayı deneyin."
+                        // Sessiz yeniden deneme: heartbeat 30 sn'de bir tekrar dener, oda botlarla canlı kalır.
                         false
                     }
                 }
@@ -1993,13 +2002,8 @@ class TaskViewModel @Inject constructor(
         firestore.collection("live_focus").document(livePresenceDocId(identity)).set(map, com.google.firebase.firestore.SetOptions.merge())
             .addOnSuccessListener { android.util.Log.d("LibraryRoom", "presence write OK doc=${livePresenceDocId(identity)} room=${currentLibraryRoomId.value}") }
             .addOnFailureListener {
+                // Sessiz geç: heartbeat zaten 30 sn sonra yeniden yazar.
                 android.util.Log.e("LibraryRoom", "presence write failed", it)
-                if ((it as? com.google.firebase.firestore.FirebaseFirestoreException)?.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                    libraryRoomError.value = if (isEnglishState)
-                        "Server rejected library presence. Check your login session."
-                    else
-                        "Sunucu kütüphane kaydını reddetti. Oturumunuzu kontrol edin."
-                }
             }
     }
 
@@ -2007,6 +2011,7 @@ class TaskViewModel @Inject constructor(
         if (roomId == currentLibraryRoomId.value || roomId !in LIBRARY_ROOM_IDS) return
         currentLibraryRoomId.value = roomId
         prefs.edit().putString("LIBRARY_ROOM_ID", roomId).apply()
+        libraryBotManager.setRoom(roomId)
         libraryRoomJoinedAt = System.currentTimeMillis()
         rebuildLibraryMembers()
         if (isInLibraryRoom.value) {
@@ -2034,6 +2039,7 @@ class TaskViewModel @Inject constructor(
         libraryRoomHeartbeatJob = null
         libraryListenerRetryJob?.cancel()
         libraryListenerRetryJob = null
+        libraryBotManager.stop()
         libraryRoomRegistration?.remove()
         libraryRoomRegistration = null
         libraryRoomError.value = null
@@ -2068,6 +2074,7 @@ class TaskViewModel @Inject constructor(
         presenceHeartbeatJob?.cancel()
         libraryRoomRegistration?.remove()
         libraryRoomHeartbeatJob?.cancel()
+        libraryBotManager.stop()
         soundPool?.release() ; soundPool = null
         try { rainPlayer?.release() ; rainPlayer = null ; fireplacePlayer?.release() ; fireplacePlayer = null ; radioPlayer?.release() ; radioPlayer = null } catch (e: Exception) {}
     }
@@ -2948,7 +2955,6 @@ class TaskViewModel @Inject constructor(
 
     private fun notifyOfflineFallback(reason: String) {
         android.util.Log.w("FocusPathAuth", "Local-mode fallback: $reason")
-        android.widget.Toast.makeText(application, reason, android.widget.Toast.LENGTH_LONG).show()
     }
 
     private fun handleSuccessfulLogin(user: com.google.firebase.auth.FirebaseUser?, email: String, pass: String, saveCredentials: Boolean) {
