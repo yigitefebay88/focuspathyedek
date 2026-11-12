@@ -88,6 +88,11 @@ android {
         }
     }
 
+    baselineProfile {
+        saveInSrc = true
+        automaticGenerationDuringBuild = false
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

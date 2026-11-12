@@ -3,6 +3,7 @@ package com.focuspath.app.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.focuspath.app.util.ReminderScheduler
 import com.focuspath.app.util.ReminderUtil
 
 class BootReceiver : BroadcastReceiver() {
@@ -17,6 +18,8 @@ class BootReceiver : BroadcastReceiver() {
             if (isWaterReminderEnabled) {
                 ReminderUtil.scheduleWaterReminder(context, waterReminderInterval)
             }
+
+            ReminderScheduler.rescheduleAll(context)
         }
     }
 }

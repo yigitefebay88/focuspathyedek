@@ -55,6 +55,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "focuspath_db"
                 )
                     .addMigrations(MIGRATION_9_10, MIGRATION_10_11)
+                    .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
                 instance

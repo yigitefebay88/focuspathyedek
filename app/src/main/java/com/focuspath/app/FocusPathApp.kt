@@ -10,7 +10,11 @@ import dagger.hilt.android.HiltAndroidApp
 class FocusPathApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(this)
+        try {
+            com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(this)
+        } catch (e: Exception) {
+            android.util.Log.e("FocusPathApp", "PDFBox init failed", e)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 "focuspath_channel",

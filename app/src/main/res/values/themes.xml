@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <style name="Theme.FocusPath.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#121212</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcherr</item>
+        <item name="postSplashScreenTheme">@style/Theme.FocusPath</item>
+    </style>
+
     <style name="Theme.FocusPath" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

@@ -38,6 +38,7 @@ fun SettingsTab(
     onLoginClick: () -> Unit
 ) {
     val context = LocalContext.current
+    var showReminders by remember { mutableStateOf(false) }
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: android.net.Uri? ->
@@ -217,6 +218,40 @@ fun SettingsTab(
 
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))) {
             Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Hatırlatıcılar", "Reminders", "Recordatorios"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = com.focuspath.app.util.AppLanguage.pick(
+                        vm.languageCode.value,
+                        "Ders ve toplantı hatırlatıcıları ekle, her gün veya seçtiğin günlerde tekrarla.",
+                        "Add class and meeting reminders, repeat daily or on the days you pick.",
+                        "Añade recordatorios de clases y reuniones, repite a diario o en los días que elijas."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.Gray
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { showReminders = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Text(
+                        com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Hatırlatıcıları Yönet", "Manage Reminders", "Gestionar Recordatorios"),
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Text(lang["account"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 if (vm.isLoggedIn.value) {
                     Row(
@@ -325,5 +360,9 @@ fun SettingsTab(
                 }
             }
         }
+    }
+
+    if (showReminders) {
+        RemindersDialog(onDismiss = { showReminders = false })
     }
 }

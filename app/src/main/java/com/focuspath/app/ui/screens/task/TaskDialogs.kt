@@ -770,6 +770,13 @@ fun AuthDialog(
                     ),
                     singleLine = true
                 )
+                if (isResetPassword) {
+                    Text(
+                        "Kayıtlı e-posta adresini gir, sıfırlama bağlantısı gönderelim.",
+                        fontSize = 11.sp,
+                        color = Color.Gray
+                    )
+                }
                 if (!isResetPassword) {
                     OutlinedTextField(
                         value = password, 
@@ -785,11 +792,35 @@ fun AuthDialog(
                     )
                     
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable { rememberMe = !rememberMe }.padding(vertical = 4.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
-                        Text("Beni Hatırla (Otomatik Giriş)", fontSize = 12.sp, color = Color.Gray)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable { rememberMe = !rememberMe }.padding(vertical = 4.dp)
+                        ) {
+                            Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
+                            Text("Beni Hatırla", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        if (!isRegister) {
+                            TextButton(
+                                onClick = {
+                                    isResetPassword = true
+                                    isRegister = false
+                                    error = ""
+                                    infoMessage = ""
+                                },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            ) {
+                                Text(
+                                    "Şifremi Unuttum",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -825,7 +856,7 @@ fun AuthDialog(
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { isRegister = !isRegister; isResetPassword = false; error = ""; infoMessage = "" }) { 
-                        Text(if (isRegister) "Giriş Yap" else "Yeni Hesap", fontSize = 12.sp) 
+                        Text(if (isRegister || isResetPassword) "Giriş Yap" else "Yeni Hesap", fontSize = 12.sp) 
                     }
                     if (!isResetPassword && !isRegister) {
                         TextButton(onClick = {

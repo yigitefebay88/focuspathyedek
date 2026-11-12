@@ -445,6 +445,7 @@ class TaskViewModel @Inject constructor(
     private var friendsRegistration: com.google.firebase.firestore.ListenerRegistration? = null
     private var friendRequestRegistration: com.google.firebase.firestore.ListenerRegistration? = null
     private var leaderboardRegistration: com.google.firebase.firestore.ListenerRegistration? = null
+    private var leaderboardCleanupDoneFor: String? = null
     private var lastLiveFocusUpdate = 0L
 
     private val _searchQuery = MutableStateFlow("")
@@ -1013,6 +1014,12 @@ class TaskViewModel @Inject constructor(
         if (userName.value == "ANONYMOUS") {
             userName.value = user.displayName ?: "ANONYMOUS"
             _localUserName.value = userName.value
+        }
+        val realEmail = user.email?.lowercase()
+        if (!user.isAnonymous && !realEmail.isNullOrBlank() && isGuestName(userName.value)) {
+            userName.value = user.displayName?.takeIf { it.isNotBlank() } ?: realEmail.substringBefore("@")
+            _localUserName.value = userName.value
+            prefs.edit().putString("user_name", userName.value).apply()
         }
         if (userPhotoUrl.value == null) {
             userPhotoUrl.value = user.photoUrl?.toString()
@@ -2431,7 +2438,14 @@ class TaskViewModel @Inject constructor(
                         u
                     }.filter { !it.uid.startsWith("bot_") && !it.email.endsWith("@focus.bot") }
 
-                    val combined = realUsers.sortedByDescending { it.score }
+                    // Aynı hesabın eski oturumlarından kalan kayıtları tekilleştir:
+                    // misafir/anonim kayıtlar global tabloya girmez, aynı e-posta tek satıra iner.
+                    val deduped = realUsers
+                        .filterNot { isGuestEmail(it.email.trim().lowercase()) }
+                        .groupBy { if (it.email.isBlank()) it.uid else it.email.trim().lowercase() }
+                        .map { (_, group) -> group.maxByOrNull { it.score } ?: group.first() }
+
+                    val combined = deduped.sortedByDescending { it.score }
                     _leaderboard.value = combined
                     initializeWorkers()
                 }
@@ -2539,6 +2553,22 @@ class TaskViewModel @Inject constructor(
                 )
                 
                 firestore.collection("leaderboard").document(myUid).set(updateMap, com.google.firebase.firestore.SetOptions.merge()).await()
+
+                // Aynı e-postanın eski oturum kayıtlarını (eski uid / anonim uid) tablodan temizle.
+                if (leaderboardCleanupDoneFor != email) {
+                    try {
+                        val stale = firestore.collection("leaderboard")
+                            .whereEqualTo("email", email)
+                            .get()
+                            .await()
+                            .documents
+                            .filter { it.id != myUid }
+                        stale.forEach { it.reference.delete() }
+                        leaderboardCleanupDoneFor = email
+                    } catch (e: Exception) {
+                        android.util.Log.w("FocusPathLeaderboard", "Stale cleanup skipped: ${e.message}")
+                    }
+                }
                 
                 if (user != null) {
                     firestore.collection("users").document(user.uid).set(updateMap, com.google.firebase.firestore.SetOptions.merge())
@@ -2823,8 +2853,19 @@ class TaskViewModel @Inject constructor(
             val savedCoinsBeforeLogout = userCoins.value
             val savedLifetimeCoinsBeforeLogout = lifetimeCoins.value
             val savedEmailBeforeLogout = userEmail.value
+            val uidBeforeLogout = firebaseAuth.currentUser?.uid
 
             firebaseAuth.signOut()
+
+            // Çıkışta liderlik tablosundaki kaydı kaldır; tekrar girişte ikinci satır oluşmasın.
+            if (!uidBeforeLogout.isNullOrBlank()) {
+                try {
+                    firestore.collection("leaderboard").document(uidBeforeLogout).delete()
+                } catch (e: Exception) {
+                    android.util.Log.w("FocusPathLeaderboard", "Logout cleanup skipped: ${e.message}")
+                }
+            }
+            leaderboardCleanupDoneFor = null
             isLoggedIn.value = false
             userEmail.value = ""
             userName.value = "ANONYMOUS"
@@ -2844,6 +2885,8 @@ class TaskViewModel @Inject constructor(
                 
                 prefs.edit().apply {
                     putBoolean("is_local_mode", false)
+                    remove("user_name")
+                    remove("user_photo_url")
                     // Kritik verileri saklamaya devam et, silme!
                     putInt("user_xp", savedXpBeforeLogout)
                     putInt("user_coins", savedCoinsBeforeLogout)
@@ -2955,6 +2998,9 @@ class TaskViewModel @Inject constructor(
 
     private fun notifyOfflineFallback(reason: String) {
         android.util.Log.w("FocusPathAuth", "Local-mode fallback: $reason")
+        viewModelScope.launch(Dispatchers.Main) {
+            Toast.makeText(application, reason, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun handleSuccessfulLogin(user: com.google.firebase.auth.FirebaseUser?, email: String, pass: String, saveCredentials: Boolean) {
@@ -2993,6 +3039,15 @@ class TaskViewModel @Inject constructor(
         startPresenceHeartbeat()
     }
 
+    private fun isGuestEmail(email: String): Boolean =
+        email.startsWith("misafir_") || email.startsWith("guest_")
+
+    private fun isGuestName(name: String?): Boolean {
+        if (name.isNullOrBlank()) return true
+        val n = name.trim()
+        return n == "ANONYMOUS" || n == "User" || n.startsWith("Misafir-") || n.startsWith("guest_")
+    }
+
     fun loginLocal(email: String, pass: String, saveCredentials: Boolean) {
         val cleanEmail = email.trim().lowercase().ifBlank {
             val saved = prefs.getString("saved_email", null)
@@ -3015,12 +3070,18 @@ class TaskViewModel @Inject constructor(
         isLoggedIn.value = true
         userEmail.value = cleanEmail
         val nameFromEmail = cleanEmail.split("@").getOrNull(0) ?: "User"
-        userName.value = prefs.getString("user_name", nameFromEmail) ?: nameFromEmail
-        if (cleanEmail.startsWith("misafir_") && (userName.value.isBlank() || userName.value == nameFromEmail || userName.value == "User")) {
-            val n = nameFromEmail.removePrefix("misafir_")
-            userName.value = "Misafir-$n"
+        val storedName = prefs.getString("user_name", null)
+        val storedEmail = prefs.getString("saved_email", null)?.lowercase()
+        userName.value = when {
+            isGuestEmail(cleanEmail) ->
+                "Misafir-" + nameFromEmail.removePrefix("misafir_").removePrefix("guest_")
+            !isGuestName(storedName) && storedEmail == cleanEmail -> storedName!!
+            else -> nameFromEmail
         }
-        userPhotoUrl.value = prefs.getString("user_photo_url", null)
+        // Avatar sadece aynı hesaba aitse taşınır; hesap değiştiyse eski misafir avatarı sızmaz.
+        val storedPhoto = prefs.getString("user_photo_url", null)
+        val sameAccount = storedEmail == cleanEmail
+        userPhotoUrl.value = if (sameAccount) storedPhoto else null
         
         // Sync local states used in combine/flows
         _localUserName.value = userName.value
@@ -3029,6 +3090,11 @@ class TaskViewModel @Inject constructor(
         
         prefs.edit().apply {
             putString("user_name", userName.value)
+            if (sameAccount && storedPhoto != null) {
+                putString("user_photo_url", storedPhoto)
+            } else {
+                remove("user_photo_url")
+            }
             putBoolean("is_local_mode", true)
         }.apply()
         
