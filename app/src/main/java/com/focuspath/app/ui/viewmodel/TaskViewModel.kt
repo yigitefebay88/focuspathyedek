@@ -2948,17 +2948,9 @@ class TaskViewModel @Inject constructor(
                 onSuccess()
             } catch (e: com.google.firebase.FirebaseNetworkException) {
                 loginLocal(cleanEmail, cleanPass, saveCredentials)
-                notifyOfflineFallback(t("İnternet bağlantısı yok: misafir (çevrimdışı) modunda açıldı.", "No internet: opened in guest (offline) mode.", "Sin internet: se abrió en modo invitado (sin conexión)."))
                 onSuccess()
             } catch (e: com.google.firebase.auth.FirebaseAuthException) {
                 android.util.Log.w("FocusPathAuth", "Email sign-in failed: ${e.errorCode} ${e.message}")
-                val errMsg = e.message ?: ""
-                if (errMsg.contains("API key", ignoreCase = true) || errMsg.contains("internal error", ignoreCase = true) || e.errorCode.contains("INTERNAL_ERROR", ignoreCase = true)) {
-                    loginLocal(cleanEmail, cleanPass, saveCredentials)
-                    notifyOfflineFallback(t("Sunucu hatası: misafir (çevrimdışı) modunda açıldı.", "Server error: opened in guest (offline) mode.", "Error del servidor: se abrió en modo invitado."))
-                    onSuccess()
-                    return@launch
-                }
                 try {
                     val created = firebaseAuth.createUserWithEmailAndPassword(cleanEmail, cleanPass).await()
                     handleSuccessfulLogin(created.user, cleanEmail, cleanPass, saveCredentials)
@@ -2968,39 +2960,23 @@ class TaskViewModel @Inject constructor(
                 } catch (w: com.google.firebase.auth.FirebaseAuthWeakPasswordException) {
                     onError(t("Şifre en az 6 karakter olmalı.", "Password must be at least 6 characters.", "La contraseña debe tener al menos 6 caracteres."))
                 } catch (i: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
-                    onError(t("Geçersiz e-posta adresi.", "Invalid email address.", "Correo electrónico no válido."))
+                    onError(t("Geçersiz e-posta veya şifre.", "Invalid email or password.", "Correo o contraseña no válidos."))
                 } catch (n: com.google.firebase.FirebaseNetworkException) {
                     loginLocal(cleanEmail, cleanPass, saveCredentials)
-                    notifyOfflineFallback(t("İnternet bağlantısı yok: misafir (çevrimdışı) modunda açıldı.", "No internet: opened in guest (offline) mode.", "Sin internet: se abrió en modo invitado (sin conexión)."))
                     onSuccess()
                 } catch (x: Exception) {
                     val msg = x.message ?: ""
-                    if (msg.contains("API key", ignoreCase = true) || msg.contains("internal error", ignoreCase = true)) {
-                        loginLocal(cleanEmail, cleanPass, saveCredentials)
-                        notifyOfflineFallback(t("Sunucu hatası: misafir (çevrimdışı) modunda açıldı.", "Server error: opened in guest (offline) mode.", "Error del servidor: se abrió en modo invitado."))
-                        onSuccess()
-                    } else {
-                        onError(msg)
-                    }
+                    onError(msg.ifBlank { t("Giriş yapılamadı.", "Sign in failed.", "Error al iniciar sesión.") })
                 }
             } catch (e: Exception) {
                 val msg = e.message ?: ""
-                if (msg.contains("API key", ignoreCase = true) || msg.contains("internal error", ignoreCase = true)) {
-                    loginLocal(cleanEmail, cleanPass, saveCredentials)
-                    notifyOfflineFallback(t("Sunucu hatası: misafir (çevrimdışı) modunda açıldı.", "Server error: opened in guest (offline) mode.", "Error del servidor: se abrió en modo invitado."))
-                    onSuccess()
-                } else {
-                    onError(msg)
-                }
+                onError(msg.ifBlank { t("Giriş yapılamadı.", "Sign in failed.", "Error al iniciar sesión.") })
             }
         } 
     }
 
     private fun notifyOfflineFallback(reason: String) {
         android.util.Log.w("FocusPathAuth", "Local-mode fallback: $reason")
-        viewModelScope.launch(Dispatchers.Main) {
-            Toast.makeText(application, reason, Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun handleSuccessfulLogin(user: com.google.firebase.auth.FirebaseUser?, email: String, pass: String, saveCredentials: Boolean) {
