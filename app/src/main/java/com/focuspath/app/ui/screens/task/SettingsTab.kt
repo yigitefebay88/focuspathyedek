@@ -7,6 +7,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -285,7 +288,7 @@ fun SettingsTab(
                     }
                     Button(onClick = { vm.logoutGoogle(context) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentRed)) { Text(lang["logout"] ?: "", color = Color.White) }
                 } else {
-                    CoolGoogleSignInButton(onClick = onLoginClick, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), text = lang["login"] ?: "Login")
+                    Button(onClick = onLoginClick, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(lang["login"] ?: "Login") }
                 }
             }
         }
@@ -364,5 +367,107 @@ fun SettingsTab(
 
     if (showReminders) {
         RemindersDialog(onDismiss = { showReminders = false })
+    }
+}
+
+@Composable
+fun RemindersDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val reminders = remember { mutableStateOf(com.focuspath.app.util.ReminderScheduler.all(context)) }
+    val showAddDialog = remember { mutableStateOf(false) }
+    val newTitle = remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Hatırlatıcılar") },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                if (reminders.value.isEmpty()) {
+                    Text("Henüz hatırlatıcı eklenmemiş.", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                        items(reminders.value) { reminder ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(reminder.title, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        text = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(reminder.timeMillis)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = reminder.enabled,
+                                    onCheckedChange = { checked ->
+                                        val updated = reminder.copy(enabled = checked)
+                                        com.focuspath.app.util.ReminderScheduler.save(context, updated)
+                                        reminders.value = com.focuspath.app.util.ReminderScheduler.all(context)
+                                    }
+                                )
+                                IconButton(onClick = {
+                                    com.focuspath.app.util.ReminderScheduler.delete(context, reminder.id)
+                                    reminders.value = com.focuspath.app.util.ReminderScheduler.all(context)
+                                }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Sil")
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = { showAddDialog.value = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Yeni Hatırlatıcı Ekle")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Kapat")
+            }
+        }
+    )
+
+    if (showAddDialog.value) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog.value = false },
+            title = { Text("Yeni Hatırlatıcı") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = newTitle.value,
+                        onValueChange = { newTitle.value = it },
+                        label = { Text("Başlık") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (newTitle.value.isNotBlank()) {
+                        val newReminder = com.focuspath.app.util.Reminder(
+                            id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+                            title = newTitle.value,
+                            timeMillis = System.currentTimeMillis() + 3600 * 1000L,
+                            enabled = true
+                        )
+                        com.focuspath.app.util.ReminderScheduler.save(context, newReminder)
+                        reminders.value = com.focuspath.app.util.ReminderScheduler.all(context)
+                        newTitle.value = ""
+                        showAddDialog.value = false
+                    }
+                }) {
+                    Text("Ekle")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog.value = false }) {
+                    Text("İptal")
+                }
+            }
+        )
     }
 }

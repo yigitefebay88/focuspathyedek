@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
     ) { result ->
         android.util.Log.d("FocusPathAuth", "onActivityResult: ${result.resultCode}")
         
-        if (result.resultCode == Activity.RESULT_OK) {
+        if (result.resultCode == Activity.RESULT_OK || result.data != null) {
             val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
             try {
                 val account = task.getResult(ApiException::class.java)
@@ -143,6 +143,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
             } catch (e: ApiException) {
                 val statusCode = e.statusCode
                 android.util.Log.e("FocusPathAuth", "Google Hatası Kod: $statusCode")
+                if (statusCode == 12501) return@registerForActivityResult
                 
                 val errorMeaning = when(statusCode) {
                     10 -> "Hata 10 (DEVELOPER_ERROR): Uygulamanın SHA-1 kodu Firebase'de kayıtlı değil. Google Play Console'dan SHA-1'i alıp Firebase'e ekleyin."
@@ -1289,7 +1290,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
 }
 
     private fun signInWithGoogle() {
-        val webClientId = "208111707825-5fr1genn4gdi6kptalfq6tv2i87pfffs.apps.googleusercontent.com"
+        val webClientId = getString(com.focuspath.app.R.string.default_web_client_id)
         
         android.util.Log.d("FocusPathAuth", "Google Sign-in başlatılıyor. Client ID: $webClientId")
 

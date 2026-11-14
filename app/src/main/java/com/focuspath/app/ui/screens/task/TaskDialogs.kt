@@ -824,21 +824,6 @@ fun AuthDialog(
                     }
                 }
 
-                if (!isResetPassword && !isRegister) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color.Gray.copy(alpha = 0.2f))
-                        Text(" veya ", fontSize = 10.sp, color = Color.Gray, modifier = Modifier.padding(horizontal = 8.dp))
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color.Gray.copy(alpha = 0.2f))
-                    }
-
-                    TextButton(
-                        onClick = onGoogleSignIn,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Google ile Devam Et", fontSize = 12.sp, color = Color.Gray)
-                    }
-                }
-                
                 if (error.isNotEmpty()) { 
                     Column(modifier = Modifier.fillMaxWidth().background(Color.Red.copy(0.1f)).padding(8.dp)) {
                         Text(error, color = Color.Red, fontSize = 12.sp)

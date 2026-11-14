@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myEmail() {
+      return signedIn() ? request.auth.token.get('email', '').lower() : '';
+    }
+
+    function isMe(id) {
+      return signedIn() && (id == request.auth.uid || (myEmail() != '' && id.lower() == myEmail()));
+    }
+
+    match /app_config/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isMe(userId);
+
+      match /tasks/{taskId} {
+        allow read, write: if isMe(userId);
+      }
+
+      match /friends/{friendId} {
+        allow read, delete: if isMe(userId);
+        allow create, update: if signedIn();
+      }
+
+      match /friend_requests/{reqId} {
+        allow read, delete: if isMe(userId);
+        allow create, update: if signedIn();
+      }
+
+      match /incoming_tasks/{taskId} {
+        allow read, delete: if isMe(userId);
+        allow create: if signedIn();
+      }
+    }
+
+    match /leaderboard/{docId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && docId == request.auth.uid;
+      allow delete: if signedIn() && (docId == request.auth.uid
+        || (myEmail() != '' && resource.data.get('email', '') == myEmail()));
+    }
+
+    match /live_focus/{docId} {
+      allow read: if signedIn();
+      allow create, delete: if isMe(docId);
+      allow update: if isMe(docId)
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['latestEmoji', 'emojiTime']));
+    }
+
+    match /messages/{msgId} {
+      allow read: if signedIn() && myEmail() != ''
+        && (resource.data.to == myEmail() || resource.data.from == myEmail());
+      allow create: if signedIn() && myEmail() != '' && request.resource.data.from == myEmail();
+      allow update, delete: if false;
+    }
+
+    match /teams/{teamId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.creatorUid == request.auth.uid;
+      allow update: if signedIn() && (
+        resource.data.creatorUid == request.auth.uid
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberEmails', 'currentWeeklyXp', 'totalTeamXp'])
+      );
+      allow delete: if signedIn() && resource.data.creatorUid == request.auth.uid;
+    }
+  }
+}

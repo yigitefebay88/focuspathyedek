@@ -187,7 +187,6 @@ class TaskViewModel @Inject constructor(
     private var libraryReadingTitle: String? = null
     val libraryRoomError = mutableStateOf<String?>(null)
     val libraryRoomConnected = mutableStateOf(false)
-    private val libraryBotManager = LibraryBotManager()
     val libraryDebugInfo = mutableStateOf<String?>(null)
     private var libraryServerClockOffset = 0L
     private var libraryListenerRetryJob: kotlinx.coroutines.Job? = null
@@ -1813,7 +1812,6 @@ class TaskViewModel @Inject constructor(
             }
         }
         startLibraryRoomListener()
-        libraryBotManager.start(currentLibraryRoomId.value, viewModelScope) { rebuildLibraryMembers() }
     }
 
     private fun startLibraryRoomListener() {
@@ -1906,13 +1904,6 @@ class TaskViewModel @Inject constructor(
                         roomId = if (isMe) currentLibraryRoomId.value else docRoom
                     )
                 }
-            }
-        }
-
-        // Yerel çalışma arkadaşı botları (sadece bu cihazda görünür)
-        if (inRoomState && libraryBotManager.isActive) {
-            libraryBotManager.snapshotBots().forEach { bot ->
-                liveMembersMap[bot.email] = bot
             }
         }
 
@@ -2018,7 +2009,6 @@ class TaskViewModel @Inject constructor(
         if (roomId == currentLibraryRoomId.value || roomId !in LIBRARY_ROOM_IDS) return
         currentLibraryRoomId.value = roomId
         prefs.edit().putString("LIBRARY_ROOM_ID", roomId).apply()
-        libraryBotManager.setRoom(roomId)
         libraryRoomJoinedAt = System.currentTimeMillis()
         rebuildLibraryMembers()
         if (isInLibraryRoom.value) {
@@ -2046,7 +2036,6 @@ class TaskViewModel @Inject constructor(
         libraryRoomHeartbeatJob = null
         libraryListenerRetryJob?.cancel()
         libraryListenerRetryJob = null
-        libraryBotManager.stop()
         libraryRoomRegistration?.remove()
         libraryRoomRegistration = null
         libraryRoomError.value = null
@@ -2081,7 +2070,6 @@ class TaskViewModel @Inject constructor(
         presenceHeartbeatJob?.cancel()
         libraryRoomRegistration?.remove()
         libraryRoomHeartbeatJob?.cancel()
-        libraryBotManager.stop()
         soundPool?.release() ; soundPool = null
         try { rainPlayer?.release() ; rainPlayer = null ; fireplacePlayer?.release() ; fireplacePlayer = null ; radioPlayer?.release() ; radioPlayer = null } catch (e: Exception) {}
     }
@@ -2940,7 +2928,10 @@ class TaskViewModel @Inject constructor(
         viewModelScope.launch { 
             val cleanEmail = email.trim().lowercase()
             val cleanPass = pass.trim()
-            if (firebaseAuth.currentUser?.isAnonymous == true) firebaseAuth.signOut()
+            if (cleanEmail.isBlank()) {
+                onError(t("E-posta boş olamaz.", "Email cannot be blank.", "El correo no puede estar en blanco."))
+                return@launch
+            }
             try { 
                 val result = firebaseAuth.signInWithEmailAndPassword(cleanEmail, cleanPass).await() 
                 val user = result.user ?: throw Exception("Error")
@@ -2956,7 +2947,7 @@ class TaskViewModel @Inject constructor(
                     handleSuccessfulLogin(created.user, cleanEmail, cleanPass, saveCredentials)
                     onSuccess()
                 } catch (c: com.google.firebase.auth.FirebaseAuthUserCollisionException) {
-                    onError(t("Şifre yanlış. Bu e-posta Google ile kayıtlıysa \"Google ile Devam Et\"i kullanın ya da şifrenizi sıfırlayın.", "Wrong password. If this email uses Google, tap \"Continue with Google\" or reset your password.", "Contraseña incorrecta. Si este correo usa Google, pulsa \"Continuar con Google\" o restablece tu contraseña."))
+                    onError(t("Şifre yanlış. Şifrenizi unuttuysanız sıfırlayabilirsiniz.", "Wrong password. You can reset it if you forgot it.", "Contraseña incorrecta. Puedes restablecerla si la olvidaste."))
                 } catch (w: com.google.firebase.auth.FirebaseAuthWeakPasswordException) {
                     onError(t("Şifre en az 6 karakter olmalı.", "Password must be at least 6 characters.", "La contraseña debe tener al menos 6 caracteres."))
                 } catch (i: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
@@ -2965,12 +2956,10 @@ class TaskViewModel @Inject constructor(
                     loginLocal(cleanEmail, cleanPass, saveCredentials)
                     onSuccess()
                 } catch (x: Exception) {
-                    val msg = x.message ?: ""
-                    onError(msg.ifBlank { t("Giriş yapılamadı.", "Sign in failed.", "Error al iniciar sesión.") })
+                    onError(x.message?.ifBlank { null } ?: t("Giriş yapılamadı.", "Sign in failed.", "Error al iniciar sesión."))
                 }
             } catch (e: Exception) {
-                val msg = e.message ?: ""
-                onError(msg.ifBlank { t("Giriş yapılamadı.", "Sign in failed.", "Error al iniciar sesión.") })
+                onError(e.message?.ifBlank { null } ?: t("Giriş yapılamadı.", "Sign in failed.", "Error al iniciar sesión."))
             }
         } 
     }
@@ -3106,20 +3095,27 @@ class TaskViewModel @Inject constructor(
         viewModelScope.launch { 
             val cleanEmail = email.trim().lowercase()
             val cleanPass = pass.trim()
+            if (cleanEmail.isBlank()) {
+                onError(t("E-posta boş olamaz.", "Email cannot be blank.", "El correo no puede estar en blanco."))
+                return@launch
+            }
             try { 
                 val result = firebaseAuth.createUserWithEmailAndPassword(cleanEmail, cleanPass).await() 
                 val user = result.user
                 isLoggedIn.value = true ; userEmail.value = user?.email?.lowercase() ?: cleanEmail ; userName.value = user?.email?.split("@")?.get(0) ?: cleanEmail.split("@").getOrNull(0) ?: "User"
                 prefs.edit().apply { putString("user_name", userName.value) ; putString("user_photo_url", userPhotoUrl.value) }.apply()
                 syncProfileToFirestore() ; syncXpToFirestore() ; fetchLeaderboard() ; startFriendRequestListener() ; startFriendsListener() ; startLiveFocusListener() ; startPresenceHeartbeat() ; onSuccess() 
+            } catch (e: com.google.firebase.FirebaseNetworkException) {
+                loginLocal(cleanEmail, cleanPass, true)
+                onSuccess()
+            } catch (e: com.google.firebase.auth.FirebaseAuthUserCollisionException) {
+                onError(t("Bu e-posta zaten kayıtlı. Giriş yapmayı deneyin.", "This email is already registered. Try signing in.", "Este correo ya está registrado. Intenta iniciar sesión."))
+            } catch (e: com.google.firebase.auth.FirebaseAuthWeakPasswordException) {
+                onError(t("Şifre en az 6 karakter olmalı.", "Password must be at least 6 characters.", "La contraseña debe tener al menos 6 caracteres."))
+            } catch (e: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
+                onError(t("Geçersiz e-posta adresi.", "Invalid email address.", "Correo no válido."))
             } catch (e: Exception) {
-                val msg = e.message ?: ""
-                if (msg.contains("API key", ignoreCase = true) || msg.contains("internal error", ignoreCase = true) || e is com.google.firebase.FirebaseNetworkException) {
-                    loginLocal(cleanEmail, cleanPass, true)
-                    onSuccess()
-                } else {
-                    onError(msg)
-                }
+                onError(e.message?.ifBlank { null } ?: t("Kayıt yapılamadı.", "Sign up failed.", "Error al registrarse."))
             } 
         } 
     }

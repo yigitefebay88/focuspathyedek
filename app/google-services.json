@@ -1,43 +1,44 @@
 {
   "project_info": {
-    "project_number": "208111707825",
-    "project_id": "focuspathson",
-    "storage_bucket": "focuspathson.firebasestorage.app"
+    "project_number": "689550430922",
+    "project_id": "focuspath-2d012",
+    "storage_bucket": "focuspath-2d012.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:208111707825:android:d13578c70781486c726490",
+        "mobilesdk_app_id": "1:689550430922:android:e6f5df72afebf788049a33",
         "android_client_info": {
           "package_name": "com.focuspath.app"
         }
       },
       "oauth_client": [
         {
-          "client_id": "208111707825-6kqvabfav586ittvshpmrspdlqdfj4rb.apps.googleusercontent.com",
+          "client_id": "689550430922-ovcvn9b05465na92c0m7ojvr0g9id1qq.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.focuspath.app",
-            "certificate_hash": "464317736b71491d1c2d53784c5842117b0fc89a"
+            "certificate_hash": "ab77f2e2ab2805cb7d1945e971d9e8d39c997e7b"
           }
         },
         {
-          "client_id": "208111707825-pd6jri9i02flfcodmmqjf5cafokb3vk9.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.focuspath.app",
-            "certificate_hash": "a86c5db290353022f7cf1cf3eb0a8155cdc43dd9"
-          }
+          "client_id": "689550430922-m5i1b651g2ojpcumch0pa1le03814rsr.apps.googleusercontent.com",
+          "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyDC_-s_Uui-R04UzQULLGM0yznWXFg2pXw"
+          "current_key": "AIzaSyBwFm5zQbY3I8StZq6bGtoOmNU22EVddMQ"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "689550430922-m5i1b651g2ojpcumch0pa1le03814rsr.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
