@@ -1354,6 +1354,8 @@ class TaskViewModel @Inject constructor(
                                     syncProfileToFirestore()
                                 }
                             }
+                        } catch (e: Exception) {
+                            android.util.Log.e("FocusPathAuth", "Profil fotoğrafı yüklenemedi: ${e.message}")
                         } finally {
                             withContext(Dispatchers.Main) { isUploadingProfile.value = false }
                         }
@@ -2206,7 +2208,8 @@ class TaskViewModel @Inject constructor(
                     java.io.File(path).exists()
                 } else false
                 val localUpdateTime = prefs.getLong("profile_last_local_update", 0L)
-                if (!localFileExists || System.currentTimeMillis() - localUpdateTime > 60000) {
+                val cloudIsPlaceholder = cloudPhoto.contains("ui-avatars.com")
+                if (!(cloudIsPlaceholder && localFileExists) && (!localFileExists || System.currentTimeMillis() - localUpdateTime > 60000)) {
                     userPhotoUrl.value = cloudPhoto
                     _localUserPhoto.value = cloudPhoto
                     prefs.edit().putString("user_photo_url", cloudPhoto).apply()
@@ -2980,7 +2983,7 @@ class TaskViewModel @Inject constructor(
         isLoggedIn.value = true
         userEmail.value = email.lowercase()
         userName.value = user?.displayName ?: email.split("@").get(0)
-        userPhotoUrl.value = user?.photoUrl?.toString()
+        userPhotoUrl.value = user?.photoUrl?.toString() ?: localProfilePhotoFor(user?.uid)
         
         // Update local states for flows/combine
         _localUserName.value = userName.value
@@ -3002,6 +3005,12 @@ class TaskViewModel @Inject constructor(
         startFriendsListener()
         startLiveFocusListener()
         startPresenceHeartbeat()
+    }
+
+    private fun localProfilePhotoFor(uid: String?): String? {
+        if (uid.isNullOrBlank()) return null
+        val file = java.io.File(application.filesDir, "profile_pic_$uid.jpg")
+        return if (file.exists() && file.length() > 0) "file://${file.absolutePath}?t=${file.lastModified()}" else null
     }
 
     private fun isGuestEmail(email: String): Boolean =
