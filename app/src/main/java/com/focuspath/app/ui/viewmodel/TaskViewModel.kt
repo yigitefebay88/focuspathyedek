@@ -211,6 +211,7 @@ class TaskViewModel @Inject constructor(
     val isMonotasking = mutableStateOf(false)
     val monotask = mutableStateOf<TaskEntity?>(null)
     val showConfetti = mutableStateOf(false)
+    val interstitialRequests = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
 
     val allHabits = taskDao.getAllHabits().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -779,6 +780,8 @@ class TaskViewModel @Inject constructor(
                 playTickSound()
             }
 
+            viewModelScope.launch(Dispatchers.Main) { delay(1500) ; interstitialRequests.tryEmit("session_complete") }
+
             val activeMonotask = monotask.value
             updateTodayHistory(sessionsComp = 1)
             
@@ -1008,7 +1011,7 @@ class TaskViewModel @Inject constructor(
 
     private fun startUserEnvironment(user: com.google.firebase.auth.FirebaseUser) {
         isLoggedIn.value = true
-        userEmail.value = user.email?.lowercase() ?: if (user.isAnonymous) prefs.getString("saved_email", "")?.lowercase() ?: "" else ""
+        userEmail.value = user.email?.lowercase() ?: if (user.isAnonymous) (prefs.getString("local_mode_email", null) ?: prefs.getString("saved_email", ""))?.lowercase() ?: "" else ""
 
         if (userName.value == "ANONYMOUS") {
             userName.value = user.displayName ?: "ANONYMOUS"
@@ -2713,7 +2716,7 @@ class TaskViewModel @Inject constructor(
             addXp(5) ; addCoins(task.rewardCoins.coerceAtLeast(5))
             updateTodayHistory(tasksDone = 1)
             applyDopamineBoost()
-            viewModelScope.launch(Dispatchers.Main) { playTickSound() ; showConfetti.value = true ; delay(3000) ; showConfetti.value = false }
+            viewModelScope.launch(Dispatchers.Main) { playTickSound() ; showConfetti.value = true ; delay(3000) ; showConfetti.value = false ; interstitialRequests.tryEmit("task_complete") }
             updateWidgets()
         }
     }
@@ -2846,7 +2849,7 @@ class TaskViewModel @Inject constructor(
             val savedEmailBeforeLogout = userEmail.value
             val uidBeforeLogout = firebaseAuth.currentUser?.uid
 
-            firebaseAuth.signOut()
+            if (firebaseAuth.currentUser?.isAnonymous != true) firebaseAuth.signOut()
 
             // Çıkışta liderlik tablosundaki kaydı kaldır; tekrar girişte ikinci satır oluşmasın.
             if (!uidBeforeLogout.isNullOrBlank()) {
@@ -3070,6 +3073,7 @@ class TaskViewModel @Inject constructor(
                 remove("user_photo_url")
             }
             putBoolean("is_local_mode", true)
+            putString("local_mode_email", cleanEmail)
         }.apply()
         
         // Connect profile, library presence & leaderboard to cloud Firestore
@@ -4431,14 +4435,14 @@ class TaskViewModel @Inject constructor(
             }
         }
         
-        firebaseAuth.currentUser?.let { user ->
+        firebaseAuth.currentUser?.takeIf { !it.isAnonymous || prefs.getBoolean("is_local_mode", false) }?.let { user ->
             if (!isLoggedIn.value) {
                 startUserEnvironment(user)
             }
         } ?: run {
             if (prefs.getBoolean("is_local_mode", false)) {
                 isLoggedIn.value = true
-                userEmail.value = prefs.getString("saved_email", "") ?: ""
+                userEmail.value = prefs.getString("local_mode_email", null) ?: prefs.getString("saved_email", "") ?: ""
                 userName.value = prefs.getString("user_name", "User") ?: "User"
                 fetchLeaderboardLocal()
                 

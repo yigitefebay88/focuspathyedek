@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -167,7 +168,9 @@ class MainActivity : ComponentActivity(), BillingProvider {
         MobileAds.initialize(this) { status ->
             android.util.Log.d("FocusPathAds", "AdMob Initialization Status: Done")
             com.focuspath.app.ui.components.AdMobRewardedManager.loadAd(this)
+            com.focuspath.app.ui.components.AdMobInterstitialManager.loadAd(this)
         }
+        com.focuspath.app.ui.components.AdMobInterstitialManager.loadConfig()
 
         logAppSignature()
         
@@ -176,6 +179,14 @@ class MainActivity : ComponentActivity(), BillingProvider {
 
         vm = androidx.lifecycle.ViewModelProvider(this)[TaskViewModel::class.java]
         vm.billingProvider = this
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                vm.interstitialRequests.collect { placement ->
+                    com.focuspath.app.ui.components.AdMobInterstitialManager.maybeShow(this@MainActivity, placement, vm.isPremium.value, vm.isFocusActive.value)
+                }
+            }
+        }
         
         billingManager = BillingManager(this) {
             val p = getSharedPreferences("focuspath_prefs", MODE_PRIVATE)

@@ -98,6 +98,8 @@ import com.focuspath.app.ui.viewmodel.libraryRoomById
 import com.focuspath.app.ui.viewmodel.libraryRoomsForPlanet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -146,6 +148,12 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { 7 })
     val coroutineScope = rememberCoroutineScope()
     val selectedTab = pagerState.currentPage
+    val adContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.drop(1).distinctUntilChanged().collect {
+            (adContext as? android.app.Activity)?.let { act -> com.focuspath.app.ui.components.AdMobInterstitialManager.onTabSwitched(act, vm.isPremium.value, vm.isFocusActive.value) }
+        }
+    }
     var showCertificate by remember { mutableStateOf(false) }
     var taskInput by rememberSaveable { mutableStateOf("") }
     var taskNotes by rememberSaveable { mutableStateOf("") }

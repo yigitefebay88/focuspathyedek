@@ -96,6 +96,29 @@ fun GamesDialog(
 ) {
     var activeGame by remember { mutableStateOf<String?>(null) }
     val terminalColor = MaterialTheme.colorScheme.primary
+    val analytics = com.google.firebase.analytics.FirebaseAnalytics.getInstance(androidx.compose.ui.platform.LocalContext.current)
+    val adActivity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+
+    LaunchedEffect(Unit) {
+        analytics.logEvent("mini_games_menu_open", null)
+    }
+
+    DisposableEffect(activeGame) {
+        val game = activeGame
+        val startedAt = System.currentTimeMillis()
+        if (game != null) {
+            analytics.logEvent("mini_game_start", android.os.Bundle().apply { putString("game_name", game) })
+        }
+        onDispose {
+            if (game != null) {
+                analytics.logEvent("mini_game_end", android.os.Bundle().apply {
+                    putString("game_name", game)
+                    putLong("duration_sec", (System.currentTimeMillis() - startedAt) / 1000)
+                })
+                adActivity?.let { com.focuspath.app.ui.components.AdMobInterstitialManager.maybeShow(it, "game_exit", vm.isPremium.value, vm.isFocusActive.value) }
+            }
+        }
+    }
 
     fun st(tr: String, en: String, es: String = en): String {
         com.focuspath.app.util.AppStrings.tByEn(langCode, en)?.let { return it }

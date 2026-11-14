@@ -14,6 +14,20 @@ service cloud.firestore {
       return signedIn() && (id == request.auth.uid || (myEmail() != '' && id.lower() == myEmail()));
     }
 
+    function userDoc(id) {
+      return /databases/$(database)/documents/users/$(id);
+    }
+
+    function ownsUser(id) {
+      return signedIn() && (isMe(id)
+        || (exists(userDoc(id)) && get(userDoc(id)).data.get('uid', '') == request.auth.uid));
+    }
+
+    function ownsEmail(e) {
+      return e is string && e != '' && (e == myEmail()
+        || (signedIn() && exists(userDoc(e)) && get(userDoc(e)).data.get('uid', '') == request.auth.uid));
+    }
+
     match /app_config/{docId} {
       allow read: if true;
       allow write: if false;
@@ -21,24 +35,30 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if signedIn();
-      allow create, update, delete: if isMe(userId);
+      allow create: if isMe(userId)
+        || (signedIn() && request.resource.data.get('uid', '') == request.auth.uid);
+      allow update: if isMe(userId)
+        || (signedIn() && resource.data.get('uid', '') == request.auth.uid
+            && request.resource.data.get('uid', '') == request.auth.uid);
+      allow delete: if isMe(userId)
+        || (signedIn() && resource.data.get('uid', '') == request.auth.uid);
 
       match /tasks/{taskId} {
-        allow read, write: if isMe(userId);
+        allow read, write: if ownsUser(userId);
       }
 
       match /friends/{friendId} {
-        allow read, delete: if isMe(userId);
+        allow read, delete: if ownsUser(userId);
         allow create, update: if signedIn();
       }
 
       match /friend_requests/{reqId} {
-        allow read, delete: if isMe(userId);
+        allow read, delete: if ownsUser(userId);
         allow create, update: if signedIn();
       }
 
       match /incoming_tasks/{taskId} {
-        allow read, delete: if isMe(userId);
+        allow read, delete: if ownsUser(userId);
         allow create: if signedIn();
       }
     }
@@ -47,7 +67,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if signedIn() && docId == request.auth.uid;
       allow delete: if signedIn() && (docId == request.auth.uid
-        || (myEmail() != '' && resource.data.get('email', '') == myEmail()));
+        || ownsEmail(resource.data.get('email', '')));
     }
 
     match /live_focus/{docId} {
@@ -58,9 +78,8 @@ service cloud.firestore {
     }
 
     match /messages/{msgId} {
-      allow read: if signedIn() && myEmail() != ''
-        && (resource.data.to == myEmail() || resource.data.from == myEmail());
-      allow create: if signedIn() && myEmail() != '' && request.resource.data.from == myEmail();
+      allow read: if signedIn() && (ownsEmail(resource.data.to) || ownsEmail(resource.data.from));
+      allow create: if signedIn() && ownsEmail(request.resource.data.from);
       allow update, delete: if false;
     }
 
