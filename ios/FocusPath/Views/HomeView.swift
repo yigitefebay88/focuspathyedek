@@ -288,7 +288,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var teamsRow: some View {
-        let top3Teams = Array(appVM.teamLeaderboard.prefix(3))
+        let top3Teams = homeTeams
         if top3Teams.isEmpty {
             Text(L.tt("Henüz takım bulunamadı.", "No teams found yet."))
                 .font(.system(size: 12))
@@ -318,6 +318,18 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    private var homeTeams: [Team] {
+        var result: [Team] = []
+        if let own = appVM.userTeam {
+            result.append(own)
+        }
+        for team in appVM.teamLeaderboard where !result.contains(where: { $0.id == team.id }) {
+            result.append(team)
+            if result.count == 3 { break }
+        }
+        return Array(result.prefix(3))
     }
 
     private func medalColor(_ index: Int) -> Color {

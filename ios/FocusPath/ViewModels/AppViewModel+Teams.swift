@@ -36,7 +36,13 @@ extension AppViewModel {
             return error.localizedDescription
         }
         firestoreService.setUserTeamId(uid: user.uid, email: email, teamId: teamId)
+        userTeam = newTeam
+        teamMembers = [LeaderboardUser(uid: user.uid, name: displayName, email: email, score: Int64(userProfile.xp))]
+        upsertTeamLeaderboard(newTeam)
         listenTeam(teamId)
+        if listeners["top_teams"] == nil {
+            startTeamListeners()
+        }
         return nil
     }
 
@@ -87,7 +93,17 @@ extension AppViewModel {
         if let user = user {
             if let team = await firestoreService.fetchTeam(id: currentTeam.id) {
                 let members = team.memberEmails.filter { $0.lowercased() != email }
-                try? await firestoreService.updateTeamMembers(teamId: currentTeam.id, emails: members)
+                if members.isEmpty {
+                    try? await firestoreService.deleteTeam(teamId: currentTeam.id)
+                } else if team.creatorUid == user.uid {
+                    try? await firestoreService.updateTeamMembers(
+                        teamId: currentTeam.id,
+                        emails: members,
+                        creatorUid: members.first
+                    )
+                } else {
+                    try? await firestoreService.updateTeamMembers(teamId: currentTeam.id, emails: members)
+                }
             }
             listeners["team"]?.remove()
             listeners["team"] = nil
@@ -98,6 +114,7 @@ extension AppViewModel {
             saveLocalTeam(nil)
         }
 
+        removeTeamFromLeaderboard(currentTeam.id)
         userTeam = nil
         teamMembers = []
     }
@@ -151,6 +168,17 @@ extension AppViewModel {
                 self?.teamMembers = members
             }
         }
+    }
+
+    private func upsertTeamLeaderboard(_ team: Team) {
+        var teams = teamLeaderboard.filter { $0.id != team.id }
+        teams.append(team)
+        teams.sort { $0.totalTeamXp > $1.totalTeamXp }
+        teamLeaderboard = Array(teams.prefix(10))
+    }
+
+    private func removeTeamFromLeaderboard(_ teamId: String) {
+        teamLeaderboard.removeAll { $0.id == teamId }
     }
 
     private func saveLocalTeam(_ team: Team?) {

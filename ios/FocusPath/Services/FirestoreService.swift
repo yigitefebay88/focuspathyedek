@@ -568,11 +568,15 @@ final class FirestoreService {
         return Team(from: document.data(), docId: document.documentID)
     }
 
-    func updateTeamMembers(teamId: String, emails: [String]) async throws {
+    func updateTeamMembers(teamId: String, emails: [String], creatorUid: String? = nil) async throws {
         guard isConfigured else { throw FirestoreServiceError.notConfigured }
         guard !teamId.isEmpty else { throw FirestoreServiceError.notConfigured }
+        var data: [String: Any] = [FirestorePaths.TeamField.memberEmails: emails]
+        if let creatorUid = creatorUid, !creatorUid.isEmpty {
+            data[FirestorePaths.TeamField.creatorUid] = creatorUid
+        }
         try await db.collection(FirestorePaths.Collection.teams).document(teamId)
-            .updateData([FirestorePaths.TeamField.memberEmails: emails])
+            .updateData(data)
     }
 
     func fetchTeam(id: String) async -> Team? {
@@ -580,6 +584,12 @@ final class FirestoreService {
         guard let snapshot = try? await db.collection(FirestorePaths.Collection.teams).document(id).getDocument(),
               snapshot.exists else { return nil }
         return Team(from: snapshot.data() ?? [:], docId: snapshot.documentID)
+    }
+
+    func deleteTeam(teamId: String) async throws {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        guard !teamId.isEmpty else { throw FirestoreServiceError.notConfigured }
+        try await db.collection(FirestorePaths.Collection.teams).document(teamId).delete()
     }
 
     func listenTeam(id: String, onChange: @escaping (Team?) -> Void) -> ListenerRegistration {
