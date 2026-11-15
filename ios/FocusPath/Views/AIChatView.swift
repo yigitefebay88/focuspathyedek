@@ -23,14 +23,14 @@ struct AIChatView: View {
                                         Text("FocusPath AI")
                                             .font(.system(size: 20, weight: .bold))
                                             .foregroundColor(.terminalGreen)
-                                        Text("Sana nasıl yardımcı olabilirim?")
+                                        Text(L.tt("Sana nasıl yardımcı olabilirim?", "How can I help you?"))
                                             .font(.system(size: 15))
                                             .foregroundColor(.dimText)
 
                                         VStack(spacing: 8) {
-                                            suggestionButton("Günlük plan yap", text: "Bugünkü görevlerimi planla")
-                                            suggestionButton("Görev öner", text: "Bana odaklanabileceğim görev önerileri ver")
-                                            suggestionButton("Motivasyon", text: "Bana motivasyon ver")
+                                            suggestionButton(L.tt("Günlük plan yap", "Make a daily plan"), text: L.tt("Bugünkü görevlerimi planla", "Plan my tasks for today"))
+                                            suggestionButton(L.tt("Görev öner", "Suggest tasks"), text: L.tt("Bana odaklanabileceğim görev önerileri ver", "Give me task suggestions I can focus on"))
+                                            suggestionButton(L.tt("Motivasyon", "Motivation"), text: L.tt("Bana motivasyon ver", "Give me some motivation"))
                                         }
                                         .padding(.top, 8)
                                     }
@@ -62,11 +62,11 @@ struct AIChatView: View {
                     inputBar
                 }
             }
-            .navigationTitle("AI Asistan")
+            .navigationTitle(L.tt("AI Asistan", "AI Assistant"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -98,7 +98,7 @@ struct AIChatView: View {
 
     private var inputBar: some View {
         HStack(spacing: 10) {
-            TextField("Mesaj yaz...", text: $inputText, axis: .vertical)
+            TextField(L.tt("Mesaj yaz...", "Type a message..."), text: $inputText, axis: .vertical)
                 .textFieldStyle(PlainTextFieldStyle())
                 .padding(12)
                 .background(Color.surfaceColor)

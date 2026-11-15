@@ -156,14 +156,17 @@ struct MoreHintButton: View {
 struct CubeCountGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
+    @EnvironmentObject var appVM: AppViewModel
     @State private var state: State = .preview
     @State private var finished = false
     @State private var counts: [Int: Int] = [:]
     @State private var activeCubeIndex = -1
     @State private var targetColorIndex = 0
     @State private var level = 1
+    @State private var round = 1
     @State private var selectedOption: Int? = nil
     @State private var questionOptions: [Int] = []
+    @State private var lastAnswerCorrect: Bool? = nil
 
     enum State { case preview, flashing, question }
 
@@ -195,12 +198,12 @@ struct CubeCountGameView: View {
                     .foregroundColor(.dimText)
                     .multilineTextAlignment(.center)
                 Spacer()
-                Button(L.tt("BAŞLAT", "START")) { state = .flashing; flash() }
+                Button(L.tt("BAŞLAT", "START")) { startRound() }
                     .buttonStyle(.gameStart)
                 Spacer()
             case .flashing:
                 Spacer()
-                Text(L.tt("SAYIYOR MUSUN?", "ARE YOU COUNTING?"))
+                Text(L.f("TUR %d • SAYIYOR MUSUN?", "ROUND %d • ARE YOU COUNTING?", round))
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(.terminalGreen)
                 Spacer()
@@ -231,26 +234,37 @@ struct CubeCountGameView: View {
                         } label: {
                             Text("\(opt)")
                                 .font(.system(size: 22, weight: .bold))
-                                .foregroundColor(.white)
+                                .foregroundColor(optionTextColor(opt))
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 70)
                                 .background(optionColor(opt))
                                 .cornerRadius(12)
                         }
+                        .disabled(selectedOption != nil)
                     }
                 }
                 .padding(.horizontal, 24)
+                if let correct = lastAnswerCorrect {
+                    Text(correct ? L.tt("DOĞRU! +25 PUAN", "CORRECT! +25 POINTS") : L.f("YANLIŞ! DOĞRU CEVAP: %d", "WRONG! CORRECT ANSWER: %d", correctAnswer))
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(correct ? .terminalGreen : .accentRed)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
             }
             Spacer()
         }
         .task(id: selectedOption) {
             guard selectedOption != nil else { return }
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            if selectedOption == correctAnswer {
-                level += 1
-            }
+            try? await Task.sleep(nanoseconds: 1_400_000_000)
+            guard selectedOption != nil else { return }
+            let wasCorrect = lastAnswerCorrect == true
             selectedOption = nil
-            state = .preview
+            lastAnswerCorrect = nil
+            round += 1
+            if wasCorrect {
+            }
+            startRound()
         }
     }
 
@@ -268,19 +282,33 @@ struct CubeCountGameView: View {
     }
 
     private func optionColor(_ opt: Int) -> Color {
-        if let selected = selectedOption {
-            if opt == correctAnswer { return .terminalGreen }
-            if opt == selected { return .accentRed }
-            return .gray
-        }
-        return .terminalGreen
+        guard let selected = selectedOption else { return .surfaceColor }
+        if opt == correctAnswer { return .terminalGreen }
+        if opt == selected { return .accentRed }
+        return .surfaceColor
+    }
+
+    private func optionTextColor(_ opt: Int) -> Color {
+        guard let selected = selectedOption else { return .white }
+        if opt == correctAnswer { return .black }
+        if opt == selected { return .white }
+        return .white.opacity(0.5)
     }
 
     private func makeOptions(answer: Int) -> [Int] {
         var list = [answer]
+        var candidates = Set<Int>()
+        for delta in -3...3 where delta != 0 {
+            let value = answer + delta
+            if value >= 0 { candidates.insert(value) }
+        }
+        for value in candidates.shuffled() where list.count < 4 {
+            list.append(value)
+        }
+        var extra = answer + 4
         while list.count < 4 {
-            let fake = max(0, answer + Int.random(in: -3...3))
-            if !list.contains(fake) { list.append(fake) }
+            list.append(extra)
+            extra += 1
         }
         return list.shuffled()
     }
@@ -288,17 +316,31 @@ struct CubeCountGameView: View {
     private func answer(_ opt: Int) {
         guard selectedOption == nil else { return }
         selectedOption = opt
-        if opt == correctAnswer {
+        let correct = opt == correctAnswer
+        lastAnswerCorrect = correct
+        if correct {
             score += 25
+            level += 1
+            NotificationService.shared.haptic(.light)
+        } else {
+            NotificationService.shared.haptic(.heavy)
         }
     }
 
     private func start() {
         score = 0
         level = 1
+        round = 1
         finished = false
         state = .preview
+        selectedOption = nil
+        lastAnswerCorrect = nil
         isPlaying = true
+    }
+
+    private func startRound() {
+        state = .flashing
+        flash()
     }
 
     private func claim() {
@@ -352,7 +394,7 @@ struct ArcherGameView: View {
             if finished {
                 MoreGameResultView(score: score, gameTitle: L.tt("Okçu Terminali", "Archer Terminal"), reward: score / 10, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "bowtie", title: L.tt("Okçu Terminali", "Archer Terminal"), description: L.tt("Hedefe odaklan ve ateş et!", "Focus on the target and shoot!"), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
+                MoreGameIntroView(icon: "scope", title: L.tt("Okçu Terminali", "Archer Terminal"), description: L.tt("Hedefe odaklan ve ateş et!", "Focus on the target and shoot!"), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -955,6 +997,7 @@ struct MazeGameView: View {
 struct SpotDifferenceGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
+    @EnvironmentObject var appVM: AppViewModel
     @State private var finished = false
     @State private var gameOver = false
     @State private var level = 1
@@ -1079,6 +1122,7 @@ struct SpotDifferenceGameView: View {
 struct MemoryMatrixGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
+    @EnvironmentObject var appVM: AppViewModel
     @State private var state: State = .preview
     @State private var finished = false
     @State private var gameOver = false

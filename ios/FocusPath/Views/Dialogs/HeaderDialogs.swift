@@ -8,7 +8,7 @@ struct DialogCloseButton: View {
         Button {
             dismiss()
         } label: {
-            Text("Kapat")
+            Text(L.tt("Kapat", "Close"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.white)
                 .frame(maxWidth: .infinity)
@@ -38,7 +38,7 @@ struct DailyQuestView: View {
                 HStack(spacing: 12) {
                     Text("🎯")
                         .font(.system(size: 24))
-                    Text("GÜNLÜK CHALLENGE")
+                    Text(L.tt("GÜNLÜK CHALLENGE", "DAILY CHALLENGE"))
                         .font(.system(size: 22, weight: .heavy))
                         .foregroundColor(Color.themePrimary)
                     Spacer()
@@ -59,7 +59,7 @@ struct DailyQuestView: View {
 
     private var questCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("30 Dakika Odaklan")
+            Text(L.tt("30 Dakika Odaklan", "Focus for 30 Minutes"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.white)
 
@@ -75,11 +75,11 @@ struct DailyQuestView: View {
             .frame(height: 8)
 
             HStack {
-                Text("\(questProgress)/\(questTarget) dk")
+                Text(L.f("%d/%d dk", "%d/%d min", questProgress, questTarget))
                     .font(.system(size: 12))
                     .foregroundColor(Color.white.opacity(0.7))
                 Spacer()
-                Text(appVM.dailyQuestDone ? "✅ TAMAMLANDI" : "💰 +\(questReward) COIN")
+                Text(appVM.dailyQuestDone ? L.tt("✅ TAMAMLANDI", "✅ COMPLETED") : L.f("💰 +%d COIN", "💰 +%d COIN", questReward))
                     .font(.system(size: 11, weight: .heavy))
                     .foregroundColor(appVM.dailyQuestDone ? .green : Color.themePrimary)
             }
@@ -105,7 +105,7 @@ struct IncomingTasksView: View {
                     Image(systemName: "tray.full.fill")
                         .font(.system(size: 22))
                         .foregroundColor(Color.themePrimary)
-                    Text("GELEN GÖREVLER")
+                    Text(L.tt("GELEN GÖREVLER", "INCOMING TASKS"))
                         .font(.system(size: 22, weight: .heavy))
                         .foregroundColor(Color.themePrimary)
                     Spacer()
@@ -119,7 +119,7 @@ struct IncomingTasksView: View {
                     VStack(spacing: 12) {
                         Text("📭")
                             .font(.system(size: 48))
-                        Text("Şu an bekleyen görev yok.")
+                        Text(L.tt("Şu an bekleyen görev yok.", "No pending tasks right now."))
                             .font(.system(size: 14))
                             .foregroundColor(.dimText)
                     }
@@ -146,7 +146,7 @@ struct IncomingTasksView: View {
 
     private func incomingCard(_ task: IncomingTask) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("GÖNDEREN: \(task.senderName)")
+            Text(L.f("GÖNDEREN: %@", "FROM: %@", task.senderName))
                 .font(.system(size: 11, weight: .bold))
                 .foregroundColor(Color.themePrimary)
             Text(task.title)
@@ -155,14 +155,14 @@ struct IncomingTasksView: View {
             HStack(spacing: 4) {
                 Text("💰")
                     .font(.system(size: 12))
-                Text("+\(task.reward) Coin")
+                Text(L.f("+%d Coin", "+%d Coins", task.reward))
                     .font(.system(size: 12))
                     .foregroundColor(Color.white.opacity(0.7))
                 Spacer()
                 Button {
                     Task { await appVM.acceptIncomingTask(task) }
                 } label: {
-                    Text("Kabul Et")
+                    Text(L.tt("Kabul Et", "Accept"))
                         .font(.system(size: 12, weight: .bold))
                         .foregroundColor(.black)
                         .padding(.horizontal, 14)
@@ -192,10 +192,10 @@ struct AchievementsView: View {
 
     private var achievements: [AchievementItem] {
         [
-            AchievementItem(icon: "🏆", title: "İlk Adım", description: "Uygulamaya giriş yap ve ilk seansını başlat.", isUnlocked: true),
-            AchievementItem(icon: "💰", title: "Para Avcısı", description: "Toplamda 100 altına ulaş.", isUnlocked: appVM.userProfile.lifetimeCoins >= 100),
-            AchievementItem(icon: "💻", title: "Deneyimli Hacker", description: "500 Şirket Puanına ulaş.", isUnlocked: appVM.userProfile.xp >= 500),
-            AchievementItem(icon: "👑", title: "Sistem Yetkilisi", description: "Kurucu Ortak rütbesine yüksel.", isUnlocked: appVM.userProfile.xp >= 2000)
+            AchievementItem(icon: "🏆", title: L.tt("İlk Adım", "First Step"), description: L.tt("Uygulamaya giriş yap ve ilk seansını başlat.", "Sign in to the app and start your first session."), isUnlocked: true),
+            AchievementItem(icon: "💰", title: L.tt("Para Avcısı", "Coin Hunter"), description: L.tt("Toplamda 100 altına ulaş.", "Reach a total of 100 coins."), isUnlocked: appVM.userProfile.lifetimeCoins >= 100),
+            AchievementItem(icon: "💻", title: L.tt("Deneyimli Hacker", "Experienced Hacker"), description: L.tt("500 Şirket Puanına ulaş.", "Reach 500 Company Points."), isUnlocked: appVM.userProfile.xp >= 500),
+            AchievementItem(icon: "👑", title: L.tt("Sistem Yetkilisi", "System Administrator"), description: L.tt("Kurucu Ortak rütbesine yüksel.", "Rise to the Founding Partner rank."), isUnlocked: appVM.userProfile.xp >= 2000)
         ]
     }
 
@@ -207,7 +207,7 @@ struct AchievementsView: View {
                 HStack(spacing: 12) {
                     Text("🏅")
                         .font(.system(size: 24))
-                    Text("BAŞARIMLAR")
+                    Text(L.tt("BAŞARIMLAR", "ACHIEVEMENTS"))
                         .font(.system(size: 22, weight: .heavy))
                         .foregroundColor(Color.themePrimary)
                     Spacer()
@@ -249,7 +249,7 @@ struct AchievementsView: View {
                 Text(item.description)
                     .font(.system(size: 12))
                     .foregroundColor(item.isUnlocked ? Color.white.opacity(0.7) : Color.gray.opacity(0.7))
-                Text(item.isUnlocked ? "KİLİT AÇILDI ✅" : "KİLİTLİ 🔒")
+                Text(item.isUnlocked ? L.tt("KİLİT AÇILDI ✅", "UNLOCKED ✅") : L.tt("KİLİTLİ 🔒", "LOCKED 🔒"))
                     .font(.system(size: 10, weight: .heavy))
                     .foregroundColor(item.isUnlocked ? .green : .accentRed.opacity(0.7))
                     .padding(.top, 4)
@@ -276,7 +276,7 @@ struct NotesView: View {
                 HStack(spacing: 12) {
                     Text("🧠")
                         .font(.system(size: 24))
-                    Text("NOTLAR & ZİHİN DÖKÜMÜ")
+                    Text(L.tt("NOTLAR & ZİHİN DÖKÜMÜ", "NOTES & BRAIN DUMP"))
                         .font(.system(size: 20, weight: .heavy))
                         .foregroundColor(Color.themePrimary)
                     Spacer()
@@ -286,13 +286,13 @@ struct NotesView: View {
                 .padding(.bottom, 16)
 
                 HStack(spacing: 10) {
-                    TextField("Aklına gelen bir şeyi yaz...", text: $newNoteText)
+                    TextField(L.tt("Aklına gelen bir şeyi yaz...", "Write down whatever comes to mind..."), text: $newNoteText)
                         .textInputStyle()
                         .font(.system(size: 15))
                     Button {
                         addNote()
                     } label: {
-                        Text("Ekle")
+                        Text(L.tt("Ekle", "Add"))
                             .font(.system(size: 14, weight: .bold))
                             .foregroundColor(.black)
                             .padding(.horizontal, 18)
@@ -306,7 +306,7 @@ struct NotesView: View {
 
                 if appVM.brainDumpNotes.isEmpty {
                     Spacer()
-                    Text("Henüz kaydedilmiş not/zihin dökümü yok.")
+                    Text(L.tt("Henüz kaydedilmiş not/zihin dökümü yok.", "No saved notes or brain dumps yet."))
                         .font(.system(size: 14))
                         .foregroundColor(.dimText)
                         .multilineTextAlignment(.center)

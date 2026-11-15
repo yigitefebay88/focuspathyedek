@@ -203,8 +203,13 @@ final class GeminiService: ObservableObject {
                 ])
                 let response = try await visionModel.generateContent([content])
                 let text = response.text ?? "{}"
+                let cleanedText = text
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                    .replacingOccurrences(of: "```json", with: "")
+                    .replacingOccurrences(of: "```", with: "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
 
-                let data = text.data(using: .utf8) ?? Data()
+                let data = cleanedText.data(using: .utf8) ?? Data()
                 if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                     let result = VisualSearchResult(
                         kind: json["kind"] as? String ?? "nesne",

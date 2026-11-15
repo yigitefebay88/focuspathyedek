@@ -96,6 +96,34 @@ final class NotificationService: ObservableObject {
         center.removePendingNotificationRequests(withIdentifiers: ["water_reminder"])
     }
 
+    // MARK: - Mystery Box Reminder
+
+    func scheduleMysteryBoxReminder(at date: Date) {
+        guard defaults.object(forKey: "is_notification_enabled") as? Bool ?? true else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = L.tt("🎁 Gizemli Kutu Hazır!", "🎁 Mystery Box Ready!")
+        content.body = L.tt("Bugünkü ücretsiz gizemli kutun seni bekliyor. Aç ve ödülünü kap!", "Your free mystery box for today is waiting. Open it and grab your reward!")
+        content.sound = .default
+        content.categoryIdentifier = "MYSTERY_BOX"
+
+        let triggerDate = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: triggerDate, repeats: false)
+
+        let request = UNNotificationRequest(
+            identifier: "mystery_box_reminder",
+            content: content,
+            trigger: trigger
+        )
+
+        center.removePendingNotificationRequests(withIdentifiers: ["mystery_box_reminder"])
+        center.add(request)
+    }
+
+    func cancelMysteryBoxReminder() {
+        center.removePendingNotificationRequests(withIdentifiers: ["mystery_box_reminder"])
+    }
+
     // MARK: - Haptic Feedback
 
     func haptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {

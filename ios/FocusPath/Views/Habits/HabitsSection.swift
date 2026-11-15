@@ -7,7 +7,7 @@ struct HabitsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("🔥 ALIŞKANLIK ZİNCİRİ")
+                Text(L.tt("🔥 ALIŞKANLIK ZİNCİRİ", "🔥 HABIT CHAIN"))
                     .font(.system(size: 12, weight: .black))
                     .foregroundColor(.accentRed)
                     .padding(.leading, 4)
@@ -22,7 +22,7 @@ struct HabitsSection: View {
             }
 
             if appVM.habits.isEmpty {
-                Text("Zinciri kırma! İlk alışkanlığını ekle.")
+                Text(L.tt("Zinciri kırma! İlk alışkanlığını ekle.", "Don't break the chain! Add your first habit."))
                     .font(.system(size: 13))
                     .foregroundColor(.dimText)
                     .frame(maxWidth: .infinity)
@@ -93,7 +93,7 @@ struct HabitCard: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("Sil", role: .destructive) {
+            Button(L.tt("Sil", "Delete"), role: .destructive) {
                 appVM.deleteHabit(habit)
             }
         }
@@ -111,7 +111,7 @@ struct AddHabitView: View {
                 Color.darkBackground.ignoresSafeArea()
 
                 VStack(spacing: 16) {
-                    TextField("örn. Kitap Oku", text: $name)
+                    TextField(L.tt("örn. Kitap Oku", "e.g. Read a Book"), text: $name)
                         .textInputStyle()
 
                     Button {
@@ -120,7 +120,7 @@ struct AddHabitView: View {
                         appVM.addHabit(title: trimmed)
                         dismiss()
                     } label: {
-                        Text("Ekle")
+                        Text(L.tt("Ekle", "Add"))
                             .font(.system(size: 16, weight: .bold))
                             .foregroundColor(.black)
                             .frame(maxWidth: .infinity)
@@ -133,11 +133,11 @@ struct AddHabitView: View {
                 }
                 .padding()
             }
-            .navigationTitle("Alışkanlık Ekle")
+            .navigationTitle(L.tt("Alışkanlık Ekle", "Add Habit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("İptal") { dismiss() }
+                    Button(L.tt("İptal", "Cancel")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }

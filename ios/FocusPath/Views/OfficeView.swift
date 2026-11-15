@@ -247,21 +247,25 @@ struct OfficeView: View {
                 Color.clear.frame(width: 34, height: 34)
             }
 
-            monitorView(focusing: worker?.isFocusing ?? false, content: worker?.monitorContent ?? "...")
-
-            RoundedRectangle(cornerRadius: 12)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.63, green: 0.53, blue: 0.5), Color(red: 0.43, green: 0.3, blue: 0.25)],
-                        startPoint: .top,
-                        endPoint: .bottom
+            ZStack(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(red: 0.63, green: 0.53, blue: 0.5), Color(red: 0.43, green: 0.3, blue: 0.25)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
                     )
-                )
-                .frame(width: 70, height: 34)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color(red: 0.74, green: 0.67, blue: 0.64).opacity(0.5), lineWidth: 0.5)
-                )
+                    .frame(width: 70, height: 34)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(Color(red: 0.74, green: 0.67, blue: 0.64).opacity(0.5), lineWidth: 0.5)
+                    )
+
+                monitorView(focusing: worker?.isFocusing ?? false, content: worker?.monitorContent ?? "...")
+                    .offset(y: -34)
+            }
+            .frame(width: 70, height: 68)
 
             RoundedRectangle(cornerRadius: 12)
                 .fill(

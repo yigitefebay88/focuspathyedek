@@ -139,7 +139,7 @@ struct TomorrowPlanningView: View {
                                     Image(systemName: "tray")
                                         .font(.system(size: 32))
                                         .foregroundColor(.gray.opacity(0.3))
-                                    Text("Henüz bir plan yok.")
+                                    Text(L.tt("Henüz bir plan yok.", "No plan yet."))
                                         .font(.system(size: 13))
                                         .foregroundColor(.dimText)
                                 }
@@ -177,12 +177,12 @@ struct TomorrowPlanningView: View {
 
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("HIZLI EKLE")
+                                Text(L.tt("HIZLI EKLE", "QUICK ADD"))
                                     .font(.system(size: 11, weight: .black))
                                     .foregroundColor(.terminalGreen)
                                     .tracking(1)
                                 Spacer()
-                                Text("KOMUT")
+                                Text(L.tt("KOMUT", "COMMAND"))
                                     .font(.system(size: 8))
                                     .foregroundColor(.dimText)
                             }
@@ -192,7 +192,7 @@ struct TomorrowPlanningView: View {
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundColor(.terminalGreen)
                                     .padding(.leading, 12)
-                                TextField("Ne yapılması gerekiyor?", text: $newTaskTitle)
+                                TextField(L.tt("Ne yapılması gerekiyor?", "What needs to be done?"), text: $newTaskTitle)
                                     .foregroundColor(.white)
                                     .font(.system(size: 14))
                                     .padding(12)
@@ -219,7 +219,7 @@ struct TomorrowPlanningView: View {
                         Button {
                             dismiss()
                         } label: {
-                            Text("TAMAM")
+                            Text(L.tt("TAMAM", "OK"))
                                 .font(.system(size: 16, weight: .black))
                                 .foregroundColor(.black)
                                 .frame(maxWidth: .infinity)
@@ -279,7 +279,7 @@ struct TaskSlicerView: View {
                             ProgressView()
                                 .tint(.terminalGreen)
                                 .scaleEffect(1.2)
-                            Text("DEHB dostu adımlara bölünüyor...")
+                            Text(L.tt("DEHB dostu adımlara bölünüyor...", "Breaking into ADHD-friendly steps..."))
                                 .font(.system(size: 11))
                                 .foregroundColor(.dimText)
                         }
@@ -311,7 +311,7 @@ struct TaskSlicerView: View {
                     Button {
                         dismiss()
                     } label: {
-                        Text("OK")
+                        Text(L.tt("OK", "OK"))
                             .font(.system(size: 16, weight: .bold))
                             .foregroundColor(.terminalGreen)
                             .frame(maxWidth: .infinity)
@@ -323,11 +323,11 @@ struct TaskSlicerView: View {
                     .padding(.bottom, 20)
                 }
             }
-            .navigationTitle("AI Görev Parçalayıcı")
+            .navigationTitle(L.tt("AI Görev Parçalayıcı", "AI Task Slicer"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }
@@ -352,7 +352,7 @@ struct WeeklyAnalyticsView: View {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         let dayFormatter = DateFormatter()
-        dayFormatter.locale = Locale(identifier: "tr_TR")
+        dayFormatter.locale = LanguageManager.shared.locale
         dayFormatter.dateFormat = "E"
 
         return (-6...0).compactMap { offset in
@@ -387,7 +387,7 @@ struct WeeklyAnalyticsView: View {
                                 Image(systemName: "chart.bar")
                                     .font(.system(size: 36))
                                     .foregroundColor(.dimText)
-                                Text("Bu hafta için henüz veri yok. Odaklanmaya başla!")
+                                Text(L.tt("Bu hafta için henüz veri yok. Odaklanmaya başla!", "No data for this week yet. Start focusing!"))
                                     .font(.system(size: 14))
                                     .foregroundColor(.dimText)
                                     .multilineTextAlignment(.center)
@@ -395,13 +395,13 @@ struct WeeklyAnalyticsView: View {
                             .padding(.top, 80)
                         } else {
                             HStack(spacing: 10) {
-                                statCard(value: "\(totalMinutes)m", label: "Odak")
-                                statCard(value: "\(totalTasks)", label: "Görev")
+                                statCard(value: "\(totalMinutes)m", label: L.tt("Odak", "Focus"))
+                                statCard(value: "\(totalTasks)", label: L.tt("Görev", "Tasks"))
                             }
 
                             chartCard
 
-                            Text("💡 Tavsiye: Odaklanma alışkanlığı için süreklilik en önemli kuraldır.")
+                            Text(L.tt("💡 Tavsiye: Odaklanma alışkanlığı için süreklilik en önemli kuraldır.", "💡 Tip: Consistency is the most important rule for a focusing habit."))
                                 .font(.system(size: 11, weight: .medium))
                                 .italic()
                                 .foregroundColor(.terminalGreen.opacity(0.7))
@@ -412,11 +412,11 @@ struct WeeklyAnalyticsView: View {
                     .padding()
                 }
             }
-            .navigationTitle("HAFTALIK KARNE")
+            .navigationTitle(L.tt("HAFTALIK KARNE", "WEEKLY REPORT"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("ANLADIM") { dismiss() }
+                    Button(L.tt("ANLADIM", "GOT IT")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }
@@ -425,14 +425,14 @@ struct WeeklyAnalyticsView: View {
 
     private var chartCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("7 Günlük Odak (dk)")
+            Text(L.tt("7 Günlük Odak (dk)", "7-Day Focus (min)"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(.terminalGreen)
 
             Chart(weeklyData) { day in
                 BarMark(
-                    x: .value("Gün", day.label),
-                    y: .value("Dakika", day.minutes)
+                    x: .value(L.tt("Gün", "Day"), day.label),
+                    y: .value(L.tt("Dakika", "Minutes"), day.minutes)
                 )
                 .foregroundStyle(
                     LinearGradient(

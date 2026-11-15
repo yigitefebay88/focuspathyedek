@@ -59,6 +59,8 @@ targets:
         NSDocumentsFolderUsageDescription: "Kitap dosyalarını okumak için erişim gerekiyor."
         NSUserNotificationsUsageDescription: "Görev hatırlatıcıları ve odak seansı bildirimleri için izin gerekiyor."
         ITSAppUsesNonExemptEncryption: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
         GADApplicationIdentifier: "ca-app-pub-3940256099942544~1458002511"
         NSUserTrackingUsageDescription: "Size daha alakalı reklamlar gösterebilmek için izninizi istiyoruz."

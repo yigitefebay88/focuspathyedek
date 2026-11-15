@@ -166,7 +166,7 @@ struct HomeView: View {
             quickButton(icon: "books.vertical.fill", label: L.tt("Kütüphane", "Library"), color: .accentBlue) {
                 appVM.showLibrary = true
             }
-            quickButton(icon: "gift.fill", label: L.tt("Gizemli Kutu", "Mystery Box"), color: .accentYellow) {
+            quickButton(icon: "gift.fill", label: L.tt("Gizemli Kutu", "Mystery Box"), color: .accentYellow, badge: appVM.canOpenMysteryBoxToday) {
                 appVM.showMysteryBox = true
             }
             quickButton(icon: "sun.max.fill", label: L.tt("Brifing", "Briefing"), color: .accentRed) {
@@ -184,7 +184,7 @@ struct HomeView: View {
         }
     }
 
-    private func quickButton(icon: String, label: String, color: Color, action: @escaping () -> Void) -> some View {
+    private func quickButton(icon: String, label: String, color: Color, badge: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 8) {
                 ZStack {
@@ -194,6 +194,13 @@ struct HomeView: View {
                     Image(systemName: icon)
                         .font(.system(size: 16))
                         .foregroundColor(color)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if badge {
+                        Circle()
+                            .fill(Color.accentRed)
+                            .frame(width: 8, height: 8)
+                    }
                 }
                 Text(label)
                     .font(.system(size: 10, weight: .medium))

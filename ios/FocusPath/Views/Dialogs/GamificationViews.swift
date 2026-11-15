@@ -9,6 +9,18 @@ struct MysteryBoxView: View {
     @State private var rewardIcon = ""
     @State private var rewardColor: Color = .terminalGreen
     @State private var rotation: Double = 0
+    @State private var now = Date()
+
+    private let countdownTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    private var canOpen: Bool { appVM.canOpenMysteryBoxToday }
+
+    private var timeUntilMidnight: String {
+        let calendar = Calendar.current
+        let startOfTomorrow = calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: now) ?? now)
+        let remaining = max(0, Int(startOfTomorrow.timeIntervalSince(now)))
+        return String(format: "%02d:%02d:%02d", remaining / 3600, (remaining % 3600) / 60, remaining % 60)
+    }
 
     var body: some View {
         NavigationStack {
@@ -37,13 +49,14 @@ struct MysteryBoxView: View {
                         } else {
                             Image(systemName: "gift.fill")
                                 .font(.system(size: 64))
-                                .foregroundColor(.terminalGreen)
+                                .foregroundColor(canOpen ? .terminalGreen : .dimText)
+                                .opacity(canOpen ? 1 : 0.4)
                         }
                     }
 
                     if isOpened {
                         VStack(spacing: 8) {
-                            Text("Tebrikler!")
+                            Text(L.tt("Tebrikler!", "Congratulations!"))
                                 .font(.system(size: 20, weight: .bold))
                                 .foregroundColor(.white)
                             Text(reward)
@@ -53,70 +66,78 @@ struct MysteryBoxView: View {
                         }
                         .transition(.opacity)
                     } else if isOpening {
-                        Text("Açılıyor...")
+                        Text(L.tt("Açılıyor...", "Opening..."))
                             .font(.system(size: 16))
                             .foregroundColor(.dimText)
-                    } else {
+                    } else if canOpen {
                         VStack(spacing: 8) {
-                            Text("Gizemli Kutu")
+                            Text(L.tt("Gizemli Kutu", "Mystery Box"))
                                 .font(.system(size: 22, weight: .bold))
                                 .foregroundColor(.white)
-                            Text("50 jeton karşılığında rastgele ödül kazan!")
+                            Text(L.tt("Her gün 1 ücretsiz gizemli kutu! Rastgele ödül kazan.", "1 free mystery box every day! Win a random reward."))
                                 .font(.system(size: 13))
                                 .foregroundColor(.dimText)
                                 .multilineTextAlignment(.center)
                         }
+                    } else {
+                        nextBoxInfo
                     }
 
                     Spacer()
 
-                    if !isOpened && !isOpening {
+                    if canOpen && !isOpened && !isOpening {
                         Button {
                             openBox()
                         } label: {
-                            Text("Aç (50 jeton)")
+                            Text(L.tt("Kutuyu Aç", "Open Box"))
                                 .font(.system(size: 18, weight: .bold))
                                 .foregroundColor(.black)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 18)
-                                .background(appVM.userProfile.coins >= 50 ? Color.terminalGreen : Color.dimText)
+                                .background(Color.terminalGreen)
                                 .cornerRadius(16)
                         }
-                        .disabled(appVM.userProfile.coins < 50)
                         .padding(.horizontal, 30)
                     } else if isOpened {
-                        Button {
-                            resetBox()
-                        } label: {
-                            Text("Tekrar Aç")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(.terminalGreen)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(Color.terminalGreen.opacity(0.1))
-                                .cornerRadius(14)
-                        }
-                        .padding(.horizontal, 30)
+                        nextBoxInfo
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Color.dimText.opacity(0.1))
+                            .cornerRadius(14)
+                            .padding(.horizontal, 30)
                     }
 
                     Spacer().frame(height: 30)
                 }
                 .animation(.spring(), value: isOpened)
             }
-            .navigationTitle("Gizemli Kutu")
+            .navigationTitle(L.tt("Gizemli Kutu", "Mystery Box"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }
+            .onReceive(countdownTimer) { now = $0 }
+        }
+    }
+
+    private var nextBoxInfo: some View {
+        VStack(spacing: 6) {
+            Text(L.tt("Yeni kutu yarın açılacak", "Next box unlocks tomorrow"))
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(.dimText)
+            Text(L.f("Kalan süre: %@", "Time left: %@", timeUntilMidnight))
+                .font(.system(size: 13))
+                .foregroundColor(.dimText)
         }
     }
 
     private func openBox() {
-        guard appVM.spendCoins(50) else { return }
+        guard appVM.canOpenMysteryBoxToday else { return }
 
+        appVM.markMysteryBoxOpened()
         isOpening = true
         rotation = 360
 
@@ -125,35 +146,27 @@ struct MysteryBoxView: View {
             isOpened = true
             rotation = 0
 
-            let rewards: [(String, String, Color, Int)] = [
-                ("10 XP kazandın!", "star.fill", .accentYellow, 0),
-                ("25 jeton kazandın!", "dollarsign.circle.fill", .terminalGreen, 25),
-                ("50 XP kazandın!", "bolt.fill", .accentCyan, 0),
-                ("100 jeton kazandın!", "trophy.fill", .accentYellow, 100),
-                ("5 XP kazandın!", "sparkles", .terminalGreen, 0),
-                ("Şanslı gün! 200 jeton!", "crown.fill", .accentRed, 200)
+            let rewards: [(text: String, icon: String, color: Color, coins: Int, xp: Int)] = [
+                (L.tt("10 XP kazandın!", "You earned 10 XP!"), "star.fill", .accentYellow, 0, 10),
+                (L.tt("25 jeton kazandın!", "You earned 25 tokens!"), "dollarsign.circle.fill", .terminalGreen, 25, 0),
+                (L.tt("50 XP kazandın!", "You earned 50 XP!"), "bolt.fill", .accentCyan, 0, 50),
+                (L.tt("100 jeton kazandın!", "You earned 100 tokens!"), "trophy.fill", .accentYellow, 100, 0),
+                (L.tt("5 XP kazandın!", "You earned 5 XP!"), "sparkles", .terminalGreen, 0, 5),
+                (L.tt("Şanslı gün! 200 jeton!", "Lucky day! 200 tokens!"), "crown.fill", .accentRed, 200, 0)
             ]
 
             let rewardPick = rewards.randomElement()!
-            reward = rewardPick.0
-            rewardIcon = rewardPick.1
-            rewardColor = rewardPick.2
+            reward = rewardPick.text
+            rewardIcon = rewardPick.icon
+            rewardColor = rewardPick.color
 
-            if rewardPick.3 > 0 {
-                appVM.addCoins(rewardPick.3)
+            if rewardPick.coins > 0 {
+                appVM.addCoins(rewardPick.coins)
             } else {
-                let xpAmount = Int(rewardPick.0.split(separator: " ")[0] ?? "5") ?? 5
-                appVM.addXP(xpAmount)
+                appVM.addXP(rewardPick.xp)
             }
 
             appVM.notificationService.notificationHaptic()
-        }
-    }
-
-    private func resetBox() {
-        withAnimation {
-            isOpened = false
-            reward = ""
         }
     }
 }

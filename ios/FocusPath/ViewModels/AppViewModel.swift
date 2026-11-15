@@ -155,6 +155,7 @@ final class AppViewModel: ObservableObject {
             .store(in: &cancellables)
 
         notificationService.requestPermission { _ in }
+        scheduleMysteryBoxReminderIfNeeded()
         restoreTimerState()
     }
 
@@ -472,13 +473,27 @@ final class AppViewModel: ObservableObject {
     }
 
     func setFocusSound(_ sound: String) {
+        let ambient = ambientSound(for: sound)
+        if selectedFocusSound == sound,
+           let ambient = ambient,
+           AudioService.shared.currentSound == ambient,
+           AudioService.shared.isPlaying {
+            AudioService.shared.stop()
+            selectedFocusSound = ""
+            return
+        }
         selectedFocusSound = sound
-        guard timerIsRunning else { return }
-        startFocusSound()
+        if let ambient = ambient {
+            AudioService.shared.play(ambient)
+        }
     }
 
     private var focusSoundAmbient: AudioService.AmbientSound? {
-        switch selectedFocusSound {
+        ambientSound(for: selectedFocusSound)
+    }
+
+    private func ambientSound(for sound: String) -> AudioService.AmbientSound? {
+        switch sound {
         case "rain": return .rain
         case "fireplace": return .fireplace
         default: return nil

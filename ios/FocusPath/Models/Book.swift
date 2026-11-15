@@ -85,4 +85,30 @@ struct InternetBookResult: Identifiable, Codable {
     let publishYear: String?
     let pdfDownloadLink: String?
     let epubDownloadLink: String?
+    var txtDownloadLink: String? = nil
+    var archiveIds: [String]? = nil
+}
+
+extension Book {
+    var fileURL: URL? {
+        guard !filePath.isEmpty else { return nil }
+
+        let url: URL
+        if filePath.hasPrefix("file://"), let parsed = URL(string: filePath) {
+            url = parsed
+        } else {
+            url = URL(fileURLWithPath: filePath)
+        }
+
+        if FileManager.default.fileExists(atPath: url.path) {
+            return url
+        }
+
+        let fallback = LibraryService.booksDirectory().appendingPathComponent(url.lastPathComponent)
+        if FileManager.default.fileExists(atPath: fallback.path) {
+            return fallback
+        }
+
+        return nil
+    }
 }

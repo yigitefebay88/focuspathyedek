@@ -21,17 +21,12 @@ struct LofiFocusView: View {
                     .padding()
                 }
             }
-            .navigationTitle("Ambient Sesler")
+            .navigationTitle(L.tt("Ambient Sesler", "Ambient Sounds"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
-                }
-            }
-            .onDisappear {
-                if audioService.isPlaying && !appVM.timerIsRunning {
-                    audioService.stop()
                 }
             }
         }
@@ -42,10 +37,10 @@ struct LofiFocusView: View {
             Image(systemName: "waveform.circle.fill")
                 .font(.system(size: 48))
                 .foregroundColor(.terminalGreen)
-            Text("Odaklanmayı Kolaylaştır")
+            Text(L.tt("Odaklanmayı Kolaylaştır", "Make Focusing Easier"))
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(.white)
-            Text("Arka plan sesleri ile derin odaklanma moduna geç")
+            Text(L.tt("Arka plan sesleri ile derin odaklanma moduna geç", "Switch to deep focus mode with background sounds"))
                 .font(.system(size: 13))
                 .foregroundColor(.dimText)
                 .multilineTextAlignment(.center)
@@ -82,7 +77,7 @@ struct LofiFocusView: View {
                         Text(sound.displayName)
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundColor(.white)
-                        Text(audioService.currentSound == sound && audioService.isPlaying ? "Çalıyor" : "Duruyor")
+                        Text(audioService.currentSound == sound && audioService.isPlaying ? L.tt("Çalıyor", "Playing") : L.tt("Duruyor", "Stopped"))
                             .font(.system(size: 11))
                             .foregroundColor(audioService.currentSound == sound && audioService.isPlaying ? .terminalGreen : .dimText)
                     }

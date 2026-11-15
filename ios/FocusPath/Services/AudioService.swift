@@ -27,11 +27,11 @@ final class AudioService: ObservableObject {
 
         var displayName: String {
             switch self {
-            case .lofi: return "Lofi Focus"
-            case .chill: return "Chill Out"
-            case .zen: return "Deep Zen"
-            case .rain: return "Rainy Mood"
-            case .fireplace: return "Fireplace"
+            case .lofi: return L.tt("Lofi Focus", "Lofi Focus")
+            case .chill: return L.tt("Chill Out", "Chill Out")
+            case .zen: return L.tt("Deep Zen", "Deep Zen")
+            case .rain: return L.tt("Rainy Mood", "Rainy Mood")
+            case .fireplace: return L.tt("Fireplace", "Fireplace")
             }
         }
 
@@ -58,13 +58,14 @@ final class AudioService: ObservableObject {
 
     func play(_ sound: AmbientSound) {
         do {
-            try audioSession.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+            try audioSession.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try audioSession.setActive(true)
 
             if let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "mp3") {
                 audioPlayer = try AVAudioPlayer(contentsOf: url)
                 audioPlayer?.numberOfLoops = -1
                 audioPlayer?.volume = volume
+                audioPlayer?.prepareToPlay()
                 audioPlayer?.play()
                 currentSound = sound
                 isPlaying = true
@@ -81,14 +82,16 @@ final class AudioService: ObservableObject {
         audioPlayer = nil
         currentSound = nil
         isPlaying = false
-        try? audioSession.setActive(false)
+        try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     func toggle(_ sound: AmbientSound) {
         if currentSound == sound && isPlaying {
             stop()
         } else {
-            stop()
+            audioPlayer?.stop()
+            audioPlayer = nil
+            isPlaying = false
             play(sound)
         }
     }

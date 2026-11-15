@@ -34,13 +34,13 @@ struct WaterView: View {
                             Text("\(appVM.waterCount)/\(goal)")
                                 .font(.system(size: 28, weight: .bold))
                                 .foregroundColor(.white)
-                            Text("bardak")
+                            Text(L.tt("bardak", "glasses"))
                                 .font(.system(size: 13))
                                 .foregroundColor(.dimText)
                         }
                     }
 
-                    Text(appVM.waterCount >= goal ? "Günlük hedef tamamlandı!" : "Sağlığınız için su için")
+                    Text(appVM.waterCount >= goal ? L.tt("Günlük hedef tamamlandı!", "Daily goal completed!") : L.tt("Sağlığınız için su için", "Drink water for your health"))
                         .font(.system(size: 16, weight: .medium))
                         .foregroundColor(appVM.waterCount >= goal ? .terminalGreen : .dimText)
 
@@ -57,7 +57,7 @@ struct WaterView: View {
                     } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "plus.circle.fill")
-                            Text("Su İç (+2 Jeton)")
+                            Text(L.tt("Su İç (+2 Jeton)", "Drink Water (+2 Tokens)"))
                         }
                         .font(.system(size: 18, weight: .bold))
                         .foregroundColor(.black)
@@ -72,8 +72,8 @@ struct WaterView: View {
                     Spacer()
 
                     HStack {
-                        statBox(value: "+2", label: "Her bardak jeton", color: .accentYellow)
-                        statBox(value: "\(appVM.waterCount * 250)ml", label: "Toplam", color: .accentCyan)
+                        statBox(value: "+2", label: L.tt("Her bardak jeton", "Tokens per glass"), color: .accentYellow)
+                        statBox(value: "\(appVM.waterCount * 250)ml", label: L.tt("Toplam", "Total"), color: .accentCyan)
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 20)

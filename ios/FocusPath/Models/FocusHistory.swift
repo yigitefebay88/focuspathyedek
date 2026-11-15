@@ -104,13 +104,13 @@ struct UserProfile: Codable, Identifiable {
 
     var rank: String {
         switch level {
-        case 1...2: return "Stajyer"
-        case 3...5: return "Girişimci"
-        case 6...10: return "Kurucu Ortak"
-        case 11...15: return "Müdür"
+        case 1...2: return L.tt("Stajyer", "Intern")
+        case 3...5: return L.tt("Girişimci", "Entrepreneur")
+        case 6...10: return L.tt("Kurucu Ortak", "Founding Partner")
+        case 11...15: return L.tt("Müdür", "Manager")
         case 16...25: return "CEO"
-        case 26...40: return "Başkan"
-        default: return "Sektör Devi"
+        case 26...40: return L.tt("Başkan", "President")
+        default: return L.tt("Sektör Devi", "Industry Giant")
         }
     }
 }

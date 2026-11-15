@@ -416,6 +416,7 @@ struct CubeTowerGameView: View {
 struct ShadowMatchGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
+    @EnvironmentObject var appVM: AppViewModel
     @State private var currentItem = ""
     @State private var level = 1
     @State private var selectedOpt: String? = nil
@@ -539,6 +540,7 @@ struct ShadowMatchGameView: View {
 struct WhatIsMissingGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
+    @EnvironmentObject var appVM: AppViewModel
     @State private var state: State = .preview
     @State private var level = 1
     @State private var currentIcons: [String] = []

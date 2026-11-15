@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             print("Uyarı: GoogleService-Info.plist bulunamadı, uygulama çevrimdışı modda çalışacak.")
             AuthService.shared.isFirebaseConfigured = false
         }
+        AdsManager.shared.start()
         return true
     }
 }

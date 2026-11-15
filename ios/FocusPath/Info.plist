@@ -24,6 +24,8 @@
 	<string>ca-app-pub-3940256099942544~1458002511</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Görsel arama ve profil fotoğrafı için kamera erişimi gerekiyor.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
@@ -48,5 +50,7 @@
 		<string>audio</string>
 		<string>fetch</string>
 	</array>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 </dict>
 </plist>

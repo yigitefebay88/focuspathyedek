@@ -61,7 +61,7 @@ struct GamesView: View {
             case .maze: return "circle.grid.cross"
             case .puzzle: return "puzzlepiece.fill"
             case .cubeTracking: return "cube.fill"
-            case .archer: return "bowtie"
+            case .archer: return "scope"
             case .sudoku: return "square.grid.3x3"
             case .wordHunter: return "text.magnifyingglass"
             case .mathStorm: return "function"
@@ -154,7 +154,12 @@ struct GamesView: View {
             }
             .navigationTitle(L.tt("Beyin Oyunları", "Brain Games"))
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $selectedGame) { game in
+            .sheet(item: $selectedGame, onDismiss: {
+                AdsManager.shared.onGameFinished(
+                    isPremium: appVM.userProfile.isPremium,
+                    isFocusActive: appVM.isFocusActive
+                )
+            }) { game in
                 GamePlayerView(game: game)
             }
         }

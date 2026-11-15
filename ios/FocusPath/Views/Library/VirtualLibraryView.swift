@@ -426,6 +426,11 @@ struct VirtualLibraryView: View {
                             bookCard(book)
                         }
                         .contextMenu {
+                            if let url = book.fileURL {
+                                ShareLink(item: url) {
+                                    Label(L.tt("Paylaş", "Share"), systemImage: "square.and.arrow.up")
+                                }
+                            }
                             Button(L.tt("Sil", "Delete"), role: .destructive) {
                                 appVM.deleteBook(book)
                             }
@@ -662,8 +667,10 @@ struct VirtualLibraryView: View {
             }
         }
 
-        let title = url.deletingPathExtension().lastPathComponent
-        let ext = url.pathExtension.lowercased()
+        guard let localURL = LibraryService.shared.importLocalFile(url) else { return }
+
+        let title = localURL.deletingPathExtension().lastPathComponent
+        let ext = localURL.pathExtension.lowercased()
         let fileType: BookFileType
         switch ext {
         case "pdf": fileType = .pdf
@@ -672,27 +679,27 @@ struct VirtualLibraryView: View {
         default: fileType = .unknown
         }
 
-        let attributes = (try? FileManager.default.attributesOfItem(atPath: url.path)) ?? [:]
+        let attributes = (try? FileManager.default.attributesOfItem(atPath: localURL.path)) ?? [:]
         let fileSize = (attributes[.size] as? Int64) ?? 0
 
         var textContent = ""
         if fileType == .txt {
-            textContent = LibraryService.shared.extractTextFromTXT(at: url) ?? ""
+            textContent = LibraryService.shared.extractTextFromTXT(at: localURL) ?? ""
         } else if fileType == .pdf {
-            textContent = LibraryService.shared.extractTextFromPDF(at: url) ?? ""
+            textContent = LibraryService.shared.extractTextFromPDF(at: localURL) ?? ""
         }
 
         let book = Book(
             title: title,
             author: "",
-            filePath: url.path,
+            filePath: localURL.path,
             fileType: fileType,
             fileSize: fileSize,
             textContent: textContent
         )
 
         if fileType == .pdf {
-            if let pdfDoc = PDFDocument(url: url) {
+            if let pdfDoc = PDFDocument(url: localURL) {
                 book.totalPages = pdfDoc.pageCount
             }
         }

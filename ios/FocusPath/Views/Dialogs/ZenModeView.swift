@@ -49,13 +49,13 @@ struct ZenModeView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "xmark.circle.fill")
-                    Text("Çık")
+                    Text(L.tt("Çık", "Exit"))
                 }
                 .font(.system(size: 15, weight: .medium))
                 .foregroundColor(.dimText)
             }
             Spacer()
-            Text("ZEN MODU")
+            Text(L.tt("ZEN MODU", "ZEN MODE"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.terminalGreen)
                 .tracking(2)
@@ -97,14 +97,14 @@ struct ZenModeView: View {
     }
 
     private var breathingPhase: String {
-        breathingScale > 1.15 ? "Nefes al..." : "Nefes ver..."
+        breathingScale > 1.15 ? L.tt("Nefes al...", "Breathe in...") : L.tt("Nefes ver...", "Breathe out...")
     }
 
     private var taskDisplay: some View {
         Group {
             if !appVM.activeTaskTitle.isEmpty {
                 VStack(spacing: 8) {
-                    Text("ODAKLAN")
+                    Text(L.tt("ODAKLAN", "FOCUS"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(.dimText)
                         .tracking(2)
@@ -126,15 +126,15 @@ struct ZenModeView: View {
             HStack {
                 Image(systemName: "brain.head.profile")
                     .foregroundColor(.accentCyan)
-                Text("Zihin Dökümü")
+                Text(L.tt("Zihin Dökümü", "Brain Dump"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.white)
             }
-            Text("Aklındaki her şeyi yaz, sonra odaklanmaya dön")
+            Text(L.tt("Aklındaki her şeyi yaz, sonra odaklanmaya dön", "Write down everything on your mind, then get back to focusing"))
                 .font(.system(size: 12))
                 .foregroundColor(.dimText)
 
-            TextField("Düşüncelerini buraya dök...", text: $brainDumpText, axis: .vertical)
+            TextField(L.tt("Düşüncelerini buraya dök...", "Pour your thoughts here..."), text: $brainDumpText, axis: .vertical)
                 .font(.system(size: 14))
                 .foregroundColor(.white)
                 .padding()
@@ -152,13 +152,13 @@ struct ZenModeView: View {
             HStack {
                 Image(systemName: "eye.slash")
                     .foregroundColor(.accentYellow)
-                Text("Dikkat Dağıtıcılar")
+                Text(L.tt("Dikkat Dağıtıcılar", "Distractions"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.white)
             }
 
             HStack {
-                TextField("Ne dikkatini dağıttı?", text: $newDistraction)
+                TextField(L.tt("Ne dikkatini dağıttı?", "What distracted you?"), text: $newDistraction)
                     .font(.system(size: 14))
                     .foregroundColor(.white)
                     .padding(10)

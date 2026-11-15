@@ -48,13 +48,13 @@ struct SettingsView: View {
                     .fill(LinearGradient(colors: [.terminalGreen, .accentCyan],
                                         startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 56, height: 56)
-                Text(String(appVM.userProfile.username.prefix(1)).uppercased())
+                Text(String(appVM.displayName.prefix(1)).uppercased())
                     .font(.system(size: 24, weight: .bold))
                     .foregroundColor(.black)
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(appVM.userProfile.username)
+                Text(appVM.displayName)
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundColor(.white)
                 Text(appVM.userProfile.email)
