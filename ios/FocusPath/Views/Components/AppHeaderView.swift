@@ -5,7 +5,16 @@ struct AppHeaderView: View {
     @State private var toastVisible = false
     @State private var showLogoutConfirm = false
 
-    private let tabTitles = ["Ana Sayfa", "Görevler", "Oyunlar", "Takvim", "Sanal Ofis", "Su Hatırlatıcı"]
+    private var tabTitles: [String] {
+        [
+            L.tt("Ana Sayfa", "Home"),
+            L.tt("Görevler", "Tasks"),
+            L.tt("Oyunlar", "Games"),
+            L.tt("Takvim", "Calendar"),
+            L.tt("Sanal Ofis", "Virtual Office"),
+            L.tt("Su Hatırlatıcı", "Water Reminder")
+        ]
+    }
 
     private var currentTitle: String {
         guard appVM.selectedTabIndex >= 0 && appVM.selectedTabIndex < tabTitles.count else { return "FocusPath" }
@@ -34,13 +43,13 @@ struct AppHeaderView: View {
             .padding(.vertical, 10)
 
             HStack(spacing: 0) {
-                stripButton("QUEST") { appVM.showQuest = true }
-                stripButton("INCOMING") { appVM.showIncomingTasks = true }
-                stripButton("ACHIEVE") { appVM.showAchievements = true }
-                stripButton("NOTES") { appVM.showNotes = true }
+                stripButton(L.tt("QUEST", "QUEST")) { appVM.showQuest = true }
+                stripButton(L.tt("INCOMING", "INCOMING")) { appVM.showIncomingTasks = true }
+                stripButton(L.tt("ACHIEVE", "ACHIEVE")) { appVM.showAchievements = true }
+                stripButton(L.tt("NOTES", "NOTES")) { appVM.showNotes = true }
             }
 
-            Text(isActiveAuth ? "Giriş: \(appVM.userEmail)" : "ÇEVRİMDIŞI MOD")
+            Text(isActiveAuth ? L.f("Giriş: %@", "Signed in: %@", appVM.userEmail) : L.tt("ÇEVRİMDIŞI MOD", "OFFLINE MODE"))
                 .font(.system(size: 11))
                 .foregroundColor(Color.themePrimary.opacity(0.6))
                 .lineLimit(1)
@@ -51,7 +60,7 @@ struct AppHeaderView: View {
         .background(Color.darkBackground.ignoresSafeArea(edges: .top))
         .overlay(alignment: .top) {
             if toastVisible {
-                Text("Yeni bildirim yok.")
+                Text(L.tt("Yeni bildirim yok.", "No new notifications."))
                     .font(.system(size: 13))
                     .foregroundColor(.white)
                     .padding(.horizontal, 14)
@@ -64,13 +73,13 @@ struct AppHeaderView: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .confirmationDialog("Çıkış Yap", isPresented: $showLogoutConfirm, titleVisibility: .visible) {
-            Button("Çıkış Yap", role: .destructive) {
+        .confirmationDialog(L.tt("Çıkış Yap", "Log Out"), isPresented: $showLogoutConfirm, titleVisibility: .visible) {
+            Button(L.tt("Çıkış Yap", "Log Out"), role: .destructive) {
                 appVM.logout()
             }
-            Button("İptal", role: .cancel) {}
+            Button(L.tt("İptal", "Cancel"), role: .cancel) {}
         } message: {
-            Text("Oturumu kapat. Yerel verilerin korunur.")
+            Text(L.tt("Oturumu kapat. Yerel verilerin korunur.", "Close the session. Your local data is preserved."))
         }
     }
 

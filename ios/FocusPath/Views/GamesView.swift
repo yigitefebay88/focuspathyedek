@@ -29,6 +29,32 @@ struct GamesView: View {
 
         var id: String { rawValue }
 
+        var title: String {
+            switch self {
+            case .stroop: return L.tt("Stroop Testi", "Stroop Test")
+            case .maze: return L.tt("Labirent Serüveni", "Maze Adventure")
+            case .puzzle: return L.tt("Görsel Yapboz", "Visual Puzzle")
+            case .cubeTracking: return L.tt("Küp Takibi", "Cube Tracking")
+            case .archer: return L.tt("Okçu Terminali", "Archer Terminal")
+            case .sudoku: return L.tt("Sudoku", "Sudoku")
+            case .wordHunter: return L.tt("Kelime Avcısı", "Word Hunter")
+            case .mathStorm: return L.tt("Matematik Fırtınası", "Math Storm")
+            case .spotDifference: return L.tt("Farkı Bul", "Spot the Difference")
+            case .memoryMatrix: return L.tt("Hafıza Matrisi", "Memory Matrix")
+            case .findBall: return L.tt("Bardak Bulmacası", "Cup Puzzle")
+            case .iqTest: return L.tt("IQ Testi", "IQ Test")
+            case .patternRepeat: return L.tt("Desen Tekrarı", "Pattern Repeat")
+            case .ringNail: return L.tt("Halka ve Çivi", "Ring and Nail")
+            case .cubeTower: return L.tt("Küp Kulesi", "Cube Tower")
+            case .memory: return L.tt("Hafıza Kartları", "Memory Cards")
+            case .reaction: return L.tt("Hızlı Tepki", "Quick Reaction")
+            case .numberSequence: return L.tt("Sayı Bulmacası", "Number Puzzle")
+            case .shadowMatch: return L.tt("Görsel Puzzle", "Shadow Puzzle")
+            case .whatIsMissing: return L.tt("Ne Eksik?", "What Is Missing?")
+            case .colorMatch: return L.tt("Renk Eşleştirme", "Color Match")
+            }
+        }
+
         var icon: String {
             switch self {
             case .stroop: return "paintpalette.fill"
@@ -83,27 +109,27 @@ struct GamesView: View {
 
         var description: String {
             switch self {
-            case .stroop: return "Renk adlarıyla zihnini test et"
-            case .maze: return "Labirentten çıkış bul"
-            case .puzzle: return "Görsel parçaları birleştir"
-            case .cubeTracking: return "Hareketli küpleri takip et"
-            case .archer: return "Hedefleri vur"
-            case .sudoku: return "Klasik sayı bulmacası"
-            case .wordHunter: return "Kelimeleri bul ve topla"
-            case .mathStorm: return "Hızlı matematik çöz"
-            case .spotDifference: return "Farklı olan sembolü bul"
-            case .memoryMatrix: return "Kareleri hatırla ve seç"
-            case .findBall: return "Topun yerini takip et"
-            case .iqTest: return "Zekâ sorularıyla kendini test et"
-            case .patternRepeat: return "Deseni tekrar et"
-            case .ringNail: return "Halkayı çiviye geçir"
-            case .cubeTower: return "Kuleyi kat kat yükselt"
-            case .memory: return "Hafızanı güçlendir"
-            case .reaction: return "Reflekslerini ölç"
-            case .numberSequence: return "Sayıları sırayla 1'den 12'ye bul"
-            case .shadowMatch: return "Nesnenin gölgesini bul"
-            case .whatIsMissing: return "Kaybolan nesneyi bul"
-            case .colorMatch: return "Renkleri eşleştir"
+            case .stroop: return L.tt("Renk adlarıyla zihnini test et", "Test your mind with color names")
+            case .maze: return L.tt("Labirentten çıkış bul", "Find the way out of the maze")
+            case .puzzle: return L.tt("Görsel parçaları birleştir", "Put the visual pieces together")
+            case .cubeTracking: return L.tt("Hareketli küpleri takip et", "Track the moving cubes")
+            case .archer: return L.tt("Hedefleri vur", "Hit the targets")
+            case .sudoku: return L.tt("Klasik sayı bulmacası", "Classic number puzzle")
+            case .wordHunter: return L.tt("Kelimeleri bul ve topla", "Find and collect the words")
+            case .mathStorm: return L.tt("Hızlı matematik çöz", "Solve math fast")
+            case .spotDifference: return L.tt("Farklı olan sembolü bul", "Find the different symbol")
+            case .memoryMatrix: return L.tt("Kareleri hatırla ve seç", "Remember the squares and pick them")
+            case .findBall: return L.tt("Topun yerini takip et", "Track where the ball is")
+            case .iqTest: return L.tt("Zekâ sorularıyla kendini test et", "Test yourself with IQ questions")
+            case .patternRepeat: return L.tt("Deseni tekrar et", "Repeat the pattern")
+            case .ringNail: return L.tt("Halkayı çiviye geçir", "Slide the ring onto the nail")
+            case .cubeTower: return L.tt("Kuleyi kat kat yükselt", "Raise the tower floor by floor")
+            case .memory: return L.tt("Hafızanı güçlendir", "Strengthen your memory")
+            case .reaction: return L.tt("Reflekslerini ölç", "Measure your reflexes")
+            case .numberSequence: return L.tt("Sayıları sırayla 1'den 12'ye bul", "Find the numbers in order from 1 to 12")
+            case .shadowMatch: return L.tt("Nesnenin gölgesini bul", "Find the object's shadow")
+            case .whatIsMissing: return L.tt("Kaybolan nesneyi bul", "Find the missing object")
+            case .colorMatch: return L.tt("Renkleri eşleştir", "Match the colors")
             }
         }
     }
@@ -126,7 +152,7 @@ struct GamesView: View {
                     .padding()
                 }
             }
-            .navigationTitle("Beyin Oyunları")
+            .navigationTitle(L.tt("Beyin Oyunları", "Brain Games"))
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $selectedGame) { game in
                 GamePlayerView(game: game)
@@ -147,7 +173,7 @@ struct GamesView: View {
                         .font(.system(size: 26))
                         .foregroundColor(game.color)
                 }
-                Text(game.rawValue)
+                Text(game.title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
@@ -178,11 +204,11 @@ struct GamePlayerView: View {
 
                 VStack(spacing: 24) {
                     HStack {
-                        Text("Skor: \(score)")
+                        Text(L.f("Skor: %d", "Score: %d", score))
                             .font(.system(size: 24, weight: .bold))
                             .foregroundColor(.terminalGreen)
                         Spacer()
-                        Text(game.rawValue)
+                        Text(game.title)
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(.white)
                     }
@@ -237,11 +263,11 @@ struct GamePlayerView: View {
                 }
                 .padding(.top)
             }
-            .navigationTitle(game.rawValue)
+            .navigationTitle(game.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }
@@ -255,21 +281,23 @@ struct StroopGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
     @State private var currentColor = Color.terminalGreen
-    @State private var currentWord = "YEŞİL"
+    @State private var currentWord = L.tt("YEŞİL", "GREEN")
     @State private var options: [Color] = []
     @State private var timeRemaining = 30
     @State private var timer: Timer?
 
-    private let colorMap: [(String, Color)] = [
-        ("YEŞİL", .terminalGreen), ("KIRMIZI", .accentRed),
-        ("SARI", .accentYellow), ("MAVI", .accentBlue),
-        ("TURKUAZ", .accentCyan)
-    ]
+    private var colorMap: [(String, Color)] {
+        [
+            (L.tt("YEŞİL", "GREEN"), .terminalGreen), (L.tt("KIRMIZI", "RED"), .accentRed),
+            (L.tt("SARI", "YELLOW"), .accentYellow), (L.tt("MAVI", "BLUE"), .accentBlue),
+            (L.tt("TURKUAZ", "TURQUOISE"), .accentCyan)
+        ]
+    }
 
     var body: some View {
         VStack(spacing: 30) {
             if !isPlaying {
-                Button("Başla (30 sn)") { startGame() }
+                Button(L.tt("Başla (30 sn)", "Start (30 sec)")) { startGame() }
                     .buttonStyle(.gameStart)
             } else {
                 Text("\(timeRemaining)")
@@ -361,7 +389,7 @@ struct MathGameView: View {
     var body: some View {
         VStack(spacing: 30) {
             if !isPlaying {
-                Button("Başla (45 sn)") { startGame() }
+                Button(L.tt("Başla (45 sn)", "Start (45 sec)")) { startGame() }
                     .buttonStyle(.gameStart)
             } else {
                 Text("\(timeRemaining)")
@@ -462,7 +490,7 @@ struct ReactionGameView: View {
         VStack(spacing: 24) {
             switch state {
             case .waiting:
-                Text("Başlamak için dokun")
+                Text(L.tt("Başlamak için dokun", "Tap to start"))
                     .font(.system(size: 18))
                     .foregroundColor(.white)
                 Button {
@@ -471,39 +499,39 @@ struct ReactionGameView: View {
                     RoundedRectangle(cornerRadius: 24)
                         .fill(Color.terminalGreen.opacity(0.3))
                         .frame(height: 300)
-                        .overlay(Text("BAŞLA").font(.system(size: 28, weight: .bold)).foregroundColor(.terminalGreen))
+                        .overlay(Text(L.tt("BAŞLA", "START")).font(.system(size: 28, weight: .bold)).foregroundColor(.terminalGreen))
                 }
             case .ready:
-                Text("Yeşili bekle...")
+                Text(L.tt("Yeşili bekle...", "Wait for green..."))
                     .font(.system(size: 18))
                     .foregroundColor(.white)
                 RoundedRectangle(cornerRadius: 24)
                     .fill(Color.accentRed)
                     .frame(height: 300)
-                    .overlay(Text("BEKLE").font(.system(size: 28, weight: .bold)).foregroundColor(.white))
+                    .overlay(Text(L.tt("BEKLE", "WAIT")).font(.system(size: 28, weight: .bold)).foregroundColor(.white))
                     .onTapGesture { state = .waiting }
             case .go:
-                Text("ŞİMDİ!")
+                Text(L.tt("ŞİMDİ!", "NOW!"))
                     .font(.system(size: 28, weight: .bold))
                     .foregroundColor(.terminalGreen)
                 RoundedRectangle(cornerRadius: 24)
                     .fill(Color.terminalGreen)
                     .frame(height: 300)
-                    .overlay(Text("DOKUN!").font(.system(size: 28, weight: .bold)).foregroundColor(.black))
+                    .overlay(Text(L.tt("DOKUN!", "TAP!")).font(.system(size: 28, weight: .bold)).foregroundColor(.black))
                     .onTapGesture { handleTap() }
             case .result:
                 Text("\(reactionTime) ms")
                     .font(.system(size: 48, weight: .bold))
                     .foregroundColor(.terminalGreen)
                 if reactionTime < bestTime {
-                    Text("Yeni Rekor!")
+                    Text(L.tt("Yeni Rekor!", "New Record!"))
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(.accentYellow)
                 }
-                Text("En iyi: \(bestTime) ms")
+                Text(L.f("En iyi: %d ms", "Best: %d ms", bestTime))
                     .font(.system(size: 14))
                     .foregroundColor(.dimText)
-                Button("Tekrar") { startReaction() }
+                Button(L.tt("Tekrar", "Again")) { startReaction() }
                     .buttonStyle(.gameStart)
             }
         }
@@ -555,10 +583,10 @@ struct MemoryGameView: View {
     var body: some View {
         VStack(spacing: 16) {
             if !isPlaying {
-                Button("Başla") { startGame() }
+                Button(L.tt("Başla", "Start")) { startGame() }
                     .buttonStyle(.gameStart)
             } else {
-                Text("Eşleşen: \(matchedPairs)/8")
+                Text(L.f("Eşleşen: %d/8", "Matched: %d/8", matchedPairs))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.terminalGreen)
 

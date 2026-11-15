@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var appVM: AppViewModel
+    @EnvironmentObject var lang: LanguageManager
     @State private var showAIKeyAlert = false
     @State private var aiKeyInput = ""
     @State private var showAuthSheet = false
@@ -24,17 +25,18 @@ struct SettingsView: View {
                     }
                     .padding()
                 }
+                .id(lang.code)
             }
-            .navigationTitle("Ayarlar")
+            .navigationTitle(L.tt("Ayarlar", "Settings"))
             .navigationBarTitleDisplayMode(.inline)
-            .alert("Gemini API Anahtarı", isPresented: $showAIKeyAlert) {
-                TextField("API Anahtarı", text: $aiKeyInput)
-                Button("İptal", role: .cancel) {}
-                Button("Kaydet") {
+            .alert(L.tt("Gemini API Anahtarı", "Gemini API Key"), isPresented: $showAIKeyAlert) {
+                TextField(L.tt("API Anahtarı", "API Key"), text: $aiKeyInput)
+                Button(L.tt("İptal", "Cancel"), role: .cancel) {}
+                Button(L.tt("Kaydet", "Save")) {
                     saveAPIKey()
                 }
             } message: {
-                Text("Google AI Studio'dan aldığınız API anahtarını girin")
+                Text(L.tt("Google AI Studio'dan aldığınız API anahtarını girin", "Enter the API key you got from Google AI Studio"))
             }
         }
     }
@@ -58,7 +60,7 @@ struct SettingsView: View {
                 Text(appVM.userProfile.email)
                     .font(.system(size: 13))
                     .foregroundColor(.dimText)
-                Text("Seviye \(appVM.userProfile.level) • \(appVM.userProfile.rank)")
+                Text(L.f("Seviye %d • %@", "Level %d • %@", appVM.userProfile.level, appVM.userProfile.rank))
                     .font(.system(size: 12))
                     .foregroundColor(.terminalGreen)
             }
@@ -71,9 +73,9 @@ struct SettingsView: View {
 
     private var appearanceSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader("Görünüm")
+            sectionHeader(L.tt("Görünüm", "Appearance"))
 
-            Toggle("Karanlık Mod", isOn: Binding(
+            Toggle(L.tt("Karanlık Mod", "Dark Mode"), isOn: Binding(
                 get: { appVM.isDarkMode },
                 set: { appVM.isDarkMode = $0; appVM.dataManager.isDarkMode = $0 }
             ))
@@ -81,7 +83,7 @@ struct SettingsView: View {
             .foregroundColor(.white)
 
             HStack {
-                Text("Tema Rengi")
+                Text(L.tt("Tema Rengi", "Theme Color"))
                     .foregroundColor(.white)
                 Spacer()
                 HStack(spacing: 8) {
@@ -101,17 +103,10 @@ struct SettingsView: View {
             }
 
             HStack {
-                Text("Dil")
+                Text(L.tt("Dil", "Language"))
                     .foregroundColor(.white)
                 Spacer()
-                Menu(appVM.dataManager.appLanguage) {
-                    ForEach(AppConfig.supportedLanguages, id: \.self) { lang in
-                        Button(lang) {
-                            appVM.dataManager.appLanguage = lang
-                        }
-                    }
-                }
-                .tint(.terminalGreen)
+                LanguagePickerMenu()
             }
         }
         .settingsCard()
@@ -119,16 +114,16 @@ struct SettingsView: View {
 
     private var notificationsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader("Bildirimler")
+            sectionHeader(L.tt("Bildirimler", "Notifications"))
 
-            Toggle("Bildirimler", isOn: Binding(
+            Toggle(L.tt("Bildirimler", "Notifications"), isOn: Binding(
                 get: { appVM.dataManager.isNotificationEnabled },
                 set: { appVM.dataManager.isNotificationEnabled = $0 }
             ))
             .tint(.terminalGreen)
             .foregroundColor(.white)
 
-            Toggle("Su Hatırlatıcı", isOn: Binding(
+            Toggle(L.tt("Su Hatırlatıcı", "Water Reminder"), isOn: Binding(
                 get: { appVM.dataManager.isWaterReminderEnabled },
                 set: {
                     appVM.dataManager.isWaterReminderEnabled = $0
@@ -142,7 +137,7 @@ struct SettingsView: View {
             .tint(.terminalGreen)
             .foregroundColor(.white)
 
-            Toggle("Haptik Geri Bildirim", isOn: Binding(
+            Toggle(L.tt("Haptik Geri Bildirim", "Haptic Feedback"), isOn: Binding(
                 get: { appVM.dataManager.isHapticEnabled },
                 set: { appVM.dataManager.isHapticEnabled = $0 }
             ))
@@ -150,7 +145,7 @@ struct SettingsView: View {
             .foregroundColor(.white)
 
             HStack {
-                Text("Alarm Sesi")
+                Text(L.tt("Alarm Sesi", "Alarm Sound"))
                     .foregroundColor(.white)
                 Spacer()
                 Slider(value: Binding(
@@ -166,15 +161,15 @@ struct SettingsView: View {
 
     private var aiSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader("AI Ayarları")
+            sectionHeader(L.tt("AI Ayarları", "AI Settings"))
 
             HStack {
                 Image(systemName: AppConfig.hasGeminiKey ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .foregroundColor(AppConfig.hasGeminiKey ? .terminalGreen : .accentYellow)
-                Text("Gemini API")
+                Text(L.tt("Gemini API", "Gemini API"))
                     .foregroundColor(.white)
                 Spacer()
-                Text(AppConfig.hasGeminiKey ? "Yapılandırıldı" : "Yapılandırılmadı")
+                Text(AppConfig.hasGeminiKey ? L.tt("Yapılandırıldı", "Configured") : L.tt("Yapılandırılmadı", "Not configured"))
                     .font(.system(size: 13))
                     .foregroundColor(AppConfig.hasGeminiKey ? .terminalGreen : .accentYellow)
             }
@@ -183,12 +178,12 @@ struct SettingsView: View {
                 aiKeyInput = ""
                 showAIKeyAlert = true
             } label: {
-                Text("API Anahtarı Ayarla")
+                Text(L.tt("API Anahtarı Ayarla", "Set API Key"))
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(.terminalGreen)
             }
 
-            Toggle("ADHD Minimalist Mod", isOn: Binding(
+            Toggle(L.tt("ADHD Minimalist Mod", "ADHD Minimalist Mode"), isOn: Binding(
                 get: { appVM.dataManager.adhdMinimalistMode },
                 set: { appVM.dataManager.adhdMinimalistMode = $0 }
             ))
@@ -200,31 +195,31 @@ struct SettingsView: View {
 
     private var gamificationSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader("Oyunlaştırma")
+            sectionHeader(L.tt("Oyunlaştırma", "Gamification"))
 
             HStack {
-                Label("Toplam XP", systemImage: "star.fill")
+                Label(L.tt("Toplam XP", "Total XP"), systemImage: "star.fill")
                     .foregroundColor(.white)
                 Spacer()
                 Text("\(appVM.userProfile.xp)")
                     .foregroundColor(.accentYellow)
             }
             HStack {
-                Label("Jeton Bakiyesi", systemImage: "dollarsign.circle.fill")
+                Label(L.tt("Jeton Bakiyesi", "Token Balance"), systemImage: "dollarsign.circle.fill")
                     .foregroundColor(.white)
                 Spacer()
                 Text("\(appVM.userProfile.coins)")
                     .foregroundColor(.terminalGreen)
             }
             HStack {
-                Label("Giriş Serisi", systemImage: "flame.fill")
+                Label(L.tt("Giriş Serisi", "Login Streak"), systemImage: "flame.fill")
                     .foregroundColor(.white)
                 Spacer()
-                Text("\(appVM.userProfile.loginStreak) gün")
+                Text(L.f("%d gün", "%d days", appVM.userProfile.loginStreak))
                     .foregroundColor(.accentRed)
             }
             HStack {
-                Label("Ömürlük Jeton", systemImage: "trophy.fill")
+                Label(L.tt("Ömürlük Jeton", "Lifetime Tokens"), systemImage: "trophy.fill")
                     .foregroundColor(.white)
                 Spacer()
                 Text("\(appVM.userProfile.lifetimeCoins)")
@@ -236,7 +231,7 @@ struct SettingsView: View {
 
     private var accountSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader("Hesap")
+            sectionHeader(L.tt("Hesap", "Account"))
 
             if appVM.authState == .authenticated || appVM.authState == .localMode {
                 Button {
@@ -244,7 +239,7 @@ struct SettingsView: View {
                 } label: {
                     HStack {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
-                        Text("Çıkış Yap")
+                        Text(L.tt("Çıkış Yap", "Log Out"))
                         Spacer()
                     }
                     .foregroundColor(.accentRed)
@@ -255,7 +250,7 @@ struct SettingsView: View {
                 } label: {
                     HStack {
                         Image(systemName: "person.crop.circle.badge.plus")
-                        Text("Giriş Yap / Kayıt Ol")
+                        Text(L.tt("Giriş Yap / Kayıt Ol", "Log In / Sign Up"))
                         Spacer()
                     }
                     .foregroundColor(.terminalGreen)
@@ -269,7 +264,7 @@ struct SettingsView: View {
             } label: {
                 HStack {
                     Image(systemName: "hand.raised.fill")
-                    Text("Gizlilik Politikası")
+                    Text(L.tt("Gizlilik Politikası", "Privacy Policy"))
                     Spacer()
                 }
                 .foregroundColor(.white)
@@ -285,15 +280,15 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader("Hakkında")
+            sectionHeader(L.tt("Hakkında", "About"))
             HStack {
-                Text("Versiyon")
+                Text(L.tt("Versiyon", "Version"))
                     .foregroundColor(.dimText)
                 Spacer()
                 Text("1.0.0")
                     .foregroundColor(.white)
             }
-            Text("FocusPath - Odaklan ve Başar")
+            Text(L.tt("FocusPath - Odaklan ve Başar", "FocusPath - Focus and Succeed"))
                 .font(.system(size: 13))
                 .foregroundColor(.dimText)
         }

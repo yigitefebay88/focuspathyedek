@@ -66,7 +66,7 @@ struct TaskListView: View {
         HStack {
             Image(systemName: "magnifyingglass")
                 .foregroundColor(.dimText)
-            TextField("Görev ara...", text: $searchText)
+            TextField(L.tt("Görev ara...", "Search tasks..."), text: $searchText)
                 .foregroundColor(.white)
         }
         .padding(12)
@@ -79,11 +79,11 @@ struct TaskListView: View {
     private var categoryFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                categoryChip(title: "Tümü", category: nil)
+                categoryChip(title: L.tt("Tümü", "All"), category: nil)
                 ForEach(TaskCategory.allCases, id: \.self) { cat in
-                    categoryChip(title: cat.rawValue, category: cat)
+                    categoryChip(title: taskCategoryDisplayName(cat), category: cat)
                 }
-                Toggle("Tamamlanan", isOn: $showCompleted)
+                Toggle(L.tt("Tamamlanan", "Completed"), isOn: $showCompleted)
                     .tint(.terminalGreen)
                     .font(.system(size: 13))
                     .foregroundColor(.white)
@@ -122,10 +122,10 @@ struct TaskListView: View {
                         Image(systemName: "checkmark.circle")
                             .font(.system(size: 48))
                             .foregroundColor(.terminalGreen.opacity(0.3))
-                        Text("Görev yok")
+                        Text(L.tt("Görev yok", "No tasks"))
                             .font(.system(size: 16))
                             .foregroundColor(.dimText)
-                        Text("Yeni görev eklemek için + butonuna dokun")
+                        Text(L.tt("Yeni görev eklemek için + butonuna dokun", "Tap the + button to add a new task"))
                             .font(.system(size: 13))
                             .foregroundColor(.dimText)
                     }
@@ -135,14 +135,14 @@ struct TaskListView: View {
                         TaskRowView(task: task)
                             .onTapGesture { editingTask = task }
                             .contextMenu {
-                                Button("Düzenle") { editingTask = task }
-                                Button("Tek Görev Modu") {
+                                Button(L.tt("Düzenle", "Edit")) { editingTask = task }
+                                Button(L.tt("Tek Görev Modu", "Single Task Mode")) {
                                     appVM.startMonotasking(task)
                                 }
-                                Button("AI ile Böl") {
+                                Button(L.tt("AI ile Böl", "Split with AI")) {
                                     appVM.sliceTaskWithAIShowing(task)
                                 }
-                                Button("Sil", role: .destructive) {
+                                Button(L.tt("Sil", "Delete"), role: .destructive) {
                                     appVM.deleteTask(task)
                                 }
                             }
@@ -175,7 +175,7 @@ struct TaskRowView: View {
                     .foregroundColor(task.isCompleted ? .dimText : .white)
                     .strikethrough(task.isCompleted)
                 HStack(spacing: 8) {
-                    Label(task.taskCategory.rawValue, systemImage: task.taskCategory.icon)
+                    Label(taskCategoryDisplayName(task.taskCategory), systemImage: task.taskCategory.icon)
                         .font(.system(size: 11))
                         .foregroundColor(AppTheme.categoryColor(task.taskCategory))
 
@@ -231,24 +231,24 @@ struct EditTaskView: View {
                 ScrollView {
                     VStack(spacing: 16) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Görev Başlığı")
+                            Text(L.tt("Görev Başlığı", "Task Title"))
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(.dimText)
-                            TextField("Görev başlığı...", text: $title)
+                            TextField(L.tt("Görev başlığı...", "Task title..."), text: $title)
                                 .textInputStyle()
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Notlar")
+                            Text(L.tt("Notlar", "Notes"))
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(.dimText)
-                            TextField("Notlar (opsiyonel)...", text: $notes, axis: .vertical)
+                            TextField(L.tt("Notlar (opsiyonel)...", "Notes (optional)..."), text: $notes, axis: .vertical)
                                 .textInputStyle()
                                 .lineLimit(3...6)
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Kategori")
+                            Text(L.tt("Kategori", "Category"))
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(.dimText)
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -259,7 +259,7 @@ struct EditTaskView: View {
                                         } label: {
                                             HStack(spacing: 6) {
                                                 Image(systemName: cat.icon)
-                                                Text(cat.rawValue)
+                                                Text(taskCategoryDisplayName(cat))
                                             }
                                             .font(.system(size: 13, weight: .medium))
                                             .foregroundColor(category == cat ? .black : .white)
@@ -274,7 +274,7 @@ struct EditTaskView: View {
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Öncelik")
+                            Text(L.tt("Öncelik", "Priority"))
                                 .font(.system(size: 14, weight: .medium))
                                 .foregroundColor(.dimText)
                             HStack(spacing: 8) {
@@ -298,28 +298,28 @@ struct EditTaskView: View {
                             }
                         }
 
-                        Toggle("Son Tarih Belirle", isOn: $hasDueDate)
+                        Toggle(L.tt("Son Tarih Belirle", "Set Due Date"), isOn: $hasDueDate)
                             .tint(.terminalGreen)
                             .foregroundColor(.white)
 
                         if hasDueDate {
-                            DatePicker("Tarih", selection: $dueDate)
+                            DatePicker(L.tt("Tarih", "Date"), selection: $dueDate)
                                 .tint(.terminalGreen)
                                 .foregroundColor(.white)
                         }
 
                         HStack {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("Tahmini Süre (dk)")
+                                Text(L.tt("Tahmini Süre (dk)", "Estimated Time (min)"))
                                     .font(.system(size: 14, weight: .medium))
                                     .foregroundColor(.dimText)
-                                Stepper("\(estimatedMinutes) dk", value: $estimatedMinutes, in: 5...180, step: 5)
+                                Stepper(L.f("%d dk", "%d min", estimatedMinutes), value: $estimatedMinutes, in: 5...180, step: 5)
                                     .tint(.terminalGreen)
                                     .foregroundColor(.white)
                             }
                             Spacer()
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("Jeton Ödülü")
+                                Text(L.tt("Jeton Ödülü", "Token Reward"))
                                     .font(.system(size: 14, weight: .medium))
                                     .foregroundColor(.dimText)
                                 Stepper("\(rewardCoins)", value: $rewardCoins, in: 0...100, step: 5)
@@ -331,7 +331,7 @@ struct EditTaskView: View {
                         Button {
                             saveTask()
                         } label: {
-                            Text(task == nil ? "Görev Ekle" : "Güncelle")
+                            Text(task == nil ? L.tt("Görev Ekle", "Add Task") : L.tt("Güncelle", "Update"))
                                 .font(.system(size: 17, weight: .bold))
                                 .foregroundColor(.black)
                                 .frame(maxWidth: .infinity)
@@ -343,11 +343,11 @@ struct EditTaskView: View {
                     .padding()
                 }
             }
-            .navigationTitle(task == nil ? "Yeni Görev" : "Görevi Düzenle")
+            .navigationTitle(task == nil ? L.tt("Yeni Görev", "New Task") : L.tt("Görevi Düzenle", "Edit Task"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("İptal") { dismiss() }
+                    Button(L.tt("İptal", "Cancel")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }
@@ -389,5 +389,14 @@ struct EditTaskView: View {
             )
         }
         dismiss()
+    }
+}
+
+private func taskCategoryDisplayName(_ category: TaskCategory) -> String {
+    switch category {
+    case .genel: return L.tt("Genel", "General")
+    case .work: return L.tt("İş", "Work")
+    case .ders: return L.tt("Ders", "Study")
+    case .saglik: return L.tt("Sağlık", "Health")
     }
 }

@@ -1,22 +1,22 @@
 import SwiftUI
 import Firebase
-import GoogleSignIn
 
 @main
 struct FocusPathApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var appVM = AppViewModel()
+    @StateObject private var lang = LanguageManager.shared
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(appVM)
+                .environmentObject(lang)
+                .environment(\.locale, lang.locale)
+                .environment(\.layoutDirection, lang.layoutDirection)
                 .preferredColorScheme(appVM.isDarkMode ? .dark : .light)
                 .onAppear {
                     appVM.initialize()
-                }
-                .onOpenURL { url in
-                    GIDSignIn.sharedInstance.handle(url)
                 }
         }
     }
@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             FirebaseApp.configure(options: options)
             AuthService.shared.isFirebaseConfigured = true
         } else {
+            print("Uyarı: GoogleService-Info.plist bulunamadı, uygulama çevrimdışı modda çalışacak.")
             AuthService.shared.isFirebaseConfigured = false
         }
         return true

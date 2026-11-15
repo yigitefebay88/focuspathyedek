@@ -30,16 +30,16 @@ struct WordScrambleGameView: View {
             Image(systemName: "text.magnifyingglass")
                 .font(.system(size: 48))
                 .foregroundColor(.accentYellow)
-            Text("Kelime Avcı")
+            Text(L.tt("Kelime Avcı", "Word Hunter"))
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(.white)
-            Text("Karışık harfleri doğru kelimeye çevir")
+            Text(L.tt("Karışık harfleri doğru kelimeye çevir", "Turn the mixed letters into the correct word"))
                 .font(.system(size: 14))
                 .foregroundColor(.dimText)
             Button {
                 startGame()
             } label: {
-                Text("Başla")
+                Text(L.tt("Başla", "Start"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.black)
                     .frame(maxWidth: .infinity)
@@ -54,11 +54,11 @@ struct WordScrambleGameView: View {
     private var gameView: some View {
         VStack(spacing: 20) {
             HStack {
-                Text("Süre: \(timeRemaining)s")
+                Text(L.f("Süre: %ds", "Time: %ds", timeRemaining))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(timeRemaining < 10 ? .accentRed : .terminalGreen)
                 Spacer()
-                Text("Skor: \(score)")
+                Text(L.f("Skor: %d", "Score: %d", score))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.accentYellow)
             }
@@ -68,7 +68,7 @@ struct WordScrambleGameView: View {
                 .foregroundColor(.white)
                 .tracking(4)
 
-            TextField("Cevabını yaz...", text: $userAnswer)
+            TextField(L.tt("Cevabını yaz...", "Type your answer..."), text: $userAnswer)
                 .foregroundColor(.white)
                 .multilineTextAlignment(.center)
                 .font(.system(size: 18))
@@ -80,13 +80,13 @@ struct WordScrambleGameView: View {
             if !feedback.isEmpty {
                 Text(feedback)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(feedback == "Doğru!" ? .terminalGreen : .accentRed)
+                    .foregroundColor(feedback == L.tt("Doğru!", "Correct!") ? .terminalGreen : .accentRed)
             }
 
             Button {
                 checkAnswer()
             } label: {
-                Text("Kontrol Et")
+                Text(L.tt("Kontrol Et", "Check"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.black)
                     .frame(maxWidth: .infinity)
@@ -95,7 +95,7 @@ struct WordScrambleGameView: View {
                     .cornerRadius(14)
             }
 
-            Button("Pas") {
+            Button(L.tt("Pas", "Pass")) {
                 nextWord()
             }
             .foregroundColor(.dimText)
@@ -124,13 +124,13 @@ struct WordScrambleGameView: View {
     private func checkAnswer() {
         if userAnswer.lowercased().trimmingCharacters(in: .whitespaces) == originalWord {
             score += 10
-            feedback = "Doğru!"
+            feedback = L.tt("Doğru!", "Correct!")
             NotificationService.shared.haptic(.light)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 nextWord()
             }
         } else {
-            feedback = "Yanlış"
+            feedback = L.tt("Yanlış", "Wrong")
             NotificationService.shared.haptic(.heavy)
         }
     }
@@ -173,16 +173,16 @@ struct NumberSequenceGameView: View {
             Image(systemName: "number.square")
                 .font(.system(size: 48))
                 .foregroundColor(.accentBlue)
-            Text("Sayı Sıralama")
+            Text(L.tt("Sayı Sıralama", "Number Ordering"))
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(.white)
-            Text("1'den başlayarak sayıları sırayla bul")
+            Text(L.tt("1'den başlayarak sayıları sırayla bul", "Find the numbers in order starting from 1"))
                 .font(.system(size: 14))
                 .foregroundColor(.dimText)
             Button {
                 startGame()
             } label: {
-                Text("Başla")
+                Text(L.tt("Başla", "Start"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.black)
                     .frame(maxWidth: .infinity)
@@ -197,11 +197,11 @@ struct NumberSequenceGameView: View {
     private var gameView: some View {
         VStack(spacing: 16) {
             HStack {
-                Text("Süre: \(timeRemaining)s")
+                Text(L.f("Süre: %ds", "Time: %ds", timeRemaining))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(timeRemaining < 10 ? .accentRed : .terminalGreen)
                 Spacer()
-                Text("Sıradaki: \(nextExpected)")
+                Text(L.f("Sıradaki: %d", "Next: %d", nextExpected))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.accentYellow)
             }
@@ -299,16 +299,16 @@ struct ColorMatchGameView: View {
             Image(systemName: "paintbrush.fill")
                 .font(.system(size: 48))
                 .foregroundColor(.accentRed)
-            Text("Renk Eşleştirme")
+            Text(L.tt("Renk Eşleştirme", "Color Match"))
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(.white)
-            Text("Aynı renkleri eşleştir")
+            Text(L.tt("Aynı renkleri eşleştir", "Match the same colors"))
                 .font(.system(size: 14))
                 .foregroundColor(.dimText)
             Button {
                 startGame()
             } label: {
-                Text("Başla")
+                Text(L.tt("Başla", "Start"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.black)
                     .frame(maxWidth: .infinity)
@@ -323,16 +323,16 @@ struct ColorMatchGameView: View {
     private var gameView: some View {
         VStack(spacing: 20) {
             HStack {
-                Text("Süre: \(timeRemaining)s")
+                Text(L.f("Süre: %ds", "Time: %ds", timeRemaining))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(timeRemaining < 10 ? .accentRed : .terminalGreen)
                 Spacer()
-                Text("Skor: \(score)")
+                Text(L.f("Skor: %d", "Score: %d", score))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(.accentYellow)
             }
 
-            Text("Bu rengi bul:")
+            Text(L.tt("Bu rengi bul:", "Find this color:"))
                 .font(.system(size: 14))
                 .foregroundColor(.dimText)
 
@@ -428,16 +428,16 @@ struct SudokuGameView: View {
             Image(systemName: "square.grid.3x3")
                 .font(.system(size: 48))
                 .foregroundColor(.accentBlue)
-            Text("Sudoku")
+            Text(L.tt("Sudoku", "Sudoku"))
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(.white)
-            Text("Sayıları yerleştir, hatasız tamamla")
+            Text(L.tt("Sayıları yerleştir, hatasız tamamla", "Place the numbers and finish without mistakes"))
                 .font(.system(size: 14))
                 .foregroundColor(.dimText)
             Button {
                 startGame()
             } label: {
-                Text("Başla")
+                Text(L.tt("Başla", "Start"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.black)
                     .frame(maxWidth: .infinity)
@@ -452,11 +452,11 @@ struct SudokuGameView: View {
     private var gameView: some View {
         VStack(spacing: 16) {
             HStack {
-                Text("Hata: \(mistakes)/3")
+                Text(L.f("Hata: %d/3", "Mistakes: %d/3", mistakes))
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(mistakes >= 2 ? .accentRed : .dimText)
                 Spacer()
-                Text("Skor: \(score)")
+                Text(L.f("Skor: %d", "Score: %d", score))
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(.accentYellow)
             }

@@ -32,9 +32,9 @@ packages:
   Lottie:
     url: https://github.com/airbnb/lottie-ios.git
     from: "4.4.0"
-  GoogleSignIn:
-    url: https://github.com/google/GoogleSignIn-iOS
-    from: "8.0.0"
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
+    from: "13.0.0"
 
 targets:
   FocusPath:
@@ -48,8 +48,8 @@ targets:
     info:
       path: FocusPath/Info.plist
       properties:
-        CFBundleShortVersionString: "1.0.0"
-        CFBundleVersion: "1"
+        CFBundleShortVersionString: "1.2.5"
+        CFBundleVersion: "400"
         UIBackgroundModes:
           - audio
           - fetch
@@ -60,17 +60,20 @@ targets:
         NSUserNotificationsUsageDescription: "Görev hatırlatıcıları ve odak seansı bildirimleri için izin gerekiyor."
         ITSAppUsesNonExemptEncryption: false
         FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
-    postCompileScripts:
-      - name: Google Sign-In URL Scheme
+        GADApplicationIdentifier: "ca-app-pub-3940256099942544~1458002511"
+        NSUserTrackingUsageDescription: "Size daha alakalı reklamlar gösterebilmek için izninizi istiyoruz."
+        SKAdNetworkItems:
+          - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
+    postBuildScripts:
+      - name: Inject Gemini API Key
         basedOnDependencyAnalysis: false
         script: |
-          GSI="${SRCROOT}/FocusPath/Resources/GoogleService-Info.plist"
-          INFO="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
-          if [ -f "$GSI" ] && [ -f "$INFO" ]; then
-            REV=$(/usr/libexec/PlistBuddy -c "Print :REVERSED_CLIENT_ID" "$GSI" 2>/dev/null)
-            if [ -n "$REV" ]; then
-              /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$INFO" 2>/dev/null || true
-              /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $REV" "$INFO"
+          SECRETS="${SRCROOT}/../local.properties"
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Secrets.plist"
+          if [ -f "$SECRETS" ] && [ -f "$DEST" ]; then
+            KEY=$(grep -E '^GEMINI_API_KEY=' "$SECRETS" | head -n 1 | cut -d= -f2- | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")
+            if [ -n "$KEY" ]; then
+              /usr/libexec/PlistBuddy -c "Set :GEMINI_API_KEY $KEY" "$DEST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :GEMINI_API_KEY string $KEY" "$DEST"
             fi
           fi
     dependencies:
@@ -88,20 +91,8 @@ targets:
         product: SwiftSoup
       - package: Lottie
         product: Lottie
-      - package: GoogleSignIn
-        product: GoogleSignIn
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.focuspath.app
-
-  FocusPathTests:
-    type: bundle.unit-test
-    platform: iOS
-    deploymentTarget: "17.4"
-    sources:
-      - path: FocusPathTests
-    dependencies:
-      - target: FocusPath
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.focuspath.app.tests

@@ -35,6 +35,81 @@ struct OfficeUpgrade: Identifiable {
     let effect: String
 }
 
+enum WorkerAction: String {
+    case working = "WORKING"
+    case typing = "TYPING"
+    case mouse = "MOUSE"
+    case thinking = "THINKING"
+    case asking = "ASKING"
+    case walking = "WALKING"
+    case coffee = "COFFEE"
+    case idle = "IDLE"
+}
+
+struct WorkerInfo: Identifiable, Equatable {
+    var id: String
+    var name: String
+    var position: String
+    var deskId: String
+    var currentAction: WorkerAction
+    var isFocusing: Bool
+    var totalWorkTime: Int
+    var productivity: Int
+    var monitorContent: String
+    var xpContribution: Int
+    var photoUrl: String?
+    var isFriend: Bool
+    var interactionText: String?
+    var email: String?
+    var isLiveUser: Bool
+    var lastUpdate: Int64
+    var latestEmoji: String?
+    var emojiTime: Int64
+    var isMe: Bool
+
+    init(
+        id: String = UUID().uuidString,
+        name: String,
+        position: String = "Developer",
+        deskId: String,
+        currentAction: WorkerAction = .idle,
+        isFocusing: Bool = false,
+        totalWorkTime: Int = 0,
+        productivity: Int = Int.random(in: 80...100),
+        monitorContent: String = "Terminal",
+        xpContribution: Int = 0,
+        photoUrl: String? = nil,
+        isFriend: Bool = false,
+        interactionText: String? = nil,
+        email: String? = nil,
+        isLiveUser: Bool = false,
+        lastUpdate: Int64 = nowMs(),
+        latestEmoji: String? = nil,
+        emojiTime: Int64 = 0,
+        isMe: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.position = position
+        self.deskId = deskId
+        self.currentAction = currentAction
+        self.isFocusing = isFocusing
+        self.totalWorkTime = totalWorkTime
+        self.productivity = productivity
+        self.monitorContent = monitorContent
+        self.xpContribution = xpContribution
+        self.photoUrl = photoUrl
+        self.isFriend = isFriend
+        self.interactionText = interactionText
+        self.email = email
+        self.isLiveUser = isLiveUser
+        self.lastUpdate = lastUpdate
+        self.latestEmoji = latestEmoji
+        self.emojiTime = emojiTime
+        self.isMe = isMe
+    }
+}
+
 let officeUpgrades: [OfficeUpgrade] = [
     OfficeUpgrade(id: "plant1", name: "Ofis Bitkisi", icon: "leaf.fill", cost: 100, description: "Ofise biraz yeşillik", effect: "+5% XP"),
     OfficeUpgrade(id: "coffee", name: "Kahve Makinesi", icon: "cup.and.saucer.fill", cost: 200, description: "Sınırsız kahve", effect: "+10% Odak"),

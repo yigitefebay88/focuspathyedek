@@ -21,7 +21,7 @@ struct MoreGameTopBar: View {
                 }
             }
             Spacer()
-            Button("BİTİR") { onFinish() }
+            Button(L.tt("BİTİR", "FINISH")) { onFinish() }
                 .font(.system(size: 11, weight: .bold))
                 .foregroundColor(.accentRed)
         }
@@ -78,30 +78,30 @@ struct MoreGameResultView: View {
                 Image(systemName: "trophy.fill")
                     .font(.system(size: 64))
                     .foregroundColor(.accentYellow)
-                Text("TEBRİKLER!")
+                Text(L.tt("TEBRİKLER!", "CONGRATULATIONS!"))
                     .font(.system(size: 28, weight: .black))
                     .foregroundColor(.terminalGreen)
             } else {
                 Image(systemName: "timer")
                     .font(.system(size: 56))
                     .foregroundColor(.dimText)
-                Text("BAŞARISIZ")
+                Text(L.tt("BAŞARISIZ", "FAILED"))
                     .font(.system(size: 24, weight: .black))
                     .foregroundColor(.dimText)
             }
-            Text("\(gameTitle) testini tamamladın.")
+            Text(L.f("%@ testini tamamladın.", "You completed the %@ test.", gameTitle))
                 .font(.system(size: 14))
                 .foregroundColor(.white)
                 .multilineTextAlignment(.center)
-            Text(score >= 80 ? "Çok başarılısın! 🏆" : score >= 40 ? "Daha iyi olabilirsin. ✨" : "Maalesef, yetersizsin. ✍️")
+            Text(score >= 80 ? L.tt("Çok başarılısın! 🏆", "You are very successful! 🏆") : score >= 40 ? L.tt("Daha iyi olabilirsin. ✨", "You can do better. ✨") : L.tt("Maalesef, yetersizsin. ✍️", "Unfortunately, that is not enough. ✍️"))
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(score >= 40 ? .terminalGreen : .accentRed)
                 .multilineTextAlignment(.center)
-            Text("Skorun: \(score)")
+            Text(L.f("Skorun: %d", "Your score: %d", score))
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(.terminalGreen)
             if score > 0 {
-                Text("Kazancın: +\(reward) 🪙")
+                Text(L.f("Kazancın: +%d 🪙", "Your reward: +%d 🪙", reward))
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(.accentYellow)
             }
@@ -109,7 +109,7 @@ struct MoreGameResultView: View {
                 appVM.addCoins(reward)
                 onClaim()
             } label: {
-                Text("ÖDÜLÜ AL VE ÇIK")
+                Text(L.tt("ÖDÜLÜ AL VE ÇIK", "CLAIM REWARD AND EXIT"))
                     .font(.system(size: 17, weight: .bold))
                     .foregroundColor(.black)
                     .frame(maxWidth: .infinity)
@@ -137,7 +137,7 @@ struct MoreHintButton: View {
                 Image(systemName: "lightbulb.fill")
                     .font(.system(size: 12))
                     .foregroundColor(.black)
-                Text("İpucu (-20 🪙)")
+                Text(L.tt("İpucu (-20 🪙)", "Hint (-20 🪙)"))
                     .font(.system(size: 10, weight: .bold))
                     .foregroundColor(.black)
             }
@@ -172,9 +172,9 @@ struct CubeCountGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: "Küp Takibi (LVL \(level))", reward: score / 2, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.f("Küp Takibi (LVL %d)", "Cube Tracking (LVL %d)", level), reward: score / 2, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "cube.fill", title: "Küp Takibi", description: "Küplerin hangi renklerde kaç kez yandığını say.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "cube.fill", title: L.tt("Küp Takibi", "Cube Tracking"), description: L.tt("Küplerin hangi renklerde kaç kez yandığını say.", "Count how many times the cubes light up in each color."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -183,24 +183,24 @@ struct CubeCountGameView: View {
 
     private var gameView: some View {
         VStack(spacing: 12) {
-            MoreGameTopBar(title: "Skor: \(score) | Seviye: \(level)", onFinish: { finished = true })
+            MoreGameTopBar(title: L.f("Skor: %d | Seviye: %d", "Score: %d | Level: %d", score, level), onFinish: { finished = true })
             switch state {
             case .preview:
                 Spacer()
-                Text("DİKKATLE İZLE!")
+                Text(L.tt("DİKKATLE İZLE!", "WATCH CAREFULLY!"))
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(.white)
-                Text("Hangi renk küpün kaç kez yandığını soracağım.")
+                Text(L.tt("Hangi renk küpün kaç kez yandığını soracağım.", "I will ask how many times each color cube lit up."))
                     .font(.system(size: 12))
                     .foregroundColor(.dimText)
                     .multilineTextAlignment(.center)
                 Spacer()
-                Button("BAŞLAT") { state = .flashing; flash() }
+                Button(L.tt("BAŞLAT", "START")) { state = .flashing; flash() }
                     .buttonStyle(.gameStart)
                 Spacer()
             case .flashing:
                 Spacer()
-                Text("SAYIYOR MUSUN?")
+                Text(L.tt("SAYIYOR MUSUN?", "ARE YOU COUNTING?"))
                     .font(.system(size: 20, weight: .bold))
                     .foregroundColor(.terminalGreen)
                 Spacer()
@@ -217,10 +217,10 @@ struct CubeCountGameView: View {
                 }
                 Spacer()
             case .question:
-                Text("SORU VAKTİ!")
+                Text(L.tt("SORU VAKTİ!", "QUESTION TIME!"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.white)
-                Text("\(colorName(targetColorIndex)) küp kaç kez yandı?")
+                Text(L.f("%@ küp kaç kez yandı?", "How many times did the %@ cube light up?", colorName(targetColorIndex)))
                     .font(.system(size: 20, weight: .black))
                     .foregroundColor(cubeColors[targetColorIndex])
                 Spacer()
@@ -260,10 +260,10 @@ struct CubeCountGameView: View {
 
     private func colorName(_ index: Int) -> String {
         switch index {
-        case 0: return "KIRMIZI"
-        case 1: return "MAVİ"
-        case 2: return "YEŞİL"
-        default: return "SARI"
+        case 0: return L.tt("KIRMIZI", "RED")
+        case 1: return L.tt("MAVİ", "BLUE")
+        case 2: return L.tt("YEŞİL", "GREEN")
+        default: return L.tt("SARI", "YELLOW")
         }
     }
 
@@ -345,14 +345,14 @@ struct ArcherGameView: View {
     @State private var arrowY: Double = 0
     @State private var isFiring = false
     @State private var shotsLeft = 5
-    @State private var gameMessage = "HEDEFE ODAKLAN VE DOKUN!"
+    @State private var gameMessage = L.tt("HEDEFE ODAKLAN VE DOKUN!", "FOCUS ON THE TARGET AND TAP!")
 
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: "Okçu Terminali", reward: score / 10, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Okçu Terminali", "Archer Terminal"), reward: score / 10, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "bowtie", title: "Okçu Terminali", description: "Hedefe odaklan ve ateş et!", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "bowtie", title: L.tt("Okçu Terminali", "Archer Terminal"), description: L.tt("Hedefe odaklan ve ateş et!", "Focus on the target and shoot!"), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -361,8 +361,8 @@ struct ArcherGameView: View {
 
     private var gameView: some View {
         VStack(spacing: 12) {
-            MoreGameTopBar(title: "Skor: \(score)", onFinish: { finished = true })
-            Text("Kalan Ok: \(shotsLeft)")
+            MoreGameTopBar(title: L.f("Skor: %d", "Score: %d", score), onFinish: { finished = true })
+            Text(L.f("Kalan Ok: %d", "Arrows Left: %d", shotsLeft))
                 .font(.system(size: 15, weight: .bold))
                 .foregroundColor(.white)
             Text(gameMessage)
@@ -402,7 +402,7 @@ struct ArcherGameView: View {
                 isFiring = true
             }
             Spacer()
-            Text("Ateş Etmek İçin Ekrana Dokun!")
+            Text(L.tt("Ateş Etmek İçin Ekrana Dokun!", "Tap the Screen to Shoot!"))
                 .font(.system(size: 10))
                 .foregroundColor(.gray)
             Spacer()
@@ -415,9 +415,9 @@ struct ArcherGameView: View {
                 }
                 if abs(0 - targetX) < 0.15 {
                     score += 50
-                    gameMessage = "TAM İSABET! 🎯"
+                    gameMessage = L.tt("TAM İSABET! 🎯", "BULLSEYE! 🎯")
                 } else {
-                    gameMessage = "ISKALADIN! 💨"
+                    gameMessage = L.tt("ISKALADIN! 💨", "MISSED! 💨")
                     while arrowY > -0.95 {
                         try? await Task.sleep(nanoseconds: 10_000_000)
                         arrowY -= 0.05
@@ -428,7 +428,7 @@ struct ArcherGameView: View {
                 arrowY = 0
                 shotsLeft -= 1
                 if shotsLeft > 0 {
-                    gameMessage = "SIRADAKİ ATIŞ..."
+                    gameMessage = L.tt("SIRADAKİ ATIŞ...", "NEXT SHOT...")
                 }
             } else if shotsLeft > 0 {
                 while !Task.isCancelled {
@@ -449,7 +449,7 @@ struct ArcherGameView: View {
             if shotsLeft <= 0 {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 shotsLeft = 5
-                gameMessage = "OKLAR YENİLENDİ!"
+                gameMessage = L.tt("OKLAR YENİLENDİ!", "ARROWS REPLENISHED!")
             }
         }
     }
@@ -458,7 +458,7 @@ struct ArcherGameView: View {
         score = 0
         finished = false
         shotsLeft = 5
-        gameMessage = "HEDEFE ODAKLAN VE DOKUN!"
+        gameMessage = L.tt("HEDEFE ODAKLAN VE DOKUN!", "FOCUS ON THE TARGET AND TAP!")
         arrowY = 0
         isPlaying = true
     }
@@ -492,7 +492,7 @@ struct SlidingPuzzleGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: "Görsel Yapboz", reward: score / 4, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Görsel Yapboz", "Visual Puzzle"), reward: score / 4, onClaim: claim)
             } else if difficulty == nil {
                 difficultyView
             } else {
@@ -507,23 +507,23 @@ struct SlidingPuzzleGameView: View {
             Image(systemName: "puzzlepiece.fill")
                 .font(.system(size: 48))
                 .foregroundColor(.terminalGreen)
-            Text("YAPBOZ ZORLUĞU SEÇ")
+            Text(L.tt("YAPBOZ ZORLUĞU SEÇ", "CHOOSE PUZZLE DIFFICULTY"))
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(.terminalGreen)
             Spacer().frame(height: 12)
-            Button("KOLAY (3x3)") { selectDifficulty("EASY") }
+            Button(L.tt("KOLAY (3x3)", "EASY (3x3)")) { selectDifficulty("EASY") }
                 .frame(maxWidth: 260)
                 .frame(height: 48)
                 .buttonStyle(.gameStart)
-            Button("ORTA (4x4)") { selectDifficulty("MEDIUM") }
+            Button(L.tt("ORTA (4x4)", "MEDIUM (4x4)")) { selectDifficulty("MEDIUM") }
                 .frame(maxWidth: 260)
                 .frame(height: 48)
                 .buttonStyle(.gameStart)
-            Button("ZOR (5x5)") { selectDifficulty("HARD") }
+            Button(L.tt("ZOR (5x5)", "HARD (5x5)")) { selectDifficulty("HARD") }
                 .frame(maxWidth: 260)
                 .frame(height: 48)
                 .buttonStyle(.gameStart)
-            Button("İPTAL") { dismiss() }
+            Button(L.tt("İPTAL", "CANCEL")) { dismiss() }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(.gray)
                 .padding(.top, 8)
@@ -533,7 +533,7 @@ struct SlidingPuzzleGameView: View {
 
     private var puzzleView: some View {
         VStack(spacing: 12) {
-            Text("Hamle: \(moves)")
+            Text(L.f("Hamle: %d", "Moves: %d", moves))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.terminalGreen)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed((min(UIScreen.main.bounds.width, 320) - CGFloat(size + 1) * 4) / CGFloat(size)), spacing: 4), count: size), spacing: 4) {
@@ -559,7 +559,7 @@ struct SlidingPuzzleGameView: View {
             .frame(width: min(UIScreen.main.bounds.width, 320), height: min(UIScreen.main.bounds.width, 320))
             .aspectRatio(1, contentMode: .fit)
             Spacer()
-            Button("ZORLUĞU DEĞİŞTİR") { difficulty = nil }
+            Button(L.tt("ZORLUĞU DEĞİŞTİR", "CHANGE DIFFICULTY")) { difficulty = nil }
                 .font(.system(size: 12))
                 .foregroundColor(.terminalGreen.opacity(0.7))
             Spacer()
@@ -776,7 +776,7 @@ struct MazeGameView: View {
     var body: some View {
         Group {
             if finished || gameOver {
-                MoreGameResultView(score: score, gameTitle: gameOver ? "Süre Bitti!" : "Labirent Serüveni", reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: gameOver ? L.tt("Süre Bitti!", "Time's Up!") : L.tt("Labirent Serüveni", "Maze Adventure"), reward: score / 5, onClaim: claim)
             } else if difficulty == nil {
                 difficultyView
             } else {
@@ -788,23 +788,23 @@ struct MazeGameView: View {
     private var difficultyView: some View {
         VStack(spacing: 16) {
             Spacer()
-            Text("LABİRENT ZORLUĞU SEÇ")
+            Text(L.tt("LABİRENT ZORLUĞU SEÇ", "CHOOSE MAZE DIFFICULTY"))
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(.terminalGreen)
             Spacer().frame(height: 12)
-            Button("KOLAY") { selectDifficulty("EASY") }
+            Button(L.tt("KOLAY", "EASY")) { selectDifficulty("EASY") }
                 .frame(maxWidth: 240)
                 .frame(height: 48)
                 .buttonStyle(.gameStart)
-            Button("ORTA") { selectDifficulty("MEDIUM") }
+            Button(L.tt("ORTA", "MEDIUM")) { selectDifficulty("MEDIUM") }
                 .frame(maxWidth: 240)
                 .frame(height: 48)
                 .buttonStyle(.gameStart)
-            Button("ZOR") { selectDifficulty("HARD") }
+            Button(L.tt("ZOR", "HARD")) { selectDifficulty("HARD") }
                 .frame(maxWidth: 240)
                 .frame(height: 48)
                 .buttonStyle(.gameStart)
-            Button("İPTAL") { dismiss() }
+            Button(L.tt("İPTAL", "CANCEL")) { dismiss() }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(.gray)
                 .padding(.top, 8)
@@ -815,8 +815,8 @@ struct MazeGameView: View {
     private var gameView: some View {
         VStack(spacing: 8) {
             MoreGameTopBar(
-                title: "Puan: \(score)",
-                timerText: "Süre: \(timeLeft)",
+                title: L.f("Puan: %d", "Points: %d", score),
+                timerText: L.f("Süre: %d", "Time: %d", timeLeft),
                 timerUrgent: timeLeft < 10,
                 onFinish: { finished = true }
             )
@@ -977,9 +977,9 @@ struct SpotDifferenceGameView: View {
     var body: some View {
         Group {
             if finished || gameOver {
-                MoreGameResultView(score: score, gameTitle: finished ? "Farkı Bul (LVL \(level))" : "Süre Bitti!", reward: score / 4, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: finished ? L.f("Farkı Bul (LVL %d)", "Spot the Difference (LVL %d)", level) : L.tt("Süre Bitti!", "Time's Up!"), reward: score / 4, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "magnifyingglass", title: "Farkı Bul", description: "Karışık sembollerin arasındaki farklı olanı bul.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "magnifyingglass", title: L.tt("Farkı Bul", "Spot the Difference"), description: L.tt("Karışık sembollerin arasındaki farklı olanı bul.", "Find the different one among the mixed symbols."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -989,19 +989,19 @@ struct SpotDifferenceGameView: View {
     private var gameView: some View {
         VStack(spacing: 10) {
             MoreGameTopBar(
-                title: "SEVİYE: \(level)",
-                timerText: "SÜRE: \(timeLeft)",
+                title: L.f("SEVİYE: %d", "LEVEL: %d", level),
+                timerText: L.f("SÜRE: %d", "TIME: %d", timeLeft),
                 timerUrgent: timeLeft < 7,
                 onFinish: { finished = true }
             )
             HStack {
-                Text("Puan: \(score)")
+                Text(L.f("Puan: %d", "Points: %d", score))
                     .font(.system(size: 12))
                     .foregroundColor(.dimText)
                 Spacer()
             }
             .padding(.horizontal, 12)
-            Text("Farklı olan sembolü bul!")
+            Text(L.tt("Farklı olan sembolü bul!", "Find the different symbol!"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.terminalGreen)
             let gridWidth = min(UIScreen.main.bounds.width - 24, 380.0)
@@ -1102,9 +1102,9 @@ struct MemoryMatrixGameView: View {
     var body: some View {
         Group {
             if finished || gameOver {
-                MoreGameResultView(score: score, gameTitle: "Hafıza Matrisi (LVL \(level))", reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.f("Hafıza Matrisi (LVL %d)", "Memory Matrix (LVL %d)", level), reward: score / 5, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "square.grid.2x2", title: "Hafıza Matrisi", description: "Yeşil karelerin yerini hatırla ve seç.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "square.grid.2x2", title: L.tt("Hafıza Matrisi", "Memory Matrix"), description: L.tt("Yeşil karelerin yerini hatırla ve seç.", "Remember where the green squares are and pick them."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -1114,8 +1114,8 @@ struct MemoryMatrixGameView: View {
     private var gameView: some View {
         VStack(spacing: 12) {
             MoreGameTopBar(
-                title: "SEVİYE: \(level)",
-                timerText: state == .playing ? "SÜRE: \(timeLeft)" : nil,
+                title: L.f("SEVİYE: %d", "LEVEL: %d", level),
+                timerText: state == .playing ? L.f("SÜRE: %d", "TIME: %d", timeLeft) : nil,
                 timerUrgent: timeLeft < 3,
                 onFinish: { finished = true }
             )
@@ -1129,7 +1129,7 @@ struct MemoryMatrixGameView: View {
                 .foregroundColor(.terminalGreen)
             if state == .preview {
                 Spacer()
-                Button("BAŞLAT") { state = .showing }
+                Button(L.tt("BAŞLAT", "START")) { state = .showing }
                     .buttonStyle(.gameStart)
                 Spacer()
             } else {
@@ -1184,9 +1184,9 @@ struct MemoryMatrixGameView: View {
 
     private var stateText: String {
         switch state {
-        case .preview: return "HAZIR MISIN?"
-        case .showing: return "YEŞİL KARELERİ HATIRLA!"
-        case .playing: return "KARELERİ SEÇ!"
+        case .preview: return L.tt("HAZIR MISIN?", "ARE YOU READY?")
+        case .showing: return L.tt("YEŞİL KARELERİ HATIRLA!", "REMEMBER THE GREEN SQUARES!")
+        case .playing: return L.tt("KARELERİ SEÇ!", "PICK THE SQUARES!")
         }
     }
 
@@ -1240,9 +1240,9 @@ struct FindBallGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: "Bardak Bulmacası", reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Bardak Bulmacası", "Cup Puzzle"), reward: score / 5, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "basketball.fill", title: "Bardak Bulmacası", description: "Topun hangi bardakta olduğunu takip et.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "basketball.fill", title: L.tt("Bardak Bulmacası", "Cup Puzzle"), description: L.tt("Topun hangi bardakta olduğunu takip et.", "Track which cup the ball is under."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -1253,7 +1253,7 @@ struct FindBallGameView: View {
         VStack(spacing: 12) {
             HStack {
                 Spacer()
-                Button("BİTİR") { finished = true }
+                Button(L.tt("BİTİR", "FINISH")) { finished = true }
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(.accentRed)
             }
@@ -1306,14 +1306,14 @@ struct FindBallGameView: View {
             .animation(.easeInOut(duration: 0.4), value: cupPositions)
             Spacer()
             if state == .preview {
-                Button("KARIŞTIR") { shuffle() }
+                Button(L.tt("KARIŞTIR", "SHUFFLE")) { shuffle() }
                     .buttonStyle(.gameStart)
             } else if state == .result {
-                Text(selectedCupIndex == ballCupIndex ? "HARİKA! DOĞRU BARDAK! 🏆" : "ÜZGÜNÜM, YANLIŞ TERCİH! ❌")
+                Text(selectedCupIndex == ballCupIndex ? L.tt("HARİKA! DOĞRU BARDAK! 🏆", "GREAT! CORRECT CUP! 🏆") : L.tt("ÜZGÜNÜM, YANLIŞ TERCİH! ❌", "SORRY, WRONG CHOICE! ❌"))
                     .font(.system(size: 18, weight: .black))
                     .foregroundColor(selectedCupIndex == ballCupIndex ? .terminalGreen : .accentRed)
                     .multilineTextAlignment(.center)
-                Button("DEVAM ET") {
+                Button(L.tt("DEVAM ET", "CONTINUE")) {
                     state = .preview
                     ballCupIndex = Int.random(in: 0..<3)
                     selectedCupIndex = nil
@@ -1343,10 +1343,10 @@ struct FindBallGameView: View {
 
     private var stateText: String {
         switch state {
-        case .preview: return "TOPU UNUTMA!"
-        case .shuffling: return "DİKKATLE TAKİP ET..."
-        case .guessing: return "TOP HANGİ BARDAKTA?"
-        case .result: return "SONUÇ"
+        case .preview: return L.tt("TOPU UNUTMA!", "DON'T FORGET THE BALL!")
+        case .shuffling: return L.tt("DİKKATLE TAKİP ET...", "FOLLOW CAREFULLY...")
+        case .guessing: return L.tt("TOP HANGİ BARDAKTA?", "WHICH CUP IS THE BALL UNDER?")
+        case .result: return L.tt("SONUÇ", "RESULT")
         }
     }
 

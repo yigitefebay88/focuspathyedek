@@ -2,26 +2,26 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var appVM: AppViewModel
+    @EnvironmentObject var lang: LanguageManager
 
     var body: some View {
         VStack(spacing: 0) {
             AppHeaderView()
 
-            ZStack {
-                switch appVM.selectedTabIndex {
-                case 1: TaskListView()
-                case 2: GamesView()
-                case 3: TimerView()
-                case 4: OfficeView()
-                case 5: WaterView()
-                default: HomeView()
-                }
+            TabView(selection: $appVM.selectedTabIndex) {
+                HomeView().tag(0)
+                TaskListView().tag(1)
+                GamesView().tag(2)
+                TimerView().tag(3)
+                OfficeView().tag(4)
+                WaterView().tag(5)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             AppTabBar(selection: $appVM.selectedTabIndex, taskBadge: appVM.pendingTasks.count)
         }
-        .id(appVM.themeColorIndex)
+        .id("\(appVM.themeColorIndex)-\(lang.code)")
         .tint(.terminalGreen)
         .background(Color.darkBackground)
         .preferredColorScheme(appVM.isDarkMode ? .dark : .light)
@@ -88,13 +88,13 @@ struct ContentView: View {
             VirtualLibraryView()
                 .environmentObject(appVM)
         }
-        .alert("Mola Vakti!", isPresented: $appVM.showCoffeeBreak) {
-            Button("ÇALIŞMAYA DÖN") { }
+        .alert(L.tt("Mola Vakti!", "Break Time!"), isPresented: $appVM.showCoffeeBreak) {
+            Button(L.tt("ÇALIŞMAYA DÖN", "BACK TO WORK")) { }
         } message: {
-            Text("☕\nKahve molasının tadını çıkar!\nBugün çok iyi çalıştın.")
+            Text(L.tt("☕\nKahve molasının tadını çıkar!\nBugün çok iyi çalıştın.", "☕\nEnjoy your coffee break!\nYou worked really well today."))
         }
-        .alert("Günlük Ödül!", isPresented: $appVM.showDailyReward) {
-            Button("Topla", role: .destructive) {
+        .alert(L.tt("Günlük Ödül!", "Daily Reward!"), isPresented: $appVM.showDailyReward) {
+            Button(L.tt("Topla", "Collect"), role: .destructive) {
                 appVM.claimDailyReward()
             }
         } message: {
@@ -122,14 +122,16 @@ struct AppTabBar: View {
     @Binding var selection: Int
     let taskBadge: Int
 
-    private let items: [(String, String)] = [
-        ("house.fill", "Ana Sayfa"),
-        ("checkmark.circle.fill", "Görevler"),
-        ("gamecontroller.fill", "Oyunlar"),
-        ("calendar", "Takvim"),
-        ("building.2.fill", "Ofis"),
-        ("drop.fill", "Su")
-    ]
+    private var items: [(String, String)] {
+        [
+            ("house.fill", L.tt("Ana Sayfa", "Home")),
+            ("checkmark.circle.fill", L.tt("Görevler", "Tasks")),
+            ("gamecontroller.fill", L.tt("Oyunlar", "Games")),
+            ("calendar", L.tt("Takvim", "Calendar")),
+            ("building.2.fill", L.tt("Ofis", "Office")),
+            ("drop.fill", L.tt("Su", "Water"))
+        ]
+    }
 
     var body: some View {
         HStack(spacing: 0) {

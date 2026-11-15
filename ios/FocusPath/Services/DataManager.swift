@@ -29,7 +29,9 @@ final class DataManager: ObservableObject {
         let descriptor = FetchDescriptor<TaskItem>(
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
-        return (try? context.fetch(descriptor)) ?? []
+        let tasks = (try? context.fetch(descriptor)) ?? []
+        ensureRemoteIds(tasks)
+        return tasks
     }
 
     func fetchTasks(category: TaskCategory? = nil, showCompleted: Bool = false) -> [TaskItem] {
@@ -37,11 +39,21 @@ final class DataManager: ObservableObject {
             sortBy: [SortDescriptor(\.priority, order: .reverse), SortDescriptor(\.createdAt, order: .reverse)]
         )
         let all = (try? context.fetch(descriptor)) ?? []
+        ensureRemoteIds(all)
         return all.filter { task in
             if !showCompleted && task.isCompleted { return false }
             if let category = category, task.category != category.rawValue { return false }
             return true
         }
+    }
+
+    private func ensureRemoteIds(_ tasks: [TaskItem]) {
+        var changed = false
+        for task in tasks where task.remoteId == 0 {
+            task.remoteId = TaskItem.nextRemoteId()
+            changed = true
+        }
+        if changed { save() }
     }
 
     func fetchSubtasks(parentId: UUID) -> [TaskItem] {

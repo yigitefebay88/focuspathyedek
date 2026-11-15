@@ -3,189 +3,46 @@ import Foundation
 final class BackendService {
     static let shared = BackendService()
 
-    private let baseURL: URL
-    private let session: URLSession
+    static let isEnabled = false
 
-    private init() {
-        #if DEBUG
-        self.baseURL = URL(string: "http://localhost:8080")!
-        #else
-        self.baseURL = URL(string: "https://api.focuspath.com")!
-        #endif
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 15
-        config.timeoutIntervalForResource = 30
-        self.session = URLSession(configuration: config)
-    }
+    private init() {}
 
     // MARK: - Task Sync
 
     func syncTasks(email: String, tasks: [TaskSyncDTO], completion: @escaping (Result<Void, Error>) -> Void) {
-        let body: [String: Any] = [
-            "email": email,
-            "tasks": tasks.map { $0.toDict() }
-        ]
-        request("/api/v1/tasks/sync", method: "POST", body: body) { result in
-            switch result {
-            case .success: completion(.success(()))
-            case .failure(let error): completion(.failure(error))
-            }
-        }
+        completion(.success(()))
     }
 
     func fetchTasks(email: String, completion: @escaping (Result<[TaskSyncDTO], Error>) -> Void) {
-        request("/api/v1/tasks?email=\(email)", method: "GET", body: nil) { result in
-            switch result {
-            case .success(let data):
-                do {
-                    if let data = data,
-                       let json = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
-                        let tasks = json.compactMap { TaskSyncDTO.fromDict($0) }
-                        completion(.success(tasks))
-                    } else {
-                        completion(.success([]))
-                    }
-                } catch {
-                    completion(.failure(error))
-                }
-            case .failure(let error):
-                completion(.failure(error))
-            }
-        }
+        completion(.success([]))
     }
 
     func deleteTasks(email: String, ids: [String], completion: @escaping (Result<Void, Error>) -> Void) {
-        let body: [String: Any] = [
-            "email": email,
-            "ids": ids
-        ]
-        request("/api/v1/tasks/delete", method: "POST", body: body) { result in
-            switch result {
-            case .success: completion(.success(()))
-            case .failure(let error): completion(.failure(error))
-            }
-        }
+        completion(.success(()))
     }
 
     // MARK: - User Sync
 
     func syncUser(email: String, username: String, xp: Int, coins: Int, level: Int, photoUrl: String?, completion: @escaping (Result<Void, Error>) -> Void) {
-        let body: [String: Any] = [
-            "email": email,
-            "username": username,
-            "xp": xp,
-            "coins": coins,
-            "level": level,
-            "photoUrl": photoUrl ?? ""
-        ]
-        request("/api/v1/users/sync", method: "POST", body: body) { result in
-            switch result {
-            case .success: completion(.success(()))
-            case .failure(let error): completion(.failure(error))
-            }
-        }
+        completion(.success(()))
     }
 
     func fetchLeaderboard(completion: @escaping (Result<[LeaderboardEntry], Error>) -> Void) {
-        request("/api/v1/users/leaderboard", method: "GET", body: nil) { result in
-            switch result {
-            case .success(let data):
-                do {
-                    if let data = data,
-                       let json = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
-                        let entries = json.compactMap { LeaderboardEntry.fromDict($0) }
-                        completion(.success(entries))
-                    } else {
-                        completion(.success([]))
-                    }
-                } catch {
-                    completion(.failure(error))
-                }
-            case .failure(let error):
-                completion(.failure(error))
-            }
-        }
+        completion(.success([]))
     }
 
     func searchUser(email: String, completion: @escaping (Result<LeaderboardEntry?, Error>) -> Void) {
-        request("/api/v1/users/search?email=\(email)", method: "GET", body: nil) { result in
-            switch result {
-            case .success(let data):
-                do {
-                    if let data = data,
-                       let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                        completion(.success(LeaderboardEntry.fromDict(json)))
-                    } else {
-                        completion(.success(nil))
-                    }
-                } catch {
-                    completion(.failure(error))
-                }
-            case .failure(let error):
-                completion(.failure(error))
-            }
-        }
+        completion(.success(nil))
     }
 
     // MARK: - Friends
 
     func sendFriendRequest(from: String, to: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        let body: [String: Any] = ["fromEmail": from, "toEmail": to]
-        request("/api/v1/friends/request", method: "POST", body: body) { result in
-            switch result {
-            case .success: completion(.success(()))
-            case .failure(let error): completion(.failure(error))
-            }
-        }
+        completion(.success(()))
     }
 
     func fetchFriendRequests(email: String, completion: @escaping (Result<[FriendRequestDTO], Error>) -> Void) {
-        request("/api/v1/friends/requests?email=\(email)", method: "GET", body: nil) { result in
-            switch result {
-            case .success(let data):
-                do {
-                    if let data = data,
-                       let json = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
-                        let requests = json.compactMap { FriendRequestDTO.fromDict($0) }
-                        completion(.success(requests))
-                    } else {
-                        completion(.success([]))
-                    }
-                } catch {
-                    completion(.failure(error))
-                }
-            case .failure(let error):
-                completion(.failure(error))
-            }
-        }
-    }
-
-    // MARK: - Private
-
-    private func request(_ path: String, method: String, body: [String: Any]?, completion: @escaping (Result<Data?, Error>) -> Void) {
-        guard let url = URL(string: baseURL.absoluteString + path) else {
-            completion(.failure(BackendError.invalidURL))
-            return
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let body = body {
-            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        }
-
-        session.dataTask(with: request) { data, response, error in
-            if let error = error {
-                completion(.failure(error))
-                return
-            }
-            guard let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
-                completion(.failure(BackendError.serverError))
-                return
-            }
-            completion(.success(data))
-        }.resume()
+        completion(.success([]))
     }
 }
 

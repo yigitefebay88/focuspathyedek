@@ -41,17 +41,17 @@ struct TimerView: View {
             .sheet(isPresented: $showDopamineMenu) {
                 DopamineMenuView()
             }
-            .alert("Zihni Temizle", isPresented: $showBrainDump) {
-                Button("KAYDET VE UNUT") {
+            .alert(L.tt("Zihni Temizle", "Clear Your Mind"), isPresented: $showBrainDump) {
+                Button(L.tt("KAYDET VE UNUT", "SAVE AND FORGET")) {
                     appVM.addBrainDumpNote(brainDumpText)
                     brainDumpText = ""
                 }
-                Button("İPTAL", role: .cancel) {
+                Button(L.tt("İPTAL", "CANCEL"), role: .cancel) {
                     brainDumpText = ""
                 }
             } message: {
-                Text("Aklına takılan alakasız düşünceyi buraya yaz ve odaklanmaya geri dön. Biz onu senin için saklayacağız.")
-                TextField("Örn: Sütü almayı unutma...", text: $brainDumpText)
+                Text(L.tt("Aklına takılan alakasız düşünceyi buraya yaz ve odaklanmaya geri dön. Biz onu senin için saklayacağız.", "Write the unrelated thought stuck in your head here and get back to focusing. We will keep it for you."))
+                TextField(L.tt("Örn: Sütü almayı unutma...", "E.g. Don't forget to buy milk..."), text: $brainDumpText)
             }
         }
     }
@@ -59,11 +59,11 @@ struct TimerView: View {
     private var focusTimerHeader: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text("FOCUS TIMER")
+                Text(L.tt("FOCUS TIMER", "FOCUS TIMER"))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundColor(.terminalGreen)
                 if appVM.completedPomodorosToday > 0 {
-                    Text("Bugün: \(appVM.completedPomodorosToday)")
+                    Text(L.f("Bugün: %d", "Today: %d", appVM.completedPomodorosToday))
                         .font(.system(size: 11))
                         .foregroundColor(.accentYellow)
                 }
@@ -107,7 +107,7 @@ struct TimerView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "brain.head.profile")
                             .font(.system(size: 15))
-                        Text("ZİHNİNİ BOŞALT (BRAIN DUMP)")
+                        Text(L.tt("ZİHNİNİ BOŞALT (BRAIN DUMP)", "BRAIN DUMP"))
                             .font(.system(size: 11, weight: .bold))
                     }
                     .foregroundColor(.black)
@@ -125,7 +125,7 @@ struct TimerView: View {
             Button {
                 appVM.timerIsPomodoro = true
             } label: {
-                Text("Pomodoro")
+                Text(L.tt("Pomodoro", "Pomodoro"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(appVM.timerIsPomodoro ? .black : .white)
                     .frame(maxWidth: .infinity)
@@ -136,7 +136,7 @@ struct TimerView: View {
             Button {
                 appVM.timerIsPomodoro = false
             } label: {
-                Text("Kronometre")
+                Text(L.tt("Kronometre", "Stopwatch"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(!appVM.timerIsPomodoro ? .black : .white)
                     .frame(maxWidth: .infinity)
@@ -174,7 +174,7 @@ struct TimerView: View {
                     .foregroundColor(.terminalGreen)
 
                 if appVM.timerIsPomodoro && appVM.timerMode == .break_ {
-                    Text("Mola!")
+                    Text(L.tt("Mola!", "Break!"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.accentYellow)
                 }
@@ -184,10 +184,10 @@ struct TimerView: View {
 
     private var timerStatusText: String {
         switch appVM.timerMode {
-        case .idle: return "Hazır"
-        case .focusing: return "Odaklanıyor..."
-        case .break_: return "Mola"
-        case .completed: return "Tamamlandı!"
+        case .idle: return L.tt("Hazır", "Ready")
+        case .focusing: return L.tt("Odaklanıyor...", "Focusing...")
+        case .break_: return L.tt("Mola", "Break")
+        case .completed: return L.tt("Tamamlandı!", "Completed!")
         }
     }
 
@@ -218,7 +218,7 @@ struct TimerView: View {
             HStack(spacing: 10) {
                 Image(systemName: "target")
                     .foregroundColor(.terminalGreen)
-                Text(appVM.activeTaskTitle.isEmpty ? "Görev Seç (opsiyonel)" : appVM.activeTaskTitle)
+                Text(appVM.activeTaskTitle.isEmpty ? L.tt("Görev Seç (opsiyonel)", "Select Task (optional)") : appVM.activeTaskTitle)
                     .font(.system(size: 14))
                     .foregroundColor(appVM.activeTaskTitle.isEmpty ? .dimText : .white)
                 Spacer()
@@ -239,7 +239,7 @@ struct TimerView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "play.fill")
-                        Text("Başlat")
+                        Text(L.tt("Başlat", "Start"))
                     }
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.black)
@@ -254,7 +254,7 @@ struct TimerView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "pause.fill")
-                        Text("Duraklat")
+                        Text(L.tt("Duraklat", "Pause"))
                     }
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.white)
@@ -269,7 +269,7 @@ struct TimerView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "play.fill")
-                        Text("Devam Et")
+                        Text(L.tt("Devam Et", "Resume"))
                     }
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(.black)
@@ -285,7 +285,7 @@ struct TimerView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "stop.fill")
-                    Text("Durdur")
+                    Text(L.tt("Durdur", "Stop"))
                 }
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.white)
@@ -302,7 +302,7 @@ struct TimerView: View {
             HStack {
                 Image(systemName: "brain.fill")
                     .foregroundColor(.accentCyan)
-                Text("Dopamin Çarpanı")
+                Text(L.tt("Dopamin Çarpanı", "Dopamine Multiplier"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.white)
                 Spacer()
@@ -314,7 +314,7 @@ struct TimerView: View {
             Button { showDopamineMenu = true } label: {
                 HStack {
                     Image(systemName: "list.bullet")
-                    Text("Dopamin Menüsü")
+                    Text(L.tt("Dopamin Menüsü", "Dopamine Menu"))
                     Spacer()
                     Image(systemName: "chevron.right")
                 }
@@ -337,10 +337,10 @@ struct TimerView: View {
                     Image(systemName: "waveform.circle.fill")
                         .font(.system(size: 24))
                         .foregroundColor(.accentCyan)
-                    Text("Ambient Ses")
+                    Text(L.tt("Ambient Ses", "Ambient Sound"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.white)
-                    Text("Odak Müziği")
+                    Text(L.tt("Odak Müziği", "Focus Music"))
                         .font(.system(size: 10))
                         .foregroundColor(.dimText)
                 }
@@ -354,10 +354,10 @@ struct TimerView: View {
                     Image(systemName: "leaf.circle.fill")
                         .font(.system(size: 24))
                         .foregroundColor(.terminalGreen)
-                    Text("Zen Modu")
+                    Text(L.tt("Zen Modu", "Zen Mode"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.white)
-                    Text("Derin Odak")
+                    Text(L.tt("Derin Odak", "Deep Focus"))
                         .font(.system(size: 10))
                         .foregroundColor(.dimText)
                 }
@@ -371,9 +371,9 @@ struct TimerView: View {
 
     private var statsRow: some View {
         HStack {
-            statBox(value: "\(appVM.userProfile.dailyFocusMinutes)", label: "Bugün (dk)", color: .accentBlue)
-            statBox(value: "\(appVM.userProfile.xp)", label: "Toplam XP", color: .accentYellow)
-            statBox(value: "\(appVM.userProfile.coins)", label: "Jeton", color: .terminalGreen)
+            statBox(value: "\(appVM.userProfile.dailyFocusMinutes)", label: L.tt("Bugün (dk)", "Today (min)"), color: .accentBlue)
+            statBox(value: "\(appVM.userProfile.xp)", label: L.tt("Toplam XP", "Total XP"), color: .accentYellow)
+            statBox(value: "\(appVM.userProfile.coins)", label: L.tt("Jeton", "Tokens"), color: .terminalGreen)
         }
     }
 
@@ -410,7 +410,7 @@ struct TaskPickerView: View {
                         } label: {
                             HStack {
                                 Image(systemName: "xmark.circle")
-                                Text("Görev Seçme")
+                                Text(L.tt("Görev Seçme", "No Task"))
                                 Spacer()
                             }
                             .foregroundColor(.dimText)
@@ -441,11 +441,11 @@ struct TaskPickerView: View {
                     .padding()
                 }
             }
-            .navigationTitle("Görev Seç")
+            .navigationTitle(L.tt("Görev Seç", "Select Task"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }
@@ -456,9 +456,26 @@ struct TaskPickerView: View {
 struct DopamineMenuView: View {
     @Environment(\.dismiss) var dismiss
 
-    private let mezelar = ["Derin nefes al (2 dk)", "Pencereden dışarı bak", "Esne"]
-    private let anaYemekler = ["Kısa bir yürüyüş", "10 sayfa kitap oku", "Masayı topla"]
-    private let tatlilar = ["En sevdiğin şarkıyı dinle", "Bir meyve ye"]
+    private var mezelar: [String] {
+        [
+            L.tt("Derin nefes al (2 dk)", "Take a deep breath (2 min)"),
+            L.tt("Pencereden dışarı bak", "Look out the window"),
+            L.tt("Esne", "Stretch")
+        ]
+    }
+    private var anaYemekler: [String] {
+        [
+            L.tt("Kısa bir yürüyüş", "Take a short walk"),
+            L.tt("10 sayfa kitap oku", "Read 10 pages of a book"),
+            L.tt("Masayı topla", "Tidy up the desk")
+        ]
+    }
+    private var tatlilar: [String] {
+        [
+            L.tt("En sevdiğin şarkıyı dinle", "Listen to your favorite song"),
+            L.tt("Bir meyve ye", "Eat a fruit")
+        ]
+    }
 
     var body: some View {
         NavigationStack {
@@ -468,7 +485,7 @@ struct DopamineMenuView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Mezelar (2-5 dk)")
+                            Text(L.tt("Mezelar (2-5 dk)", "Starters (2-5 min)"))
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundColor(.terminalGreen)
                             ForEach(mezelar, id: \.self) { item in
@@ -476,7 +493,7 @@ struct DopamineMenuView: View {
                             }
                         }
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Ana Yemekler (15-20 dk)")
+                            Text(L.tt("Ana Yemekler (15-20 dk)", "Main Courses (15-20 min)"))
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundColor(.terminalGreen)
                             ForEach(anaYemekler, id: \.self) { item in
@@ -484,7 +501,7 @@ struct DopamineMenuView: View {
                             }
                         }
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Tatlılar (Ödüller)")
+                            Text(L.tt("Tatlılar (Ödüller)", "Desserts (Rewards)"))
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundColor(.terminalGreen)
                             ForEach(tatlilar, id: \.self) { item in
@@ -495,11 +512,11 @@ struct DopamineMenuView: View {
                     .padding()
                 }
             }
-            .navigationTitle("Dopamin Menüsü")
+            .navigationTitle(L.tt("Dopamin Menüsü", "Dopamine Menu"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }

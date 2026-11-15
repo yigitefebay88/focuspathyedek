@@ -42,7 +42,7 @@ struct LibraryView: View {
                     .padding()
                 }
             }
-            .navigationTitle("Kütüphane")
+            .navigationTitle(L.tt("Kütüphane", "Library"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -69,16 +69,16 @@ struct LibraryView: View {
 
     private var actionGrid: some View {
         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            actionButton(icon: "square.and.arrow.down", title: "Kitap İçe Aktar", color: .accentBlue) {
+            actionButton(icon: "square.and.arrow.down", title: L.tt("Kitap İçe Aktar", "Import Book"), color: .accentBlue) {
                 showImport = true
             }
-            actionButton(icon: "magnifyingglass", title: "İnternette Ara", color: .accentYellow) {
+            actionButton(icon: "magnifyingglass", title: L.tt("İnternette Ara", "Search Online"), color: .accentYellow) {
                 showInternetSearch = true
             }
-            actionButton(icon: "brain.head.profile", title: "AI Araştırma", color: .terminalGreen) {
+            actionButton(icon: "brain.head.profile", title: L.tt("AI Araştırma", "AI Research"), color: .terminalGreen) {
                 appVM.showResearch = true
             }
-            actionButton(icon: "eye.circle", title: "Görsel Arama", color: .accentCyan) {
+            actionButton(icon: "eye.circle", title: L.tt("Görsel Arama", "Visual Search"), color: .accentCyan) {
                 showVisualSearch = true
             }
         }
@@ -110,7 +110,7 @@ struct LibraryView: View {
         HStack {
             Image(systemName: "magnifyingglass")
                 .foregroundColor(.dimText)
-            TextField("Kitap ara...", text: $searchText)
+            TextField(L.tt("Kitap ara...", "Search books..."), text: $searchText)
                 .foregroundColor(.white)
         }
         .padding(12)
@@ -123,10 +123,10 @@ struct LibraryView: View {
             Image(systemName: "books.vertical.fill")
                 .font(.system(size: 48))
                 .foregroundColor(.terminalGreen.opacity(0.3))
-            Text("Kütüphane boş")
+            Text(L.tt("Kütüphane boş", "Library is empty"))
                 .font(.system(size: 16))
                 .foregroundColor(.dimText)
-            Text("Kitap içe aktar veya internette ara")
+            Text(L.tt("Kitap içe aktar veya internette ara", "Import a book or search online"))
                 .font(.system(size: 13))
                 .foregroundColor(.dimText)
         }
@@ -158,7 +158,7 @@ struct LibraryView: View {
                             }
                             HStack(spacing: 8) {
                                 if book.totalPages > 0 {
-                                    Text("Sayfa \(book.currentPage)/\(book.totalPages)")
+                                    Text(L.f("Sayfa %d/%d", "Page %d/%d", book.currentPage, book.totalPages))
                                         .font(.system(size: 11))
                                         .foregroundColor(.terminalGreen)
                                 }
@@ -180,7 +180,7 @@ struct LibraryView: View {
                     .cornerRadius(12)
                 }
                 .contextMenu {
-                    Button("Sil", role: .destructive) {
+                    Button(L.tt("Sil", "Delete"), role: .destructive) {
                         appVM.deleteBook(book)
                     }
                 }

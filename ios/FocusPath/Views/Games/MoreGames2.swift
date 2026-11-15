@@ -17,20 +17,22 @@ struct IQTestGameView: View {
         let correctIdx: Int
     }
 
-    private static let allQuestions: [IQQuestion] = [
-        IQQuestion(text: "Sayı Dizisi: 2, 4, 8, 16, ?\n\nSoru işareti yerine ne gelmelidir?", options: ["24", "32", "30", "20"], correctIdx: 1),
-        IQQuestion(text: "Mantık: Hangi sayı diğerlerinden farklıdır?", options: ["13", "17", "21", "19"], correctIdx: 2),
-        IQQuestion(text: "Hesaplama: 2 elma (5 TL) + 1 armut (10 TL) toplam kaç TL?", options: ["15", "25", "20", "30"], correctIdx: 2),
-        IQQuestion(text: "Analoji: Kitap : Sayfa :: Araba : ?", options: ["Tekerlek", "Hız", "Yol", "Sürücü"], correctIdx: 0),
-        IQQuestion(text: "Harf Dizisi: A, C, E, G, ?", options: ["H", "I", "J", "K"], correctIdx: 1)
-    ]
+    private static var allQuestions: [IQQuestion] {
+        [
+            IQQuestion(text: L.tt("Sayı Dizisi: 2, 4, 8, 16, ?\n\nSoru işareti yerine ne gelmelidir?", "Number Sequence: 2, 4, 8, 16, ?\n\nWhat should replace the question mark?"), options: ["24", "32", "30", "20"], correctIdx: 1),
+            IQQuestion(text: L.tt("Mantık: Hangi sayı diğerlerinden farklıdır?", "Logic: Which number is different from the others?"), options: ["13", "17", "21", "19"], correctIdx: 2),
+            IQQuestion(text: L.tt("Hesaplama: 2 elma (5 TL) + 1 armut (10 TL) toplam kaç TL?", "Calculation: 2 apples (5 TL) + 1 pear (10 TL) — what is the total in TL?"), options: ["15", "25", "20", "30"], correctIdx: 2),
+            IQQuestion(text: L.tt("Analoji: Kitap : Sayfa :: Araba : ?", "Analogy: Book : Page :: Car : ?"), options: [L.tt("Tekerlek", "Wheel"), L.tt("Hız", "Speed"), L.tt("Yol", "Road"), L.tt("Sürücü", "Driver")], correctIdx: 0),
+            IQQuestion(text: L.tt("Harf Dizisi: A, C, E, G, ?", "Letter Sequence: A, C, E, G, ?"), options: ["H", "I", "J", "K"], correctIdx: 1)
+        ]
+    }
 
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: "IQ Testi", reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("IQ Testi", "IQ Test"), reward: score / 5, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "brain.head.profile", title: "IQ Testi", description: "Zekâ sorularını yanıtla.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "brain.head.profile", title: L.tt("IQ Testi", "IQ Test"), description: L.tt("Zekâ sorularını yanıtla.", "Answer the IQ questions."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -40,7 +42,7 @@ struct IQTestGameView: View {
     private var gameView: some View {
         VStack(spacing: 12) {
             HStack {
-                Text("Soru \(curIdx + 1)/\(questions.count)")
+                Text(L.f("Soru %d/%d", "Question %d/%d", curIdx + 1, questions.count))
                     .font(.system(size: 14, weight: .bold))
                     .foregroundColor(.terminalGreen)
                 Spacer()
@@ -136,9 +138,9 @@ struct PatternRepeatGameView: View {
     var body: some View {
         Group {
             if state == .gameOver {
-                MoreGameResultView(score: score, gameTitle: "Desen Tekrarı", reward: score / 3, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Desen Tekrarı", "Pattern Repeat"), reward: score / 3, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "square.grid.3x3.square", title: "Desen Tekrarı", description: "Yanıp sönen deseni sırasıyla tekrarla.", buttonTitle: "OYUNU BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "square.grid.3x3.square", title: L.tt("Desen Tekrarı", "Pattern Repeat"), description: L.tt("Yanıp sönen deseni sırasıyla tekrarla.", "Repeat the flashing pattern in order."), buttonTitle: L.tt("OYUNU BAŞLAT", "START GAME"), onStart: start)
             } else {
                 gameView
             }
@@ -147,12 +149,12 @@ struct PatternRepeatGameView: View {
 
     private var gameView: some View {
         VStack(spacing: 12) {
-            Text("SKOR: \(score)")
+            Text(L.f("SKOR: %d", "SCORE: %d", score))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.terminalGreen)
             if state == .start {
                 Spacer()
-                Button("OYUNU BAŞLAT") { beginRound() }
+                Button(L.tt("OYUNU BAŞLAT", "START GAME")) { beginRound() }
                     .buttonStyle(.gameStart)
                 Spacer()
             } else {
@@ -231,9 +233,9 @@ struct RingNailGameView: View {
     var body: some View {
         Group {
             if !isPlaying && attempts > 0 {
-                MoreGameIntroView(icon: "circle.dashed", title: "Halka ve Çivi", description: "Halka hareket ederken çiviyi bırak.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "circle.dashed", title: L.tt("Halka ve Çivi", "Ring and Nail"), description: L.tt("Halka hareket ederken çiviyi bırak.", "Drop the nail while the ring is moving."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else if attempts <= 0 && !isFalling {
-                MoreGameResultView(score: score, gameTitle: "Halka ve Çivi", reward: score / 10, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Halka ve Çivi", "Ring and Nail"), reward: score / 10, onClaim: claim)
             } else {
                 gameView
             }
@@ -242,7 +244,7 @@ struct RingNailGameView: View {
 
     private var gameView: some View {
         VStack(spacing: 12) {
-            Text("Kalan Deneme: \(attempts)")
+            Text(L.f("Kalan Deneme: %d", "Attempts Left: %d", attempts))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.white)
             ZStack {
@@ -270,7 +272,7 @@ struct RingNailGameView: View {
                 isFalling = true
             }
             Spacer()
-            Text("Halkayı Çiviyle Hizala Ve Dokun!")
+            Text(L.tt("Halkayı Çiviyle Hizala Ve Dokun!", "Align the Ring with the Nail and Tap!"))
                 .font(.system(size: 10))
                 .foregroundColor(.gray)
             Spacer()
@@ -329,9 +331,9 @@ struct CubeTowerGameView: View {
     var body: some View {
         Group {
             if !isPlaying && !isGameOver {
-                MoreGameIntroView(icon: "chart.bar.fill", title: "Küp Kulesi", description: "Hareket eden küpü doğru zamanda bırak.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "chart.bar.fill", title: L.tt("Küp Kulesi", "Cube Tower"), description: L.tt("Hareket eden küpü doğru zamanda bırak.", "Drop the moving cube at the right moment."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else if isGameOver {
-                MoreGameResultView(score: score, gameTitle: "Küp Kulesi", reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Küp Kulesi", "Cube Tower"), reward: score / 5, onClaim: claim)
             } else {
                 gameView
             }
@@ -340,7 +342,7 @@ struct CubeTowerGameView: View {
 
     private var gameView: some View {
         VStack(spacing: 12) {
-            Text("Kat Sayısı: \(towerCubes.count)")
+            Text(L.f("Kat Sayısı: %d", "Floor Count: %d", towerCubes.count))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.white)
             ZStack {
@@ -379,7 +381,7 @@ struct CubeTowerGameView: View {
                 }
             }
             Spacer()
-            Text("Küpü Bırakmak İçin Dokun!")
+            Text(L.tt("Küpü Bırakmak İçin Dokun!", "Tap to Drop the Cube!"))
                 .font(.system(size: 10))
                 .foregroundColor(.gray)
             Spacer()
@@ -429,9 +431,9 @@ struct ShadowMatchGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: "Görsel Puzzle", reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Görsel Puzzle", "Shadow Puzzle"), reward: score / 5, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "viewfinder", title: "Görsel Puzzle", description: "Nesnenin gölgesini bul.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "viewfinder", title: L.tt("Görsel Puzzle", "Shadow Puzzle"), description: L.tt("Nesnenin gölgesini bul.", "Find the object's shadow."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -440,10 +442,10 @@ struct ShadowMatchGameView: View {
 
     private var gameView: some View {
         VStack(spacing: 12) {
-            Text("SEVİYE: \(level)/5")
+            Text(L.f("SEVİYE: %d/5", "LEVEL: %d/5", level))
                 .font(.system(size: 15, weight: .bold))
                 .foregroundColor(.white)
-            Text("NESNENİN GÖLGESİNİ BUL!")
+            Text(L.tt("NESNENİN GÖLGESİNİ BUL!", "FIND THE OBJECT'S SHADOW!"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.terminalGreen)
             RoundedRectangle(cornerRadius: 10)
@@ -551,9 +553,9 @@ struct WhatIsMissingGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: "Ne Eksik?", reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Ne Eksik?", "What Is Missing?"), reward: score / 5, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "eye.slash.fill", title: "Ne Eksik?", description: "Gördüğün nesnelerden hangisi kayboldu?", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "eye.slash.fill", title: L.tt("Ne Eksik?", "What Is Missing?"), description: L.tt("Gördüğün nesnelerden hangisi kayboldu?", "Which of the objects you saw disappeared?"), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -562,10 +564,10 @@ struct WhatIsMissingGameView: View {
 
     private var gameView: some View {
         VStack(spacing: 12) {
-            Text("SEVİYE: \(level)/5")
+            Text(L.f("SEVİYE: %d/5", "LEVEL: %d/5", level))
                 .font(.system(size: 15, weight: .bold))
                 .foregroundColor(.white)
-            Text(state == .preview ? "NESNELERİ AKLINDA TUT!" : "HANGİSİ KAYBOLDU?")
+            Text(state == .preview ? L.tt("NESNELERİ AKLINDA TUT!", "KEEP THE OBJECTS IN MIND!") : L.tt("HANGİSİ KAYBOLDU?", "WHICH ONE DISAPPEARED?"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.terminalGreen)
             let cell = (min(UIScreen.main.bounds.width, 330.0) - 40) / 4
@@ -592,7 +594,7 @@ struct WhatIsMissingGameView: View {
                 }
             }
             if state == .missing {
-                Text("SEÇENEKLER:")
+                Text(L.tt("SEÇENEKLER:", "OPTIONS:"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundColor(.white)
                 HStack(spacing: 12) {
@@ -673,9 +675,9 @@ struct NumberPuzzleGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: "Sayı Bulmacası", reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Sayı Bulmacası", "Number Puzzle"), reward: score / 5, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "number", title: "Sayı Bulmacası", description: "Sayıları sırayla (1 -> 12) bul.", buttonTitle: "BAŞLAT", onStart: start)
+                MoreGameIntroView(icon: "number", title: L.tt("Sayı Bulmacası", "Number Puzzle"), description: L.tt("Sayıları sırayla (1 -> 12) bul.", "Find the numbers in order (1 -> 12)."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
@@ -684,10 +686,10 @@ struct NumberPuzzleGameView: View {
 
     private var gameView: some View {
         VStack(spacing: 12) {
-            Text("HEDEF: \(nextTarget)")
+            Text(L.f("HEDEF: %d", "TARGET: %d", nextTarget))
                 .font(.system(size: 24, weight: .black))
                 .foregroundColor(.terminalGreen)
-            Text("Sayıları sırayla (1 -> 12) bul!")
+            Text(L.tt("Sayıları sırayla (1 -> 12) bul!", "Find the numbers in order (1 -> 12)!"))
                 .font(.system(size: 12))
                 .foregroundColor(.dimText)
             let cell = (min(UIScreen.main.bounds.width, 320.0) - 32) / 3

@@ -139,8 +139,8 @@ struct IncomingTasksView: View {
                     .padding(20)
             }
         }
-        .onAppear {
-            appVM.loadIncomingTasks()
+        .task {
+            await appVM.fetchIncomingTasks()
         }
     }
 
@@ -160,18 +160,7 @@ struct IncomingTasksView: View {
                     .foregroundColor(Color.white.opacity(0.7))
                 Spacer()
                 Button {
-                    appVM.rejectIncomingTask(task)
-                } label: {
-                    Text("Reddet")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundColor(.accentRed)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Color.accentRed.opacity(0.15))
-                        .cornerRadius(10)
-                }
-                Button {
-                    appVM.acceptIncomingTask(task)
+                    Task { await appVM.acceptIncomingTask(task) }
                 } label: {
                     Text("Kabul Et")
                         .font(.system(size: 12, weight: .bold))
@@ -179,14 +168,14 @@ struct IncomingTasksView: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 8)
                         .background(Color.themePrimary)
-                        .cornerRadius(10)
+                        .cornerRadius(12)
                 }
             }
         }
         .padding(14)
-        .background(Color.cardBackground)
+        .background(Color.black.opacity(0.4))
         .cornerRadius(12)
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.15), lineWidth: 0.5))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.2), lineWidth: 0.5))
     }
 }
 

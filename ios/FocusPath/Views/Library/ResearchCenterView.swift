@@ -16,11 +16,11 @@ struct ResearchCenterView: View {
             } else {
                 NavigationStack {
                     content
-                        .navigationTitle("AI Araştırma Merkezi")
+                        .navigationTitle(L.tt("AI Araştırma Merkezi", "AI Research Center"))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .navigationBarLeading) {
-                                Button("Kapat") { dismiss() }
+                                Button(L.tt("Kapat", "Close")) { dismiss() }
                                     .foregroundColor(.terminalGreen)
                             }
                         }
@@ -71,11 +71,11 @@ struct ResearchCenterView: View {
             Image(systemName: "brain.head.profile.fill")
                 .font(.system(size: embedded ? 28 : 40))
                 .foregroundColor(.terminalGreen)
-            Text("YİME Araştırma")
+            Text(L.tt("YİME Araştırma", "DEEP Research"))
                 .font(.system(size: embedded ? 14 : 18, weight: .bold))
                 .foregroundColor(.white)
             if !embedded {
-                Text("Her konuda detaylı araştırma yap. AI destekli özet, kaynak ve öneriler.")
+                Text(L.tt("Her konuda detaylı araştırma yap. AI destekli özet, kaynak ve öneriler.", "Do in-depth research on any topic. AI-powered summary, sources and suggestions."))
                     .font(.system(size: 12))
                     .foregroundColor(.dimText)
                     .multilineTextAlignment(.center)
@@ -115,7 +115,7 @@ struct ResearchCenterView: View {
                         topic = suggestion
                         performResearch()
                     } label: {
-                        Text(suggestion)
+                        Text(researchSuggestionDisplayName(suggestion))
                             .font(.system(size: 12))
                             .foregroundColor(.terminalGreen)
                             .padding(.horizontal, 12)
@@ -131,7 +131,7 @@ struct ResearchCenterView: View {
     private var loadingCard: some View {
         VStack(spacing: 12) {
             ProgressView().tint(.terminalGreen).scaleEffect(1.2)
-            Text("AI araştırıyor...")
+            Text(L.tt("AI araştırıyor...", "AI is researching..."))
                 .font(.system(size: 14))
                 .foregroundColor(.dimText)
         }
@@ -146,7 +146,7 @@ struct ResearchCenterView: View {
             HStack {
                 Image(systemName: "doc.text.fill")
                     .foregroundColor(.terminalGreen)
-                Text("Araştırma Sonucu")
+                Text(L.tt("Araştırma Sonucu", "Research Result"))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.white)
                 Spacer()
@@ -169,7 +169,7 @@ struct ResearchCenterView: View {
 
     private var historySection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Geçmiş")
+            Text(L.tt("Geçmiş", "History"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(.dimText)
             ForEach(history, id: \.self) { item in
@@ -209,9 +209,18 @@ struct ResearchCenterView: View {
                 history.insert(topicText, at: 0)
                 if history.count > 10 { history.removeLast() }
             case .failure(let error):
-                self.result = "Hata: \(error.localizedDescription)"
+                self.result = L.f("Hata: %@", "Error: %@", error.localizedDescription)
             }
         }
+    }
+}
+
+private func researchSuggestionDisplayName(_ suggestion: String) -> String {
+    switch suggestion {
+    case "Verimlilik": return L.tt("Verimlilik", "Productivity")
+    case "Odaklanma": return L.tt("Odaklanma", "Focus")
+    case "Uyku": return L.tt("Uyku", "Sleep")
+    default: return suggestion
     }
 }
 
@@ -241,7 +250,7 @@ struct VisualSearchView: View {
                 }
                 .padding()
             }
-            .navigationTitle("Görsel Arama")
+            .navigationTitle(L.tt("Görsel Arama", "Visual Search"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -251,10 +260,10 @@ struct VisualSearchView: View {
             Image(systemName: "eye.circle.fill")
                 .font(.system(size: 36))
                 .foregroundColor(.accentCyan)
-            Text("Görsel Arama")
+            Text(L.tt("Görsel Arama", "Visual Search"))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(.white)
-            Text("Bir görsel yükle, AI analiz etsin")
+            Text(L.tt("Bir görsel yükle, AI analiz etsin", "Upload an image and let AI analyze it"))
                 .font(.system(size: 12))
                 .foregroundColor(.dimText)
         }
@@ -277,7 +286,7 @@ struct VisualSearchView: View {
                         Image(systemName: "photo.on.rectangle.angled")
                             .font(.system(size: 32))
                             .foregroundColor(.dimText)
-                        Text("Görsel seç")
+                        Text(L.tt("Görsel seç", "Select an image"))
                             .font(.system(size: 13))
                             .foregroundColor(.dimText)
                     }
@@ -291,7 +300,7 @@ struct VisualSearchView: View {
             Button { showCamera = true } label: {
                 VStack(spacing: 6) {
                     Image(systemName: "camera.fill")
-                    Text("Kamera")
+                    Text(L.tt("Kamera", "Camera"))
                 }
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
@@ -303,7 +312,7 @@ struct VisualSearchView: View {
             Button { showPhotoPicker = true } label: {
                 VStack(spacing: 6) {
                     Image(systemName: "photo.fill")
-                    Text("Galeri")
+                    Text(L.tt("Galeri", "Gallery"))
                 }
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(.white)
@@ -318,7 +327,7 @@ struct VisualSearchView: View {
     private func resultCard(_ result: VisualSearchResult) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Tür:")
+                Text(L.tt("Tür:", "Type:"))
                     .font(.system(size: 13))
                     .foregroundColor(.dimText)
                 Text(result.kind)
@@ -331,7 +340,7 @@ struct VisualSearchView: View {
                     .foregroundColor(.white)
             }
             if let author = result.author, !author.isEmpty {
-                Text("Yazar: \(author)")
+                Text(L.f("Yazar: %@", "Author: %@", author))
                     .font(.system(size: 13))
                     .foregroundColor(.dimText)
             }
@@ -369,7 +378,7 @@ struct InternetBookSearchView: View {
                             Image(systemName: "magnifyingglass.circle")
                                 .font(.system(size: 40))
                                 .foregroundColor(.dimText)
-                            Text("Kitap ara...")
+                            Text(L.tt("Kitap ara...", "Search books..."))
                                 .font(.system(size: 14))
                                 .foregroundColor(.dimText)
                         }
@@ -386,11 +395,11 @@ struct InternetBookSearchView: View {
                     }
                 }
             }
-            .navigationTitle("İnternet Kitapları")
+            .navigationTitle(L.tt("İnternet Kitapları", "Internet Books"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
             }
@@ -399,7 +408,7 @@ struct InternetBookSearchView: View {
 
     private var searchBar: some View {
         HStack {
-            TextField("Kitap adı veya yazar...", text: $query)
+            TextField(L.tt("Kitap adı veya yazar...", "Book title or author..."), text: $query)
                 .foregroundColor(.white)
                 .padding(12)
                 .background(Color.surfaceColor)
@@ -453,7 +462,7 @@ struct InternetBookSearchView: View {
                                 .foregroundColor(.dimText)
                         }
                         if let pages = book.pageCount {
-                            Label("\(pages) s", systemImage: "book")
+                            Label(L.f("%d s", "%d p", pages), systemImage: "book")
                                 .font(.system(size: 10))
                                 .foregroundColor(.dimText)
                         }
@@ -466,7 +475,7 @@ struct InternetBookSearchView: View {
                 Button {
                     UIApplication.shared.open(url)
                 } label: {
-                    Text("Önizleme Aç")
+                    Text(L.tt("Önizleme Aç", "Open Preview"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.terminalGreen)
                         .frame(maxWidth: .infinity)

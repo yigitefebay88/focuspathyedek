@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AuthView: View {
     @EnvironmentObject var appVM: AppViewModel
+    @EnvironmentObject var lang: LanguageManager
     @Environment(\.dismiss) var dismiss
 
     private enum AuthMode {
@@ -31,28 +32,29 @@ struct AuthView: View {
 
             ScrollView {
                 VStack(spacing: 22) {
+                    HStack {
+                        Spacer()
+                        LanguagePickerMenu()
+                    }
+                    .padding(.top, 8)
+
                     VStack(spacing: 12) {
                         ZStack {
                             Circle()
                                 .fill(RadialGradient(
                                     colors: [Color.terminalGreen.opacity(0.3), Color.clear],
-                                    center: .center, startRadius: 20, endRadius: 80
+                                    center: .center, startRadius: 40, endRadius: 110
                                 ))
-                                .frame(width: 160, height: 160)
+                                .frame(width: 200, height: 200)
 
-                            Circle()
-                                .fill(LinearGradient(
-                                    colors: [Color.terminalGreen, Color.accentCyan],
-                                    startPoint: .topLeading, endPoint: .bottomTrailing
-                                ))
-                                .frame(width: 90, height: 90)
+                            Image("app_robot")
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 140, height: 140)
+                                .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
                                 .shadow(color: Color.terminalGreen.opacity(0.5), radius: 20)
-
-                            Image(systemName: "brain.head.profile.fill")
-                                .font(.system(size: 40))
-                                .foregroundColor(.white)
                         }
-                        .padding(.top, 30)
+                        .padding(.top, 4)
 
                         Text("FOCUSPATH")
                             .font(.system(size: 28, weight: .bold))
@@ -64,7 +66,7 @@ struct AuthView: View {
                     }
 
                     VStack(spacing: 14) {
-                        TextField("E-posta Adresi", text: $email)
+                        TextField(L.tt("E-posta Adresi", "Email Address"), text: $email)
                             .textInputStyle()
                             .keyboardType(.emailAddress)
                             .textContentType(.username)
@@ -80,7 +82,7 @@ struct AuthView: View {
                             }
 
                         if mode != .reset {
-                            SecureField("Şifre", text: $password)
+                            SecureField(L.tt("Şifre", "Password"), text: $password)
                                 .textInputStyle()
                                 .textContentType(mode == .register ? .newPassword : .password)
                                 .focused($focusedField, equals: .password)
@@ -91,48 +93,17 @@ struct AuthView: View {
                                 Button {
                                     switchToReset()
                                 } label: {
-                                    Text("Şifremi Unuttum")
+                                    Text(L.tt("Şifremi Unuttum", "Forgot Password"))
                                         .font(.system(size: 13))
                                         .foregroundColor(.dimText)
                                         .frame(maxWidth: .infinity, alignment: .trailing)
                                 }
                             }
 
-                            Toggle("Beni Hatırla (Otomatik Giriş)", isOn: $rememberMe)
+                            Toggle(L.tt("Beni Hatırla", "Remember Me"), isOn: $rememberMe)
                                 .tint(.terminalGreen)
                                 .foregroundColor(.white)
                                 .font(.system(size: 13))
-                        }
-
-                        if mode == .login {
-                            HStack(spacing: 12) {
-                                Divider()
-                                    .background(Color.white.opacity(0.15))
-                                Text(" veya ")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.dimText)
-                                Divider()
-                                    .background(Color.white.opacity(0.15))
-                            }
-                            .padding(.vertical, 4)
-
-                            Button {
-                                handleGoogleSignIn()
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: "g.circle.fill")
-                                        .font(.system(size: 20))
-                                    Text("Google ile Devam Et")
-                                        .font(.system(size: 15, weight: .medium))
-                                }
-                                .foregroundColor(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(Color.surfaceColor)
-                                .cornerRadius(12)
-                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.12), lineWidth: 1))
-                            }
-                            .disabled(isLoading)
                         }
 
                         if !errorMessage.isEmpty {
@@ -145,7 +116,7 @@ struct AuthView: View {
                                     Button {
                                         handleLocalFallback()
                                     } label: {
-                                        Text("⚠️ Servis Hatası: Yerel Modda Devam Et")
+                                        Text(L.tt("⚠️ Servis Hatası: Yerel Modda Devam Et", "⚠️ Service Error: Continue in Local Mode"))
                                             .font(.system(size: 13, weight: .bold))
                                             .foregroundColor(.terminalGreen)
                                     }
@@ -178,7 +149,7 @@ struct AuthView: View {
                                     isServiceError = false
                                 }
                             } label: {
-                                Text(mode == .register ? "Giriş Yap" : "Yeni Hesap")
+                                Text(mode == .register ? L.tt("Giriş Yap", "Log In") : L.tt("Yeni Hesap", "New Account"))
                                     .font(.system(size: 14))
                                     .foregroundColor(.terminalGreen)
                             }
@@ -189,7 +160,7 @@ struct AuthView: View {
                                 Button {
                                     handleGuestLogin()
                                 } label: {
-                                    Text("Misafir Girişi")
+                                    Text(L.tt("Misafir Girişi", "Guest Login"))
                                         .font(.system(size: 14))
                                         .foregroundColor(.dimText)
                                 }
@@ -220,7 +191,7 @@ struct AuthView: View {
                         Button {
                             dismiss()
                         } label: {
-                            Text("İptal")
+                            Text(L.tt("İptal", "Cancel"))
                                 .font(.system(size: 15))
                                 .foregroundColor(.dimText)
                                 .padding(.vertical, 8)
@@ -232,6 +203,7 @@ struct AuthView: View {
                     .padding(.horizontal)
                 }
             }
+            .id(lang.code)
             .onAppear {
                 if email.isEmpty {
                     email = AuthService.shared.userEmail
@@ -243,17 +215,17 @@ struct AuthView: View {
 
     private var modeTitle: String {
         switch mode {
-        case .login: return "Hesabına Giriş Yap"
-        case .register: return "Yeni Hesap Oluştur"
-        case .reset: return "Şifre Sıfırla"
+        case .login: return L.tt("Hesabına Giriş Yap", "Sign In to Your Account")
+        case .register: return L.tt("Yeni Hesap Oluştur", "Create a New Account")
+        case .reset: return L.tt("Şifre Sıfırla", "Reset Password")
         }
     }
 
     private var confirmTitle: String {
         switch mode {
-        case .login: return "Giriş Yap"
-        case .register: return "Kayıt Ol"
-        case .reset: return "Gönder"
+        case .login: return L.tt("Giriş Yap", "Log In")
+        case .register: return L.tt("Kayıt Ol", "Sign Up")
+        case .reset: return L.tt("Gönder", "Send")
         }
     }
 
@@ -274,7 +246,7 @@ struct AuthView: View {
     private func submit() {
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !cleanEmail.isEmpty else {
-            showError("Lütfen e-posta adresinizi girin.")
+            showError(L.tt("Lütfen e-posta adresinizi girin.", "Please enter your email address."))
             return
         }
 
@@ -285,7 +257,7 @@ struct AuthView: View {
                     isLoading = false
                     switch result {
                     case .success:
-                        infoMessage = "Sıfırlama bağlantısı gönderildi. Lütfen e-postanızı (ve Spam/Gereksiz klasörünü) kontrol edin."
+                        infoMessage = L.tt("Sıfırlama bağlantısı gönderildi. Lütfen e-postanızı (ve Spam/Gereksiz klasörünü) kontrol edin.", "Reset link sent. Please check your email (and your Spam/Junk folder).")
                         errorMessage = ""
                         isServiceError = false
                     case .failure(let error):
@@ -297,7 +269,7 @@ struct AuthView: View {
         }
 
         guard !password.isEmpty else {
-            showError("Lütfen şifrenizi girin.")
+            showError(L.tt("Lütfen şifrenizi girin.", "Please enter your password."))
             return
         }
 
@@ -319,28 +291,6 @@ struct AuthView: View {
             appVM.authService.registerEmail(email: cleanEmail, password: password, rememberMe: rememberMe, completion: completion)
         } else {
             appVM.authService.loginEmail(email: cleanEmail, password: password, rememberMe: rememberMe, completion: completion)
-        }
-    }
-
-    private func handleGoogleSignIn() {
-        guard appVM.authService.isFirebaseConfigured else {
-            showError("Google girişi için GoogleService-Info.plist gerekli. Yerel modda devam edebilirsiniz.")
-            isServiceError = true
-            return
-        }
-        guard let root = rootViewController() else { return }
-        isLoading = true
-        appVM.authService.signInWithGoogle(presenting: root) { result in
-            Task { @MainActor in
-                isLoading = false
-                switch result {
-                case .success:
-                    appVM.showWelcomeBanner(email: appVM.authService.userEmail)
-                    dismiss()
-                case .failure(let error):
-                    showError(error.localizedDescription)
-                }
-            }
         }
     }
 
@@ -372,12 +322,6 @@ struct AuthView: View {
                 dismiss()
             }
         }
-    }
-
-    private func rootViewController() -> UIViewController? {
-        let scenes = UIApplication.shared.connectedScenes
-        let windowScene = scenes.compactMap { $0 as? UIWindowScene }.first
-        return windowScene?.windows.first(where: { $0.isKeyWindow })?.rootViewController
     }
 }
 

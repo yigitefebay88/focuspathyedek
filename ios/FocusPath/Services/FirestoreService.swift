@@ -3,374 +3,598 @@ import FirebaseCore
 import FirebaseFirestore
 import FirebaseStorage
 
+enum FirestoreServiceError: Error {
+    case notConfigured
+}
+
+private func numberInt64(_ any: Any?) -> Int64? {
+    switch any {
+    case let value as Int64: return value
+    case let value as Int: return Int64(value)
+    case let value as Double: return Int64(value)
+    case let value as NSNumber: return value.int64Value
+    case let value as String: return Int64(value)
+    default: return nil
+    }
+}
+
+private final class NoopListener: NSObject, ListenerRegistration {
+    func remove() {}
+}
+
+private final class CompositeListener: NSObject, ListenerRegistration {
+    private let registrations: [ListenerRegistration]
+
+    init(_ registrations: [ListenerRegistration]) {
+        self.registrations = registrations
+    }
+
+    func remove() {
+        registrations.forEach { $0.remove() }
+    }
+}
+
 final class FirestoreService {
     static let shared = FirestoreService()
 
-    private var db: Firestore { Firestore.firestore() }
-    private var storage: Storage { Storage.storage() }
+    private init() {}
 
     private var isConfigured: Bool {
         FirebaseApp.app() != nil
     }
 
-    private init() {}
+    private var db: Firestore { Firestore.firestore() }
+    private var storage: Storage { Storage.storage() }
+
+    private func cleanEmail(_ email: String?) -> String {
+        (email ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private func isGuestEmail(_ email: String) -> Bool {
+        email.hasPrefix("misafir_") || email.hasPrefix("guest_")
+    }
 
     // MARK: - User Profile
 
-    func syncUserProfile(email: String, profile: UserProfile, completion: @escaping (Result<UserProfile, Error>) -> Void) {
-        guard isConfigured else {
-            completion(.success(profile))
-            return
+    func fetchUserDoc(email: String?, uid: String?) async -> [String: Any]? {
+        guard isConfigured else { return nil }
+        let emailId = cleanEmail(email)
+        if !emailId.isEmpty,
+           let snapshot = try? await db.collection(FirestorePaths.Collection.users).document(emailId).getDocument(),
+           let data = snapshot.data() {
+            return data
         }
-        let data: [String: Any] = [
-            "email": email,
-            "username": profile.username,
-            "xp": profile.xp,
-            "coins": profile.coins,
-            "level": profile.level,
-            "photoUrl": profile.photoUrl ?? "",
-            "dailyFocusMinutes": profile.dailyFocusMinutes,
-            "loginStreak": profile.loginStreak,
-            "lifetimeCoins": profile.lifetimeCoins,
-            "officeLevel": profile.officeLevel,
-            "plantLevel": profile.plantLevel,
-            "plantGrowthXp": profile.plantGrowthXp,
-            "isPremium": profile.isPremium
-        ]
-        db.collection("users").document(email).setData(data, merge: true) { error in
-            if let error = error {
-                completion(.failure(error))
-            } else {
-                completion(.success(profile))
-            }
+        let uidId = uid ?? ""
+        if !uidId.isEmpty,
+           let snapshot = try? await db.collection(FirestorePaths.Collection.users).document(uidId).getDocument(),
+           let data = snapshot.data() {
+            return data
         }
+        return nil
     }
 
-    func fetchUserProfile(email: String, completion: @escaping (Result<UserProfile, Error>) -> Void) {
-        guard isConfigured else {
-            completion(.success(UserProfile(email: email)))
-            return
+    func syncProfile(map: [String: Any], email: String?, uid: String?) {
+        guard isConfigured else { return }
+        let emailId = cleanEmail(email)
+        if !emailId.isEmpty {
+            db.collection(FirestorePaths.Collection.users).document(emailId).setData(map, merge: true)
         }
-        db.collection("users").document(email).getDocument { snapshot, error in
-            if let error = error {
-                completion(.failure(error))
-                return
-            }
-            guard let data = snapshot?.data() else {
-                completion(.success(UserProfile(email: email)))
-                return
-            }
-            let profile = UserProfile(
-                email: data["email"] as? String ?? email,
-                username: data["username"] as? String ?? "Kullanıcı",
-                xp: data["xp"] as? Int ?? 0,
-                coins: data["coins"] as? Int ?? 0,
-                level: data["level"] as? Int ?? 1,
-                photoUrl: data["photoUrl"] as? String,
-                dailyFocusMinutes: data["dailyFocusMinutes"] as? Int ?? 0,
-                loginStreak: data["loginStreak"] as? Int ?? 0,
-                lifetimeCoins: data["lifetimeCoins"] as? Int ?? 0,
-                officeLevel: data["officeLevel"] as? Int ?? 1,
-                plantLevel: data["plantLevel"] as? Int ?? 0,
-                plantGrowthXp: data["plantGrowthXp"] as? Int ?? 0,
-                isPremium: data["isPremium"] as? Bool ?? false,
-                isLocalMode: false
-            )
-            completion(.success(profile))
+        if let uid = uid, !uid.isEmpty {
+            db.collection(FirestorePaths.Collection.users).document(uid).setData(map, merge: true)
         }
     }
 
     // MARK: - Leaderboard
 
-    func fetchLeaderboard(completion: @escaping (Result<[UserProfile], Error>) -> Void) {
-        guard isConfigured else {
-            completion(.success([]))
-            return
+    func syncLeaderboard(map: [String: Any], uid: String, email: String) async {
+        guard isConfigured, !uid.isEmpty else { return }
+        try? await db.collection(FirestorePaths.Collection.leaderboard).document(uid).setData(map, merge: true)
+    }
+
+    func cleanupStaleLeaderboard(email: String, keepUid: String) async {
+        guard isConfigured else { return }
+        let emailId = cleanEmail(email)
+        guard !emailId.isEmpty else { return }
+        guard let snapshot = try? await db.collection(FirestorePaths.Collection.leaderboard)
+            .whereField(FirestorePaths.LeaderboardField.email, isEqualTo: emailId)
+            .getDocuments() else { return }
+        for document in snapshot.documents where document.documentID != keepUid {
+            try? await document.reference.delete()
         }
-        db.collection("users")
-            .order(by: "xp", descending: true)
-            .limit(to: 50)
-            .getDocuments { snapshot, error in
-                if let error = error {
-                    completion(.failure(error))
+    }
+
+    func deleteLeaderboard(uid: String) async {
+        guard isConfigured, !uid.isEmpty else { return }
+        try? await db.collection(FirestorePaths.Collection.leaderboard).document(uid).delete()
+    }
+
+    func listenLeaderboard(limit: Int = 50, onChange: @escaping ([LeaderboardUser]) -> Void) -> ListenerRegistration {
+        guard isConfigured else {
+            onChange([])
+            return NoopListener()
+        }
+        return db.collection(FirestorePaths.Collection.leaderboard)
+            .order(by: FirestorePaths.LeaderboardField.score, descending: true)
+            .limit(to: limit)
+            .addSnapshotListener { snapshot, _ in
+                guard let snapshot = snapshot else {
+                    onChange([])
                     return
                 }
-                guard let documents = snapshot?.documents else {
-                    completion(.success([]))
-                    return
+                let users = snapshot.documents.compactMap { document -> LeaderboardUser? in
+                    let user = LeaderboardUser(from: document.data(), docId: document.documentID)
+                    if user.uid.hasPrefix("bot_") { return nil }
+                    if user.email.hasSuffix("@focus.bot") { return nil }
+                    if self.isGuestEmail(user.email) { return nil }
+                    return user
                 }
-                let users = documents.compactMap { doc -> UserProfile? in
-                    let data = doc.data()
-                    return UserProfile(
-                        email: data["email"] as? String ?? "",
-                        username: data["username"] as? String ?? "Kullanıcı",
-                        xp: data["xp"] as? Int ?? 0,
-                        coins: data["coins"] as? Int ?? 0,
-                        level: data["level"] as? Int ?? 1,
-                        photoUrl: data["photoUrl"] as? String,
-                        dailyFocusMinutes: data["dailyFocusMinutes"] as? Int ?? 0,
-                        loginStreak: data["loginStreak"] as? Int ?? 0,
-                        lifetimeCoins: data["lifetimeCoins"] as? Int ?? 0,
-                        officeLevel: data["officeLevel"] as? Int ?? 1,
-                        plantLevel: data["plantLevel"] as? Int ?? 0,
-                        plantGrowthXp: data["plantGrowthXp"] as? Int ?? 0,
-                        isPremium: data["isPremium"] as? Bool ?? false,
-                        isLocalMode: false
-                    )
+                var byKey: [String: LeaderboardUser] = [:]
+                for user in users {
+                    let key = user.email.isEmpty ? user.uid : user.email
+                    if let existing = byKey[key], existing.score >= user.score { continue }
+                    byKey[key] = user
                 }
-                completion(.success(users))
+                onChange(byKey.values.sorted { $0.score > $1.score })
             }
+    }
+
+    func listenLeaderboardMembers(emails: [String], onChange: @escaping ([LeaderboardUser]) -> Void) -> ListenerRegistration? {
+        guard isConfigured else {
+            onChange([])
+            return nil
+        }
+        let unique = Array(Set(emails.map { cleanEmail($0) }.filter { !$0.isEmpty }))
+        guard !unique.isEmpty else {
+            onChange([])
+            return nil
+        }
+        let chunks = stride(from: 0, to: unique.count, by: 10).map { start in
+            Array(unique[start..<min(start + 10, unique.count)])
+        }
+        var results: [Int: [LeaderboardUser]] = [:]
+        let lock = NSLock()
+        var registrations: [ListenerRegistration] = []
+        for (index, chunk) in chunks.enumerated() {
+            let registration = db.collection(FirestorePaths.Collection.leaderboard)
+                .whereField(FirestorePaths.LeaderboardField.email, in: chunk)
+                .addSnapshotListener { snapshot, _ in
+                    let users = (snapshot?.documents ?? []).map { LeaderboardUser(from: $0.data(), docId: $0.documentID) }
+                    lock.lock()
+                    results[index] = users
+                    let merged = results.keys.sorted().flatMap { results[$0] ?? [] }
+                    lock.unlock()
+                    onChange(merged)
+                }
+            registrations.append(registration)
+        }
+        return CompositeListener(registrations)
+    }
+
+    func searchUser(email: String) async -> LeaderboardUser? {
+        guard isConfigured else { return nil }
+        let emailId = cleanEmail(email)
+        guard !emailId.isEmpty else { return nil }
+        if let snapshot = try? await db.collection(FirestorePaths.Collection.leaderboard)
+            .whereField(FirestorePaths.LeaderboardField.email, isEqualTo: emailId)
+            .limit(to: 1)
+            .getDocuments(),
+           let document = snapshot.documents.first {
+            return LeaderboardUser(from: document.data(), docId: document.documentID)
+        }
+        if let snapshot = try? await db.collection(FirestorePaths.Collection.users)
+            .whereField(FirestorePaths.UserField.email, isEqualTo: emailId)
+            .limit(to: 1)
+            .getDocuments(),
+           let document = snapshot.documents.first {
+            let data = document.data()
+            var user = LeaderboardUser(from: data, docId: document.documentID)
+            if user.score == 0, let xp = numberInt64(data[FirestorePaths.UserField.userXp]) {
+                user.score = xp
+            }
+            if user.email.isEmpty { user.email = emailId }
+            return user
+        }
+        return nil
+    }
+
+    // MARK: - Tasks
+
+    func setTask(email: String, data: [String: Any], id: Int64) {
+        guard isConfigured else { return }
+        let emailId = cleanEmail(email)
+        guard !emailId.isEmpty else { return }
+        db.collection(FirestorePaths.Collection.users).document(emailId)
+            .collection(FirestorePaths.Collection.tasks).document(String(id))
+            .setData(data)
+    }
+
+    func deleteTask(email: String, id: Int64) {
+        guard isConfigured else { return }
+        let emailId = cleanEmail(email)
+        guard !emailId.isEmpty else { return }
+        db.collection(FirestorePaths.Collection.users).document(emailId)
+            .collection(FirestorePaths.Collection.tasks).document(String(id))
+            .delete()
+    }
+
+    func fetchTasks(email: String?, uid: String?) async -> [[String: Any]] {
+        guard isConfigured else { return [] }
+        var results: [[String: Any]] = []
+        var seen = Set<String>()
+        let ids = [cleanEmail(email), uid ?? ""].filter { !$0.isEmpty }
+        for id in ids {
+            guard let snapshot = try? await db.collection(FirestorePaths.Collection.users).document(id)
+                .collection(FirestorePaths.Collection.tasks).getDocuments() else { continue }
+            for document in snapshot.documents where !seen.contains(document.documentID) {
+                seen.insert(document.documentID)
+                var data = document.data()
+                data[FirestorePaths.docIdKey] = document.documentID
+                results.append(data)
+            }
+        }
+        return results
     }
 
     // MARK: - Live Focus
 
-    func updateLiveFocus(email: String, taskTitle: String, sessionDuration: Int, isFocusing: Bool) {
-        guard isConfigured else { return }
-        let data: [String: Any] = [
-            "email": email,
-            "taskTitle": taskTitle,
-            "sessionDuration": sessionDuration,
-            "isFocusing": isFocusing,
-            "lastUpdated": Timestamp()
-        ]
-        db.collection("live_focus").document(email).setData(data, merge: true)
+    func setLiveFocus(docId: String, data: [String: Any]) {
+        guard isConfigured, !docId.isEmpty else { return }
+        db.collection(FirestorePaths.Collection.liveFocus).document(docId).setData(data, merge: true)
     }
 
-    func observeLiveFocus(completion: @escaping ([LiveFocusUser]) -> Void) {
+    func deleteLiveFocus(docId: String) {
+        guard isConfigured, !docId.isEmpty else { return }
+        db.collection(FirestorePaths.Collection.liveFocus).document(docId).delete()
+    }
+
+    func listenLiveFocus(onChange: @escaping ([LiveFocusPeer]) -> Void) -> ListenerRegistration {
         guard isConfigured else {
-            completion([])
-            return
+            onChange([])
+            return NoopListener()
         }
-        db.collection("live_focus")
-            .whereField("isFocusing", isEqualTo: true)
+        return db.collection(FirestorePaths.Collection.liveFocus)
             .addSnapshotListener { snapshot, _ in
-                guard let documents = snapshot?.documents else {
-                    completion([])
+                guard let snapshot = snapshot else {
+                    onChange([])
                     return
                 }
-                let users = documents.compactMap { doc -> LiveFocusUser? in
-                    let data = doc.data()
-                    return LiveFocusUser(
-                        email: data["email"] as? String ?? "",
-                        taskTitle: data["taskTitle"] as? String ?? "",
-                        sessionDuration: data["sessionDuration"] as? Int ?? 0
-                    )
+                let now = nowMs()
+                let peers = snapshot.documents.compactMap { document -> LiveFocusPeer? in
+                    let peer = LiveFocusPeer(from: document.data(), docId: document.documentID)
+                    if now - peer.lastUpdate > 60000 { return nil }
+                    return peer
                 }
-                completion(users)
+                onChange(peers)
             }
+    }
+
+    func sendEmoji(targetDocId: String, emoji: String) {
+        guard isConfigured, !targetDocId.isEmpty else { return }
+        let data: [String: Any] = [
+            FirestorePaths.LeaderboardField.latestEmoji: emoji,
+            FirestorePaths.LeaderboardField.emojiTime: nowMs()
+        ]
+        db.collection(FirestorePaths.Collection.liveFocus).document(targetDocId).setData(data, merge: true)
     }
 
     // MARK: - Library Presence
 
-    func joinLibraryPresence(email: String, room: String, isFocusing: Bool, isPomodoro: Bool, readingTitle: String?) {
-        guard isConfigured else { return }
+    func writeLibraryPresence(docId: String, data: [String: Any]) async throws {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        guard !docId.isEmpty else { throw FirestoreServiceError.notConfigured }
+        var payload = data
+        payload[FirestorePaths.LibraryField.serverTs] = FieldValue.serverTimestamp()
+        try await db.collection(FirestorePaths.Collection.liveFocus).document(docId).setData(payload, merge: true)
+    }
+
+    func leaveLibrary(docId: String) {
+        guard isConfigured, !docId.isEmpty else { return }
         let data: [String: Any] = [
-            "email": email,
-            "inLibrary": true,
-            "lib_room": room,
-            "lib_joinedAt": Timestamp(),
-            "lib_lastUpdate": Timestamp(),
-            "lib_isFocusing": isFocusing,
-            "lib_isPomodoro": isPomodoro,
-            "lib_readingTitle": readingTitle ?? "",
-            "lib_ttlMs": 600000
+            FirestorePaths.LibraryField.inLibrary: false,
+            FirestorePaths.LibraryField.ttlMs: 0
         ]
-        db.collection("live_focus").document(email).setData(data, merge: true)
+        db.collection(FirestorePaths.Collection.liveFocus).document(docId).setData(data, merge: true)
     }
 
-    func leaveLibraryPresence(email: String) {
-        guard isConfigured else { return }
-        db.collection("live_focus").document(email).setData(["inLibrary": false, "lib_ttlMs": 0], merge: true)
-    }
-
-    func updateLibraryReading(email: String, readingTitle: String?) {
-        guard isConfigured else { return }
-        db.collection("live_focus").document(email).setData(["lib_readingTitle": readingTitle ?? ""], merge: true)
-    }
-
-    func observeLibraryPresence(completion: @escaping ([LibraryRoomMember], [String: Int]) -> Void) {
+    func listenLibrary(onChange: @escaping ([[String: Any]]) -> Void) -> ListenerRegistration {
         guard isConfigured else {
-            completion([], [:])
-            return
+            onChange([])
+            return NoopListener()
         }
-        db.collection("live_focus").whereField("inLibrary", isEqualTo: true)
+        return db.collection(FirestorePaths.Collection.liveFocus)
+            .whereField(FirestorePaths.LibraryField.inLibrary, isEqualTo: true)
             .addSnapshotListener { snapshot, _ in
-                guard let documents = snapshot?.documents else {
-                    completion([], [:])
+                guard let snapshot = snapshot else {
+                    onChange([])
                     return
                 }
-                let members = documents.compactMap { doc -> LibraryRoomMember? in
-                    let data = doc.data()
-                    let email = data["email"] as? String ?? ""
-                    let name = data["name"] as? String ?? email.components(separatedBy: "@").first ?? "Kullanıcı"
-                    let room = data["lib_room"] as? String ?? "dunya_1"
-                    let isFocusing = data["lib_isFocusing"] as? Bool ?? false
-                    let readingTitle = data["lib_readingTitle"] as? String
-                    return LibraryRoomMember(id: email, name: name, isFocusing: isFocusing, readingTitle: readingTitle, isMe: false, roomId: room)
+                let docs = snapshot.documents.map { document -> [String: Any] in
+                    var data = document.data()
+                    data[FirestorePaths.docIdKey] = document.documentID
+                    return data
                 }
-                let counts = libraryPlanets.reduce(into: [String: Int]()) { result, planet in
-                    result[planet.id] = members.filter { $0.roomId.hasPrefix("\(planet.id)_") || $0.roomId == planet.id }.count
-                }
-                completion(members, counts)
+                onChange(docs)
             }
     }
 
     // MARK: - Friends
 
-    func sendFriendRequest(from: String, to: String, completion: @escaping (Result<Void, Error>) -> Void) {
+    func listenFriendSubcollections(
+        uid: String?,
+        email: String?,
+        onFriends: @escaping ([LeaderboardUser]) -> Void,
+        onRequests: @escaping ([LeaderboardUser]) -> Void
+    ) -> [ListenerRegistration] {
         guard isConfigured else {
-            completion(.success(()))
-            return
+            onFriends([])
+            onRequests([])
+            return []
         }
-        let data: [String: Any] = [
-            "from": from,
-            "to": to,
-            "status": "pending",
-            "createdAt": Timestamp()
-        ]
-        db.collection("friend_requests").addDocument(data: data) { error in
-            if let error = error {
-                completion(.failure(error))
-            } else {
-                completion(.success(()))
-            }
+        let ownerId = (uid?.isEmpty == false ? uid : nil) ?? cleanEmail(email)
+        guard !ownerId.isEmpty else {
+            onFriends([])
+            onRequests([])
+            return []
         }
-    }
-
-    func observeFriendRequests(email: String, completion: @escaping ([FriendRequest]) -> Void) {
-        guard isConfigured else {
-            completion([])
-            return
-        }
-        db.collection("friend_requests")
-            .whereField("to", isEqualTo: email)
-            .whereField("status", isEqualTo: "pending")
+        let ownerRef = db.collection(FirestorePaths.Collection.users).document(ownerId)
+        let friendsListener = ownerRef.collection(FirestorePaths.Collection.friends)
             .addSnapshotListener { snapshot, _ in
-                guard let documents = snapshot?.documents else {
-                    completion([])
-                    return
-                }
-                let requests = documents.compactMap { doc -> FriendRequest? in
-                    let data = doc.data()
-                    return FriendRequest(
-                        id: doc.documentID,
-                        from: data["from"] as? String ?? "",
-                        to: data["to"] as? String ?? ""
-                    )
-                }
-                completion(requests)
+                let users = (snapshot?.documents ?? []).map { LeaderboardUser(from: $0.data(), docId: $0.documentID) }
+                onFriends(users)
             }
-    }
-
-    func observeFriends(email: String, completion: @escaping ([UserProfile]) -> Void) {
-        guard isConfigured else {
-            completion([])
-            return
-        }
-        db.collection("friends")
-            .whereField("email", isEqualTo: email)
+        let requestsListener = ownerRef.collection(FirestorePaths.Collection.friendRequests)
             .addSnapshotListener { snapshot, _ in
-                guard let documents = snapshot?.documents else {
-                    completion([])
-                    return
-                }
-                let friends = documents.compactMap { doc -> UserProfile? in
-                    let data = doc.data()
-                    return UserProfile(
-                        email: data["friendEmail"] as? String ?? "",
-                        username: data["friendName"] as? String ?? "Kullanıcı",
-                        xp: data["friendXp"] as? Int ?? 0,
-                        coins: 0,
-                        level: 1
-                    )
-                }
-                completion(friends)
+                let users = (snapshot?.documents ?? []).map { LeaderboardUser(from: $0.data(), docId: $0.documentID) }
+                onRequests(users)
             }
-    }
-
-    func acceptFriendRequest(request: FriendRequest, myEmail: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        guard isConfigured else {
-            completion(.success(()))
-            return
-        }
-        db.collection("friend_requests").document(request.id).updateData(["status": "accepted"]) { error in
-            if let error = error {
-                completion(.failure(error))
-                return
-            }
-            let friendData: [String: Any] = [
-                "email": myEmail,
-                "friendEmail": request.from,
-                "friendName": request.from.components(separatedBy: "@").first ?? "Kullanıcı",
-                "friendXp": 0,
-                "createdAt": Timestamp()
-            ]
-            Firestore.firestore().collection("friends").addDocument(data: friendData) { _ in
-                completion(.success(()))
-            }
-        }
+        return [friendsListener, requestsListener]
     }
 
     // MARK: - Incoming Tasks
 
-    func fetchIncomingTasks(email: String, completion: @escaping ([IncomingTask]) -> Void) {
+    func sendIncomingTask(toEmail: String, title: String, reward: Int, senderName: String) async throws {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        let emailId = cleanEmail(toEmail)
+        guard !emailId.isEmpty else { throw FirestoreServiceError.notConfigured }
+        let data: [String: Any] = [
+            FirestorePaths.IncomingTaskField.title: title,
+            FirestorePaths.IncomingTaskField.reward: reward,
+            FirestorePaths.IncomingTaskField.senderName: senderName,
+            FirestorePaths.IncomingTaskField.timestamp: nowMs()
+        ]
+        try await db.collection(FirestorePaths.Collection.users).document(emailId)
+            .collection(FirestorePaths.Collection.incomingTasks)
+            .addDocument(data: data)
+    }
+
+    func fetchIncomingTasks(email: String) async -> [(id: String, data: [String: Any])] {
+        guard isConfigured else { return [] }
+        let emailId = cleanEmail(email)
+        guard !emailId.isEmpty else { return [] }
+        guard let snapshot = try? await db.collection(FirestorePaths.Collection.users).document(emailId)
+            .collection(FirestorePaths.Collection.incomingTasks).getDocuments() else { return [] }
+        return snapshot.documents.map { ($0.documentID, $0.data()) }
+    }
+
+    func deleteIncomingTask(email: String, docId: String) async {
+        guard isConfigured, !docId.isEmpty else { return }
+        let emailId = cleanEmail(email)
+        guard !emailId.isEmpty else { return }
+        try? await db.collection(FirestorePaths.Collection.users).document(emailId)
+            .collection(FirestorePaths.Collection.incomingTasks).document(docId).delete()
+    }
+
+    // MARK: - Messages
+
+    func sendMessage(_ m: DirectMessage) async throws {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        guard !m.id.isEmpty else { throw FirestoreServiceError.notConfigured }
+        try await db.collection(FirestorePaths.Collection.messages).document(m.id).setData(m.toFirestore())
+    }
+
+    func listenMessages(email: String, onChange: @escaping ([DirectMessage]) -> Void) -> [ListenerRegistration] {
         guard isConfigured else {
-            completion([])
-            return
+            onChange([])
+            return []
         }
-        db.collection("users").document(email).collection("incoming_tasks").getDocuments { snapshot, _ in
-            guard let documents = snapshot?.documents else {
-                completion([])
-                return
+        let emailId = cleanEmail(email)
+        guard !emailId.isEmpty else {
+            onChange([])
+            return []
+        }
+        var incoming: [String: DirectMessage] = [:]
+        var outgoing: [String: DirectMessage] = [:]
+        let lock = NSLock()
+        let emit = {
+            lock.lock()
+            var merged = incoming
+            for (key, value) in outgoing { merged[key] = value }
+            let messages = merged.values.sorted { $0.timestamp < $1.timestamp }
+            lock.unlock()
+            onChange(messages)
+        }
+        let incomingListener = db.collection(FirestorePaths.Collection.messages)
+            .whereField(FirestorePaths.MessageField.to, isEqualTo: emailId)
+            .addSnapshotListener { snapshot, _ in
+                var latest: [String: DirectMessage] = [:]
+                for document in snapshot?.documents ?? [] {
+                    let message = DirectMessage(from: document.data(), docId: document.documentID)
+                    latest[message.id] = message
+                }
+                lock.lock()
+                incoming = latest
+                lock.unlock()
+                emit()
             }
-            let tasks = documents.compactMap { doc -> IncomingTask? in
-                let data = doc.data()
-                return IncomingTask(
-                    id: doc.documentID,
-                    title: data["title"] as? String ?? "Görev",
-                    reward: data["reward"] as? Int ?? 50,
-                    senderName: data["senderName"] as? String ?? "Bir Arkadaş"
-                )
+        let outgoingListener = db.collection(FirestorePaths.Collection.messages)
+            .whereField(FirestorePaths.MessageField.from, isEqualTo: emailId)
+            .addSnapshotListener { snapshot, _ in
+                var latest: [String: DirectMessage] = [:]
+                for document in snapshot?.documents ?? [] {
+                    let message = DirectMessage(from: document.data(), docId: document.documentID)
+                    latest[message.id] = message
+                }
+                lock.lock()
+                outgoing = latest
+                lock.unlock()
+                emit()
             }
-            completion(tasks)
+        return [incomingListener, outgoingListener]
+    }
+
+    // MARK: - Teams
+
+    func createTeam(_ t: Team) async throws {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        guard !t.id.isEmpty else { throw FirestoreServiceError.notConfigured }
+        try await db.collection(FirestorePaths.Collection.teams).document(t.id).setData(t.toFirestore())
+    }
+
+    func findTeam(inviteCode: String) async -> Team? {
+        guard isConfigured else { return nil }
+        let code = inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !code.isEmpty else { return nil }
+        guard let snapshot = try? await db.collection(FirestorePaths.Collection.teams)
+            .whereField(FirestorePaths.TeamField.inviteCode, isEqualTo: code)
+            .limit(to: 1)
+            .getDocuments(),
+              let document = snapshot.documents.first else { return nil }
+        return Team(from: document.data(), docId: document.documentID)
+    }
+
+    func updateTeamMembers(teamId: String, emails: [String]) async throws {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        guard !teamId.isEmpty else { throw FirestoreServiceError.notConfigured }
+        try await db.collection(FirestorePaths.Collection.teams).document(teamId)
+            .updateData([FirestorePaths.TeamField.memberEmails: emails])
+    }
+
+    func fetchTeam(id: String) async -> Team? {
+        guard isConfigured, !id.isEmpty else { return nil }
+        guard let snapshot = try? await db.collection(FirestorePaths.Collection.teams).document(id).getDocument(),
+              snapshot.exists else { return nil }
+        return Team(from: snapshot.data() ?? [:], docId: snapshot.documentID)
+    }
+
+    func listenTeam(id: String, onChange: @escaping (Team?) -> Void) -> ListenerRegistration {
+        guard isConfigured, !id.isEmpty else {
+            onChange(nil)
+            return NoopListener()
+        }
+        return db.collection(FirestorePaths.Collection.teams).document(id)
+            .addSnapshotListener { snapshot, _ in
+                guard let snapshot = snapshot, snapshot.exists else {
+                    onChange(nil)
+                    return
+                }
+                onChange(Team(from: snapshot.data() ?? [:], docId: snapshot.documentID))
+            }
+    }
+
+    func listenTopTeams(onChange: @escaping ([Team]) -> Void) -> ListenerRegistration {
+        guard isConfigured else {
+            onChange([])
+            return NoopListener()
+        }
+        return db.collection(FirestorePaths.Collection.teams)
+            .order(by: FirestorePaths.TeamField.totalTeamXp, descending: true)
+            .limit(to: 10)
+            .addSnapshotListener { snapshot, _ in
+                let teams = (snapshot?.documents ?? []).map { Team(from: $0.data(), docId: $0.documentID) }
+                onChange(teams)
+            }
+    }
+
+    func incrementTeamXp(teamId: String, amount: Int) async {
+        guard isConfigured, !teamId.isEmpty else { return }
+        let ref = db.collection(FirestorePaths.Collection.teams).document(teamId)
+        _ = try? await db.runTransaction { (transaction: Transaction, errorPointer: ErrorPointer) -> Void in
+            do {
+                let snapshot = try transaction.getDocument(ref)
+                guard snapshot.exists else { return }
+                let data = snapshot.data() ?? [:]
+                let weekly = numberInt64(data[FirestorePaths.TeamField.currentWeeklyXp]) ?? 0
+                let total = numberInt64(data[FirestorePaths.TeamField.totalTeamXp]) ?? 0
+                transaction.updateData([
+                    FirestorePaths.TeamField.currentWeeklyXp: weekly + Int64(amount),
+                    FirestorePaths.TeamField.totalTeamXp: total + Int64(amount)
+                ], forDocument: ref)
+            } catch {
+                if let pointer = errorPointer {
+                    pointer.pointee = error as NSError
+                }
+            }
         }
     }
 
-    func deleteIncomingTask(email: String, docId: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        guard isConfigured else {
-            completion(.success(()))
-            return
+    func setUserTeamId(uid: String?, email: String?, teamId: String?) {
+        guard isConfigured else { return }
+        let data: [String: Any] = [FirestorePaths.UserField.teamId: teamId ?? NSNull()]
+        if let uid = uid, !uid.isEmpty {
+            db.collection(FirestorePaths.Collection.users).document(uid).setData(data, merge: true)
         }
-        db.collection("users").document(email).collection("incoming_tasks").document(docId).delete { error in
-            if let error = error {
-                completion(.failure(error))
-            } else {
-                completion(.success(()))
-            }
+        let emailId = cleanEmail(email)
+        if !emailId.isEmpty {
+            db.collection(FirestorePaths.Collection.users).document(emailId).setData(data, merge: true)
         }
+    }
+
+    // MARK: - Remote Config
+
+    func fetchUpdateInfo() async -> AppUpdateInfo? {
+        guard isConfigured else { return nil }
+        guard let snapshot = try? await db.collection(FirestorePaths.Collection.appConfig)
+            .document(FirestorePaths.Document.updateInfo).getDocument(),
+              snapshot.exists else { return nil }
+        let data = snapshot.data() ?? [:]
+        return AppUpdateInfo(
+            versionCode: Int(numberInt64(data[FirestorePaths.UpdateField.versionCode]) ?? 0),
+            notes: data[FirestorePaths.UpdateField.notes] as? String ?? "",
+            versionName: data[FirestorePaths.UpdateField.versionName] as? String ?? "Yeni Sürüm"
+        )
+    }
+
+    func fetchAdsConfig() async -> AdsRemoteConfig {
+        var config = AdsRemoteConfig()
+        guard isConfigured else { return config }
+        guard let snapshot = try? await db.collection(FirestorePaths.Collection.appConfig)
+            .document(FirestorePaths.Document.ads).getDocument(),
+              snapshot.exists else { return config }
+        let data = snapshot.data() ?? [:]
+        if let enabled = data[FirestorePaths.AdsField.interstitialEnabled] as? Bool {
+            config.interstitialEnabled = enabled
+        }
+        if let cooldown = numberInt64(data[FirestorePaths.AdsField.cooldownSec]) {
+            config.cooldownSec = max(30, Int(cooldown))
+        }
+        if let every = numberInt64(data[FirestorePaths.AdsField.tabSwitchEvery]) {
+            config.tabSwitchEvery = max(2, Int(every))
+        }
+        if let grace = numberInt64(data[FirestorePaths.AdsField.startupGraceSec]) {
+            config.startupGraceSec = Int(grace)
+        }
+        return config
     }
 
     // MARK: - Storage
 
-    func uploadProfilePhoto(email: String, imageData: Data, completion: @escaping (Result<String, Error>) -> Void) {
-        guard isConfigured else {
-            completion(.failure(BackendError.serverError))
-            return
-        }
-        let ref = storage.reference().child("profile_photos/\(email).jpg")
-        ref.putData(imageData, metadata: nil) { _, error in
-            if let error = error {
-                completion(.failure(error))
-                return
-            }
-            ref.downloadURL { url, error in
-                if let error = error {
-                    completion(.failure(error))
-                } else if let url = url {
-                    completion(.success(url.absoluteString))
-                }
-            }
-        }
+    func uploadProfilePhoto(uid: String, data: Data) async throws -> String {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        guard !uid.isEmpty else { throw FirestoreServiceError.notConfigured }
+        let ref = storage.reference().child("\(FirestorePaths.Storage.profiles)/\(uid).jpg")
+        let metadata = StorageMetadata()
+        metadata.contentType = "image/jpeg"
+        _ = try await ref.putDataAsync(data, metadata: metadata)
+        let url = try await ref.downloadURL()
+        return "\(url.absoluteString)?t=\(nowMs())"
+    }
+
+    // MARK: - Timer
+
+    func updateTimerTargetEnd(uid: String, ms: Int64) {
+        guard isConfigured, !uid.isEmpty else { return }
+        db.collection(FirestorePaths.Collection.users).document(uid)
+            .updateData([FirestorePaths.UserField.timerTargetEnd: ms])
     }
 }
 

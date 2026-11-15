@@ -13,7 +13,7 @@ struct MonotaskingView: View {
                 VStack(spacing: 32) {
                     Spacer()
 
-                    Text("TEK GÖREV MODU")
+                    Text(L.tt("TEK GÖREV MODU", "SINGLE TASK MODE"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.terminalGreen)
                         .tracking(2)
@@ -48,7 +48,7 @@ struct MonotaskingView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark")
-                            Text("GÖREVİ TAMAMLA")
+                            Text(L.tt("GÖREVİ TAMAMLA", "COMPLETE TASK"))
                                 .font(.system(size: 16, weight: .bold))
                         }
                         .foregroundColor(.black)
@@ -63,7 +63,7 @@ struct MonotaskingView: View {
                         appVM.monotaskTask = nil
                         dismiss()
                     } label: {
-                        Text("ÇIK")
+                        Text(L.tt("ÇIK", "EXIT"))
                             .font(.system(size: 14))
                             .foregroundColor(.dimText)
                             .padding(.vertical, 8)
@@ -96,14 +96,14 @@ struct TomorrowPlanningView: View {
 
     private var dateFormatter: DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "tr_TR")
+        formatter.locale = LanguageManager.shared.locale
         formatter.dateFormat = "dd MMMM"
         return formatter
     }
 
     private var dayFormatter: DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "tr_TR")
+        formatter.locale = LanguageManager.shared.locale
         formatter.dateFormat = "EEEE"
         return formatter
     }
@@ -120,7 +120,7 @@ struct TomorrowPlanningView: View {
                                 Image(systemName: "calendar")
                                     .font(.system(size: 13))
                                     .foregroundColor(.terminalGreen)
-                                Text("GÜNLÜK PLAN")
+                                Text(L.tt("GÜNLÜK PLAN", "DAILY PLAN"))
                                     .font(.system(size: 12, weight: .black))
                                     .foregroundColor(.terminalGreen)
                                     .tracking(1.5)

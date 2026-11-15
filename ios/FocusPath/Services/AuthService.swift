@@ -2,8 +2,6 @@ import Foundation
 import UIKit
 import FirebaseCore
 import FirebaseAuth
-import FirebaseFirestore
-import GoogleSignIn
 
 enum AuthState {
     case loading
@@ -23,8 +21,8 @@ final class AuthService: ObservableObject {
     @Published var errorMessage: String = ""
     var isFirebaseConfigured: Bool = false
 
-    private var db: Firestore { Firestore.firestore() }
     private let defaults = UserDefaults.standard
+    private var didAttemptAutoLogin = false
 
     private init() {
         if let email = defaults.string(forKey: "saved_email"), !email.isEmpty {
@@ -35,130 +33,12 @@ final class AuthService: ObservableObject {
         }
     }
 
-    private struct RESTAuthResponse: Decodable {
-        let idToken: String?
-        let refreshToken: String?
-        let email: String?
-        let displayName: String?
-        let photoUrl: String?
-    }
-
-    private func parseRESTError(data: Data) -> String {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let err = json["error"] as? [String: Any],
-              let msg = err["message"] as? String else { return "Bilinmeyen hata oluştu." }
-        if msg.contains("EMAIL_NOT_FOUND") { return "Bu e-posta ile kayıtlı hesap bulunamadı." }
-        if msg.contains("INVALID_PASSWORD") || msg.contains("MISSING_PASSWORD") { return "Şifre yanlış." }
-        if msg.contains("EMAIL_EXISTS") { return "Bu e-posta zaten kayıtlı. Giriş yapmayı deneyin." }
-        if msg.contains("WEAK_PASSWORD") { return "Şifre en az 6 karakter olmalı." }
-        if msg.contains("INVALID_EMAIL") { return "Geçersiz e-posta adresi." }
-        if msg.contains("TOO_MANY_ATTEMPTS") { return "Çok fazla deneme. Daha sonra tekrar deneyin." }
-        if msg.contains("OPERATION_NOT_ALLOWED") { return "E-posta/şifre girişi devre dışı." }
-        if msg.contains("USER_DISABLED") { return "Bu hesap devre dışı bırakılmış." }
-        return msg
-    }
-
-    private func handleRESTSuccess(email: String, displayName: String?, photoUrl: String?, rememberMe: Bool) {
-        if rememberMe {
-            defaults.set(true, forKey: "remember_me")
-            defaults.set(email, forKey: "saved_email")
-        }
-        defaults.set(false, forKey: "is_local_mode")
-        defaults.set(true, forKey: "rest_authenticated")
-        userEmail = email
-        userName = displayName ?? String(email.split(separator: "@").first ?? "Kullanıcı")
-        userPhotoUrl = photoUrl
-        defaults.set(userName, forKey: "user_username")
-        defaults.set(userPhotoUrl ?? "", forKey: "user_photoUrl")
-        authState = .authenticated
-    }
-
-    private func restRequest(endpoint: String, body: [String: Any], completion: @escaping (RESTAuthResponse?, String?) -> Void) {
-        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:\(endpoint)?key=\(AppConfig.firebaseAPIKey)")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        URLSession.shared.dataTask(with: request) { [weak self] data, _, error in
-            if let error = error {
-                completion(nil, error.localizedDescription)
-                return
-            }
-            guard let data = data else {
-                completion(nil, "Bilinmeyen hata oluştu.")
-                return
-            }
-            if let resp = try? JSONDecoder().decode(RESTAuthResponse.self, from: data), resp.idToken != nil {
-                completion(resp, nil)
-            } else {
-                completion(nil, self?.parseRESTError(data: data) ?? "Bilinmeyen hata.")
-            }
-        }.resume()
-    }
-
-    private func loginWithEmailREST(email: String, password: String, rememberMe: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
-        restRequest(endpoint: "signInWithPassword", body: ["email": email, "password": password, "returnSecureToken": true]) { [weak self] resp, errMsg in
-            guard let self = self else { return }
-            if let resp = resp {
-                self.handleRESTSuccess(email: email, displayName: resp.displayName, photoUrl: resp.photoUrl, rememberMe: rememberMe)
-                completion(.success(()))
-            } else if let msg = errMsg {
-                if msg.lowercased().contains("network") || msg.lowercased().contains("internet") {
-                    self.loginLocal(email: email, password: password, rememberMe: rememberMe, completion: completion)
-                } else {
-                    self.errorMessage = msg
-                    completion(.failure(NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: msg])))
-                }
-            }
-        }
-    }
-
-    private func registerWithEmailREST(email: String, password: String, rememberMe: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
-        restRequest(endpoint: "signUp", body: ["email": email, "password": password, "returnSecureToken": true]) { [weak self] resp, errMsg in
-            guard let self = self else { return }
-            if let resp = resp {
-                self.handleRESTSuccess(email: email, displayName: resp.displayName, photoUrl: resp.photoUrl, rememberMe: rememberMe)
-                completion(.success(()))
-            } else if let msg = errMsg {
-                self.errorMessage = msg
-                completion(.failure(NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: msg])))
-            }
-        }
-    }
-
-    private func sendPasswordResetREST(email: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=\(AppConfig.firebaseAPIKey)")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["requestType": "PASSWORD_RESET", "email": email])
-        URLSession.shared.dataTask(with: request) { [weak self] data, _, error in
-            if let error = error {
-                completion(.failure(error))
-                return
-            }
-            guard let data = data else {
-                completion(.failure(NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: "Bilinmeyen hata."])))
-                return
-            }
-            if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], json["error"] != nil {
-                let msg = self?.parseRESTError(data: data) ?? "Bilinmeyen hata."
-                completion(.failure(NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: msg])))
-            } else {
-                completion(.success(()))
-            }
-        }.resume()
-    }
-
     func observeAuthState() {
         if !isFirebaseConfigured {
-            if defaults.bool(forKey: "rest_authenticated") {
+            if defaults.bool(forKey: "is_local_mode") {
                 userEmail = defaults.string(forKey: "saved_email") ?? ""
                 userName = defaults.string(forKey: "user_username") ?? "Kullanıcı"
                 userPhotoUrl = defaults.string(forKey: "user_photoUrl")
-                authState = .authenticated
-            } else if defaults.bool(forKey: "is_local_mode") || defaults.bool(forKey: "remember_me") {
-                userEmail = defaults.string(forKey: "saved_email") ?? "misafir@focuspath.com"
                 authState = .localMode
             } else {
                 authState = .unauthenticated
@@ -168,19 +48,36 @@ final class AuthService: ObservableObject {
 
         Auth.auth().addStateDidChangeListener { [weak self] _, user in
             guard let self = self else { return }
+            let isLocal = self.defaults.bool(forKey: "is_local_mode")
             if let user = user {
                 self.currentUser = user
-                self.userEmail = user.email ?? ""
-                self.userName = user.displayName ?? String(user.email?.split(separator: "@").first ?? "")
-                self.userPhotoUrl = user.photoURL?.absoluteString
-                self.authState = .authenticated
-                self.defaults.set(false, forKey: "is_local_mode")
-            } else {
-                if self.defaults.bool(forKey: "is_local_mode") {
+                if isLocal {
                     self.authState = .localMode
                 } else {
-                    self.authState = .unauthenticated
+                    self.userEmail = user.email ?? ""
+                    self.userName = user.displayName ?? String((user.email ?? "").split(separator: "@").first ?? "")
+                    self.userPhotoUrl = user.photoURL?.absoluteString
+                    self.authState = .authenticated
                 }
+            } else {
+                self.currentUser = nil
+                self.authState = isLocal ? .localMode : .unauthenticated
+            }
+        }
+        autoLogin()
+    }
+
+    private func autoLogin() {
+        guard !didAttemptAutoLogin else { return }
+        didAttemptAutoLogin = true
+        guard defaults.bool(forKey: "remember_me") else { return }
+        guard let savedEmail = KeychainStore.load("saved_email"), !savedEmail.isEmpty,
+              let savedPassword = KeychainStore.load("saved_password"), !savedPassword.isEmpty else { return }
+        let current = Auth.auth().currentUser
+        guard current == nil || current!.isAnonymous else { return }
+        loginEmail(email: savedEmail, password: savedPassword, rememberMe: true) { [weak self] result in
+            if case .failure = result {
+                self?.loginLocal(email: savedEmail, password: savedPassword, rememberMe: false) { _ in }
             }
         }
     }
@@ -188,114 +85,149 @@ final class AuthService: ObservableObject {
     func loginEmail(email: String, password: String, rememberMe: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let cleanPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !isFirebaseConfigured {
-            if AppConfig.hasFirebaseAPIKey {
-                loginWithEmailREST(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
-            } else {
-                loginLocal(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
-            }
+        guard !cleanEmail.isEmpty else {
+            fail("E-posta boş olamaz.", completion)
+            return
+        }
+        guard isFirebaseConfigured else {
+            loginLocal(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
             return
         }
 
         Auth.auth().signIn(withEmail: cleanEmail, password: cleanPass) { [weak self] result, error in
             guard let self = self else { return }
-            if let error = error {
-                let nsError = error as NSError
-                if nsError.code == AuthErrorCode.networkError.rawValue {
+            if error == nil, let user = result?.user {
+                self.handleSuccessfulLogin(user: user, email: cleanEmail, password: cleanPass, rememberMe: rememberMe)
+                completion(.success(()))
+                return
+            }
+            if (error as NSError?)?.code == AuthErrorCode.networkError.rawValue {
+                self.loginLocal(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
+                return
+            }
+            Auth.auth().createUser(withEmail: cleanEmail, password: cleanPass) { [weak self] created, createError in
+                guard let self = self else { return }
+                if createError == nil, let user = created?.user {
+                    self.handleSuccessfulLogin(user: user, email: cleanEmail, password: cleanPass, rememberMe: rememberMe)
+                    completion(.success(()))
+                    return
+                }
+                let code = (createError as NSError?)?.code
+                if code == AuthErrorCode.emailAlreadyInUse.rawValue {
+                    self.fail("Şifre yanlış. Şifrenizi unuttuysanız sıfırlayabilirsiniz.", completion)
+                } else if code == AuthErrorCode.weakPassword.rawValue {
+                    self.fail("Şifre en az 6 karakter olmalı.", completion)
+                } else if code == AuthErrorCode.invalidCredential.rawValue || code == AuthErrorCode.invalidEmail.rawValue {
+                    self.fail("Geçersiz e-posta veya şifre.", completion)
+                } else if code == AuthErrorCode.networkError.rawValue {
                     self.loginLocal(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
                 } else {
-                    self.createAccountOnLoginFailure(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
+                    self.fail("Giriş yapılamadı.", completion)
                 }
-            } else {
-                self.handleSuccessfulLogin(user: result?.user, email: cleanEmail, rememberMe: rememberMe)
-                completion(.success(()))
             }
         }
     }
 
-    private func createAccountOnLoginFailure(email: String, password: String, rememberMe: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
-        Auth.auth().createUser(withEmail: email, password: password) { [weak self] result, error in
+    func registerEmail(email: String, password: String, rememberMe: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let cleanPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanEmail.isEmpty else {
+            fail("E-posta boş olamaz.", completion)
+            return
+        }
+        guard isFirebaseConfigured else {
+            loginLocal(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
+            return
+        }
+
+        Auth.auth().createUser(withEmail: cleanEmail, password: cleanPass) { [weak self] result, error in
             guard let self = self else { return }
-            if let error = error {
-                let nsError = error as NSError
-                if nsError.code == AuthErrorCode.emailAlreadyInUse.rawValue {
-                    self.errorMessage = "Şifre yanlış. Bu e-posta Google ile kayıtlıysa \"Google ile Devam Et\"i kullanın ya da şifrenizi sıfırlayın."
-                } else if nsError.code == AuthErrorCode.weakPassword.rawValue {
-                    self.errorMessage = "Şifre en az 6 karakter olmalı."
-                } else if nsError.code == AuthErrorCode.invalidEmail.rawValue {
-                    self.errorMessage = "Geçersiz e-posta adresi."
-                } else if nsError.code == AuthErrorCode.networkError.rawValue {
-                    self.loginLocal(email: email, password: password, rememberMe: rememberMe, completion: completion)
-                    return
-                } else {
-                    self.errorMessage = error.localizedDescription
-                }
-                completion(.failure(error))
-            } else {
-                self.handleSuccessfulLogin(user: result?.user, email: email, rememberMe: rememberMe)
-                self.createUserProfile(email: email)
+            if error == nil, let user = result?.user {
+                self.handleSuccessfulLogin(user: user, email: cleanEmail, password: cleanPass, rememberMe: rememberMe)
                 completion(.success(()))
+                return
+            }
+            let code = (error as NSError?)?.code
+            if code == AuthErrorCode.emailAlreadyInUse.rawValue {
+                self.fail("Bu e-posta zaten kayıtlı. Giriş yapmayı deneyin.", completion)
+            } else if code == AuthErrorCode.weakPassword.rawValue {
+                self.fail("Şifre en az 6 karakter olmalı.", completion)
+            } else if code == AuthErrorCode.invalidEmail.rawValue || code == AuthErrorCode.invalidCredential.rawValue {
+                self.fail("Geçersiz e-posta adresi.", completion)
+            } else if code == AuthErrorCode.networkError.rawValue {
+                self.loginLocal(email: cleanEmail, password: cleanPass, rememberMe: true, completion: completion)
+            } else {
+                self.fail("Kayıt yapılamadı.", completion)
             }
         }
     }
 
-    private func handleSuccessfulLogin(user: User?, email: String, rememberMe: Bool) {
+    private func handleSuccessfulLogin(user: User?, email: String, password: String, rememberMe: Bool) {
         if rememberMe {
             defaults.set(true, forKey: "remember_me")
             defaults.set(email, forKey: "saved_email")
+            KeychainStore.save(email, for: "saved_email")
+            KeychainStore.save(password, for: "saved_password")
         }
         defaults.set(false, forKey: "is_local_mode")
         currentUser = user
-        userEmail = email
+        userEmail = email.lowercased()
         userName = user?.displayName ?? String(email.split(separator: "@").first ?? "")
         userPhotoUrl = user?.photoURL?.absoluteString
         defaults.set(userName, forKey: "user_username")
         defaults.set(userPhotoUrl ?? "", forKey: "user_photoUrl")
     }
 
-    func registerEmail(email: String, password: String, rememberMe: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
-        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let cleanPass = password.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !isFirebaseConfigured {
-            if AppConfig.hasFirebaseAPIKey {
-                registerWithEmailREST(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
-            } else {
-                loginLocal(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
-            }
-            return
-        }
-
-        Auth.auth().createUser(withEmail: cleanEmail, password: cleanPass) { [weak self] result, error in
-            guard let self = self else { return }
-            if let error = error {
-                self.errorMessage = error.localizedDescription
-                completion(.failure(error))
-            } else if let user = result?.user {
-                self.handleSuccessfulLogin(user: user, email: cleanEmail, rememberMe: rememberMe)
-                self.createUserProfile(email: cleanEmail)
-                completion(.success(()))
-            }
-        }
-    }
-
     func loginLocal(email: String, password: String, rememberMe: Bool, completion: @escaping (Result<Void, Error>) -> Void) {
-        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let finalEmail = cleanEmail.isEmpty ? "misafir@focuspath.com" : cleanEmail
-        defaults.set(true, forKey: "is_local_mode")
+        var cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if cleanEmail.isEmpty {
+            if let saved = defaults.string(forKey: "saved_email"), !saved.isEmpty {
+                cleanEmail = saved
+            } else if let existing = defaults.string(forKey: "guest_email"), !existing.isEmpty {
+                cleanEmail = existing
+            } else {
+                cleanEmail = "misafir_\(Self.randomHex(8))@focuspath.app"
+                defaults.set(cleanEmail, forKey: "guest_email")
+            }
+        }
         if rememberMe {
             defaults.set(true, forKey: "remember_me")
-            defaults.set(finalEmail, forKey: "saved_email")
-        } else {
-            defaults.set(false, forKey: "remember_me")
+            defaults.set(cleanEmail, forKey: "saved_email")
+            KeychainStore.save(cleanEmail, for: "saved_email")
+            KeychainStore.save(password, for: "saved_password")
         }
-        userEmail = finalEmail
-        userName = String(finalEmail.split(separator: "@").first ?? "Kullanıcı")
-        userPhotoUrl = nil
-        defaults.set(userName, forKey: "user_username")
-        defaults.set("", forKey: "user_photoUrl")
-        currentUser = nil
+
+        let nameFromEmail = String(cleanEmail.split(separator: "@").first ?? "User")
+        let storedName = defaults.string(forKey: "user_username")
+        let storedEmail = defaults.string(forKey: "saved_email")?.lowercased()
+        let resolvedName: String
+        if isGuestEmail(cleanEmail) {
+            var suffix = nameFromEmail
+            if suffix.hasPrefix("misafir_") { suffix.removeFirst("misafir_".count) }
+            if suffix.hasPrefix("guest_") { suffix.removeFirst("guest_".count) }
+            resolvedName = "Misafir-\(suffix)"
+        } else if let storedName = storedName, !isGuestName(storedName), storedEmail == cleanEmail {
+            resolvedName = storedName
+        } else {
+            resolvedName = nameFromEmail
+        }
+
+        let storedPhoto = defaults.string(forKey: "user_photoUrl")
+        let sameAccount = storedEmail == cleanEmail
+        userEmail = cleanEmail
+        userName = resolvedName
+        userPhotoUrl = sameAccount ? storedPhoto : nil
+        defaults.set(resolvedName, forKey: "user_username")
+        if sameAccount, let storedPhoto = storedPhoto {
+            defaults.set(storedPhoto, forKey: "user_photoUrl")
+        } else {
+            defaults.removeObject(forKey: "user_photoUrl")
+        }
+        defaults.set(true, forKey: "is_local_mode")
+        defaults.set(cleanEmail, forKey: "local_mode_email")
         authState = .localMode
-        if isFirebaseConfigured {
+
+        if isFirebaseConfigured, Auth.auth().currentUser == nil {
             Auth.auth().signInAnonymously { [weak self] result, _ in
                 self?.currentUser = result?.user
             }
@@ -304,63 +236,16 @@ final class AuthService: ObservableObject {
     }
 
     func sendPasswordReset(email: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        if !isFirebaseConfigured {
-            if AppConfig.hasFirebaseAPIKey {
-                let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                sendPasswordResetREST(email: cleanEmail, completion: completion)
-            } else {
-                completion(.success(()))
-            }
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard isFirebaseConfigured else {
+            completion(.success(()))
             return
         }
-        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         Auth.auth().sendPasswordReset(withEmail: cleanEmail) { error in
             if let error = error {
                 completion(.failure(error))
             } else {
                 completion(.success(()))
-            }
-        }
-    }
-
-    func signInWithGoogle(presenting viewController: UIViewController, completion: @escaping (Result<Void, Error>) -> Void) {
-        guard isFirebaseConfigured, let clientID = FirebaseApp.app()?.options.clientID else {
-            let error = NSError(
-                domain: "AuthService",
-                code: -1,
-                userInfo: [NSLocalizedDescriptionKey: "Google girişi için GoogleService-Info.plist gerekli. Yerel modda devam edebilirsiniz."]
-            )
-            completion(.failure(error))
-            return
-        }
-        Task { @MainActor in
-            do {
-                GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
-                let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: viewController)
-                guard let idToken = result.user.idToken?.tokenString else {
-                    let error = NSError(
-                        domain: "AuthService",
-                        code: -2,
-                        userInfo: [NSLocalizedDescriptionKey: "Google kimlik doğrulaması başarısız."]
-                    )
-                    self.errorMessage = error.localizedDescription
-                    completion(.failure(error))
-                    return
-                }
-                let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: result.user.accessToken.tokenString)
-                let authResult = try await Auth.auth().signIn(with: credential)
-                let user = authResult.user
-                self.currentUser = user
-                self.userEmail = user.email ?? ""
-                self.userName = user.displayName ?? String(self.userEmail.split(separator: "@").first ?? "")
-                self.userPhotoUrl = user.photoURL?.absoluteString
-                self.defaults.set(false, forKey: "is_local_mode")
-                self.defaults.set(self.userName, forKey: "user_username")
-                self.defaults.set(self.userPhotoUrl ?? "", forKey: "user_photoUrl")
-                completion(.success(()))
-            } catch {
-                self.errorMessage = error.localizedDescription
-                completion(.failure(error))
             }
         }
     }
@@ -373,6 +258,11 @@ final class AuthService: ObservableObject {
                 errorMessage = error.localizedDescription
             }
         }
+        if !defaults.bool(forKey: "remember_me") {
+            KeychainStore.delete("saved_email")
+            KeychainStore.delete("saved_password")
+            defaults.removeObject(forKey: "saved_email")
+        }
         defaults.removeObject(forKey: "remember_me")
         defaults.removeObject(forKey: "is_local_mode")
         defaults.removeObject(forKey: "rest_authenticated")
@@ -383,18 +273,22 @@ final class AuthService: ObservableObject {
         authState = .unauthenticated
     }
 
-    private func createUserProfile(email: String) {
-        guard isFirebaseConfigured else { return }
-        let username = email.components(separatedBy: "@").first ?? "Kullanıcı"
-        let profile: [String: Any] = [
-            "email": email,
-            "username": username,
-            "xp": 0,
-            "coins": 0,
-            "level": 1,
-            "photoUrl": "",
-            "createdAt": Timestamp()
-        ]
-        db.collection("users").document(email).setData(profile) { _ in }
+    private func fail(_ message: String, _ completion: @escaping (Result<Void, Error>) -> Void) {
+        errorMessage = message
+        completion(.failure(NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: message])))
+    }
+
+    private func isGuestEmail(_ email: String) -> Bool {
+        email.hasPrefix("misafir_") || email.hasPrefix("guest_")
+    }
+
+    private func isGuestName(_ name: String?) -> Bool {
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return true }
+        return name == "ANONYMOUS" || name == "User" || name.hasPrefix("Misafir-") || name.hasPrefix("guest_")
+    }
+
+    private static func randomHex(_ length: Int) -> String {
+        let raw = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        return String(raw.prefix(length))
     }
 }

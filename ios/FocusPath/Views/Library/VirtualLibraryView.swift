@@ -15,25 +15,7 @@ struct LibraryRoom {
     let emoji: String
 }
 
-struct LibraryRoomMember: Identifiable {
-    let id: String
-    let name: String
-    let isFocusing: Bool
-    let readingTitle: String?
-    let isMe: Bool
-    let roomId: String
-}
-
-let libraryPlanets: [LibraryPlanet] = [
-    LibraryPlanet(id: "merkur", name: "Merkür", emoji: "☄️"),
-    LibraryPlanet(id: "venus", name: "Venüs", emoji: "✨"),
-    LibraryPlanet(id: "dunya", name: "Dünya", emoji: "🌍"),
-    LibraryPlanet(id: "mars", name: "Mars", emoji: "🔴"),
-    LibraryPlanet(id: "jupiter", name: "Jüpiter", emoji: "🌀"),
-    LibraryPlanet(id: "saturn", name: "Satürn", emoji: "🪐"),
-    LibraryPlanet(id: "uranus", name: "Uranüs", emoji: "🧊"),
-    LibraryPlanet(id: "neptun", name: "Neptün", emoji: "🌊")
-]
+let libraryPlanets: [LibraryPlanet] = LibraryConstants.planets
 
 let roomsPerPlanet = 20
 
@@ -108,9 +90,7 @@ struct VirtualLibraryView: View {
                 appVM.selectedFocusSound = savedFocusSound
             }
         }
-        .sheet(item: $selectedBook, onDismiss: {
-            appVM.setLibraryReading(nil)
-        }) { book in
+        .sheet(item: $selectedBook) { book in
             BookReaderView(book: book)
         }
         .sheet(isPresented: $showImport) {
@@ -128,11 +108,11 @@ struct VirtualLibraryView: View {
                 .font(.system(size: 44))
                 .foregroundColor(.terminalGreen)
 
-            Text("Sanal Kütüphane")
+            Text(L.tt("Sanal Kütüphane", "Virtual Library"))
                 .font(.system(size: 20, weight: .heavy))
                 .foregroundColor(.white)
 
-            Text("Dünya çapındaki üyelerle sessizce odaklan.")
+            Text(L.tt("Dünya çapındaki üyelerle sessizce odaklan.", "Focus silently with members around the world."))
                 .font(.system(size: 12))
                 .foregroundColor(.white.opacity(0.8))
                 .multilineTextAlignment(.center)
@@ -149,7 +129,7 @@ struct VirtualLibraryView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.left")
                         .font(.system(size: 13))
-                    Text("GERİ DÖN")
+                    Text(L.tt("GERİ DÖN", "GO BACK"))
                         .font(.system(size: 13, weight: .medium))
                 }
                 .foregroundColor(.white.opacity(0.7))
@@ -167,10 +147,10 @@ struct VirtualLibraryView: View {
                 .foregroundColor(strictMode ? .terminalGreen : .dimText)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("SERT MOD")
+                Text(L.tt("SERT MOD", "STRICT MODE"))
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(strictMode ? .terminalGreen : .white)
-                Text("Otomatik DND aktif")
+                Text(L.tt("Otomatik DND aktif", "Auto DND active"))
                     .font(.system(size: 8))
                     .foregroundColor(.dimText)
             }
@@ -212,7 +192,7 @@ struct VirtualLibraryView: View {
             Button {
                 startSession(pomodoro: false, duration: 86400)
             } label: {
-                Text("∞ Sınırsız")
+                Text(L.tt("∞ Sınırsız", "∞ Unlimited"))
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(.black)
                     .frame(height: 38)
@@ -255,9 +235,9 @@ struct VirtualLibraryView: View {
 
     private var loadingText: String {
         switch step {
-        case 0: return "KÜTÜPHANE KAPILARI AÇILIYOR..."
-        case 1: return "SESSİZ MASALAR BULUNUYOR..."
-        case 2: return "ÇALIŞMA GRUBUNA KATILINIYOR..."
+        case 0: return L.tt("KÜTÜPHANE KAPILARI AÇILIYOR...", "LIBRARY DOORS ARE OPENING...")
+        case 1: return L.tt("SESSİZ MASALAR BULUNUYOR...", "FINDING QUIET DESKS...")
+        case 2: return L.tt("ÇALIŞMA GRUBUNA KATILINIYOR...", "JOINING THE STUDY GROUP...")
         default: return ""
         }
     }
@@ -303,20 +283,20 @@ struct VirtualLibraryView: View {
     private var headerView: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("AI ARAŞTIRMA & KÜTÜPHANE")
+                Text(L.tt("AI ARAŞTIRMA & KÜTÜPHANE", "AI RESEARCH & LIBRARY"))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 
                 HStack(spacing: 4) {
-                    Text("⚡ 7/24 SINIRSIZ")
+                    Text(L.tt("⚡ 7/24 SINIRSIZ", "⚡ 24/7 UNLIMITED"))
                         .font(.system(size: 8, weight: .black))
                         .foregroundColor(.accentYellow)
                         .lineLimit(1)
 
                     if strictMode {
-                        Text("STRICT")
+                        Text(L.tt("STRICT", "STRICT"))
                             .font(.system(size: 6, weight: .bold))
                             .foregroundColor(.accentRed.opacity(0.8))
                             .padding(.horizontal, 3)
@@ -392,9 +372,9 @@ struct VirtualLibraryView: View {
 
     private func subTabLabel(_ tab: Int) -> String {
         switch tab {
-        case 0: return "📚 Kütüphane"
-        case 1: return "🧠 AI"
-        case 2: return "👥 Üyeler"
+        case 0: return L.tt("📚 Kütüphane", "📚 Library")
+        case 1: return L.tt("🧠 AI", "🧠 AI")
+        case 2: return L.tt("👥 Üyeler", "👥 Members")
         default: return ""
         }
     }
@@ -406,7 +386,7 @@ struct VirtualLibraryView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 12))
                         .foregroundColor(.dimText)
-                    TextField("Kitap ara...", text: $searchText)
+                    TextField(L.tt("Kitap ara...", "Search books..."), text: $searchText)
                         .font(.system(size: 12))
                         .foregroundColor(.white)
                 }
@@ -431,7 +411,7 @@ struct VirtualLibraryView: View {
                     Image(systemName: "books.vertical")
                         .font(.system(size: 32))
                         .foregroundColor(.dimText)
-                    Text("Kitap yok. ↑ ile ekle.")
+                    Text(L.tt("Kitap yok. ↑ ile ekle.", "No books. Add one with ↑."))
                         .font(.system(size: 11))
                         .foregroundColor(.dimText)
                 }
@@ -442,12 +422,11 @@ struct VirtualLibraryView: View {
                     ForEach(filteredBooks, id: \.id) { book in
                         Button {
                             selectedBook = book
-                            appVM.setLibraryReading(book.title)
                         } label: {
                             bookCard(book)
                         }
                         .contextMenu {
-                            Button("Sil", role: .destructive) {
+                            Button(L.tt("Sil", "Delete"), role: .destructive) {
                                 appVM.deleteBook(book)
                             }
                         }
@@ -489,7 +468,7 @@ struct VirtualLibraryView: View {
                 }
                 HStack(spacing: 4) {
                     if book.totalPages > 0 {
-                        Text("S. \(book.currentPage)/\(book.totalPages)")
+                        Text(L.f("S. %d/%d", "p. %d/%d", book.currentPage, book.totalPages))
                             .font(.system(size: 9))
                             .foregroundColor(.terminalGreen)
                     }
@@ -516,7 +495,7 @@ struct VirtualLibraryView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 3) {
                     ForEach(libraryPlanets, id: \.id) { planet in
-                        let count = appVM.libraryRoomCounts[planet.id] ?? 0
+                        let count = appVM.libraryPlanetCounts[planet.id] ?? 0
                         let isSelected = planet.id == currentPlanetId
                         Button {
                             switchPlanet(planet.id)
@@ -536,7 +515,7 @@ struct VirtualLibraryView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 3) {
                     ForEach(libraryRooms.filter { $0.planetId == currentPlanetId }, id: \.id) { room in
-                        let isSelected = room.id == appVM.currentLibraryRoomId
+                        let isSelected = room.id == appVM.currentLibraryRoom
                         Button {
                             appVM.switchLibraryRoom(room.id)
                         } label: {
@@ -551,9 +530,9 @@ struct VirtualLibraryView: View {
                 }
             }
 
-            let currentRoom = libraryRooms.first { $0.id == appVM.currentLibraryRoomId }
+            let currentRoom = libraryRooms.first { $0.id == appVM.currentLibraryRoom }
             let planet = libraryPlanets.first { $0.id == currentPlanetId }
-            Text("\(planet?.emoji ?? "🌍") \(planet?.name ?? "Dünya") \(currentRoom?.subRoom ?? 1) · \(appVM.libraryRoomMembers.count) üye")
+            Text(L.f("%@ %@ %d · %d üye", "%@ %@ %d · %d members", planet?.emoji ?? "🌍", planet?.name ?? L.tt("Dünya", "Earth"), currentRoom?.subRoom ?? 1, appVM.libraryRoomMembers.count))
                 .font(.system(size: 9))
                 .foregroundColor(.dimText)
 
@@ -562,7 +541,7 @@ struct VirtualLibraryView: View {
                     Image(systemName: "person.3.sequence")
                         .font(.system(size: 28))
                         .foregroundColor(.dimText)
-                    Text("Çevrimdışı modda")
+                    Text(L.tt("Çevrimdışı modda", "In offline mode"))
                         .font(.system(size: 11))
                         .foregroundColor(.dimText)
                 }
@@ -579,12 +558,12 @@ struct VirtualLibraryView: View {
     }
 
     private var currentPlanetId: String {
-        let parts = appVM.currentLibraryRoomId.split(separator: "_")
+        let parts = appVM.currentLibraryRoom.split(separator: "_")
         return parts.first.map { String($0) } ?? "dunya"
     }
 
     private func switchPlanet(_ planetId: String) {
-        let parts = appVM.currentLibraryRoomId.split(separator: "_")
+        let parts = appVM.currentLibraryRoom.split(separator: "_")
         let subRoom = parts.count > 1 ? (Int(parts[1]) ?? 1) : 1
         let clamped = min(max(subRoom, 1), roomsPerPlanet)
         appVM.switchLibraryRoom("\(planetId)_\(clamped)")
@@ -606,17 +585,17 @@ struct VirtualLibraryView: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.white)
                     if member.isMe {
-                        Text("(Sen)")
+                        Text(L.tt("(Sen)", "(You)"))
                             .font(.system(size: 9))
                             .foregroundColor(.terminalGreen)
                     }
                 }
                 if member.isFocusing {
-                    Text("Odaklanıyor...")
+                    Text(L.tt("Odaklanıyor...", "Focusing..."))
                         .font(.system(size: 10))
                         .foregroundColor(.terminalGreen)
                 } else {
-                    Text("Boşta")
+                    Text(L.tt("Boşta", "Idle"))
                         .font(.system(size: 10))
                         .foregroundColor(.dimText)
                 }
@@ -650,7 +629,7 @@ struct VirtualLibraryView: View {
             HStack(spacing: 6) {
                 Image(systemName: "rectangle.portrait.and.arrow.right")
                     .font(.system(size: 12))
-                Text("AYRIL")
+                Text(L.tt("AYRIL", "LEAVE"))
                     .font(.system(size: 13, weight: .bold))
             }
             .foregroundColor(.white)

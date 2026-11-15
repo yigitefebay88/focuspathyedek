@@ -3,285 +3,452 @@ import SwiftUI
 struct FriendsView: View {
     @EnvironmentObject var appVM: AppViewModel
     @Environment(\.dismiss) var dismiss
-    @State private var showAddFriend = false
-    @State private var friendEmail = ""
-    @State private var showLeaderboard = false
-    @State private var selectedTab = 0
+    @State private var searchEmail = ""
+    @State private var isSearching = false
+    @State private var selectedFriendForTask: LeaderboardUser? = nil
+    @State private var taskTargetFriend: LeaderboardUser? = nil
+    @State private var taskTitleInput = ""
+    @State private var taskRewardInput = "50"
+    @State private var chatFriend: LeaderboardUser? = nil
+    @State private var toastMessage = ""
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.darkBackground.ignoresSafeArea()
+        ZStack {
+            Color.darkBackground.ignoresSafeArea()
 
-                VStack(spacing: 0) {
-                    segmentControl
+            VStack(spacing: 0) {
+                header
+                    .padding(.horizontal, 20)
+                    .padding(.top, 20)
 
-                    if selectedTab == 0 {
-                        friendsList
-                    } else if selectedTab == 1 {
-                        requestsList
-                    } else {
-                        leaderboardList
-                    }
+                Spacer().frame(height: 16)
+
+                searchField
+                    .padding(.horizontal, 20)
+
+                Spacer().frame(height: 8)
+
+                Button {
+                    search()
+                } label: {
+                    Text("Kullanıcı Ara")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.terminalGreen)
+                        .cornerRadius(12)
                 }
+                .padding(.horizontal, 20)
+
+                if !appVM.friendSearchStatus.isEmpty {
+                    Text(appVM.friendSearchStatus)
+                        .font(.system(size: 12))
+                        .foregroundColor(Color.terminalGreen)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20)
+                        .padding(.top, 4)
+                }
+
+                if let foundUser = appVM.searchedUser {
+                    searchResultCard(foundUser)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 8)
+                }
+
+                Spacer().frame(height: 12)
+
+                if !appVM.cloudFriendRequests.isEmpty {
+                    requestsSection
+                    Spacer().frame(height: 12)
+                }
+
+                Text("👥 ARKADAŞLARIM")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(Color.white.opacity(0.8))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+
+                friendsList
+
+                Spacer().frame(height: 16)
+
+                Button {
+                    dismiss()
+                } label: {
+                    Text("Kapat")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color(red: 0.098, green: 0.463, blue: 0.824))
+                        .cornerRadius(12)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
             }
-            .navigationTitle("Sosyal")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.terminalGreen)
-                    }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showAddFriend = true } label: {
-                        Image(systemName: "person.badge.plus")
-                            .foregroundColor(.terminalGreen)
-                    }
-                }
+        }
+        .overlay(alignment: .bottom) {
+            if !toastMessage.isEmpty {
+                Text(toastMessage)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color.terminalGreen)
+                    .cornerRadius(12)
+                    .padding(.bottom, 90)
+                    .transition(.opacity)
             }
-            .alert("Arkadaş Ekle", isPresented: $showAddFriend) {
-                TextField("E-posta adresi", text: $friendEmail)
-                Button("İptal", role: .cancel) {}
-                Button("Gönder") {
-                    appVM.sendFriendRequest(to: friendEmail)
-                    friendEmail = ""
-                }
-            } message: {
-                Text("Arkadaşının e-posta adresini gir")
+        }
+        .animation(.easeInOut(duration: 0.2), value: toastMessage)
+        .alert(
+            "🎯 \(selectedFriendForTask?.name ?? "") adlı kullanıcıya görev yaz",
+            isPresented: Binding(
+                get: { selectedFriendForTask != nil },
+                set: { if !$0 { selectedFriendForTask = nil } }
+            )
+        ) {
+            TextField("Görev Açıklaması (Örn: 30 dk kod yaz)", text: $taskTitleInput)
+            TextField("Ödül (Coin)", text: $taskRewardInput)
+            Button("İptal", role: .cancel) {
+                selectedFriendForTask = nil
+                taskTargetFriend = nil
             }
+            Button("Gönder") {
+                sendTask()
+            }
+        }
+        .sheet(item: $chatFriend) { friend in
+            DirectChatView(friend: friend)
+                .environmentObject(appVM)
         }
     }
 
-    private var segmentControl: some View {
-        Picker("", selection: $selectedTab) {
-            Text("Arkadaşlar").tag(0)
-            Text("İstekler (\(appVM.friendRequests.count))").tag(1)
-            Text("Liderlik").tag(2)
+    private var header: some View {
+        HStack(spacing: 12) {
+            Text("👥")
+                .font(.system(size: 24))
+            Text("ARKADAŞ SİSTEMİ")
+                .font(.system(size: 22, weight: .heavy))
+                .foregroundColor(Color.terminalGreen)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer()
         }
-        .pickerStyle(.segmented)
-        .padding()
+    }
+
+    private var searchField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("E-posta ile Ara")
+                .font(.system(size: 11))
+                .foregroundColor(.gray)
+            TextField("", text: $searchEmail)
+                .font(.system(size: 15))
+                .foregroundColor(.white)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.emailAddress)
+                .padding(.vertical, 8)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.surfaceColor)
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.3), lineWidth: 1))
+    }
+
+    private func searchResultCard(_ foundUser: LeaderboardUser) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(foundUser.name)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(.white)
+                Text("XP: \(foundUser.score)")
+                    .font(.system(size: 12))
+                    .foregroundColor(Color.white.opacity(0.8))
+            }
+            Spacer()
+            Button {
+                addFriend(foundUser)
+            } label: {
+                Text("Ekle")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.terminalGreen)
+                    .cornerRadius(8)
+            }
+        }
+        .padding(12)
+        .background(Color.black.opacity(0.5))
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.terminalGreen.opacity(0.3), lineWidth: 0.5))
+    }
+
+    private var requestsSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("📩 GELEN İSTEKLER")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(Color.terminalGreen)
+                .padding(.horizontal, 20)
+
+            ScrollView {
+                LazyVStack(spacing: 4) {
+                    ForEach(appVM.cloudFriendRequests) { request in
+                        HStack {
+                            Text(request.name)
+                                .font(.system(size: 13))
+                                .foregroundColor(.white)
+                            Spacer()
+                            Button {
+                                let message = appVM.acceptFriendRequest(request)
+                                showToast(message)
+                            } label: {
+                                Text("Kabul")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(.black)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.green)
+                                    .cornerRadius(8)
+                            }
+                        }
+                        .padding(8)
+                        .background(Color.white.opacity(0.05))
+                        .cornerRadius(8)
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
+            .frame(height: 100)
+        }
     }
 
     private var friendsList: some View {
         ScrollView {
-            VStack(spacing: 10) {
-                if appVM.friends.isEmpty {
-                    emptyState(icon: "person.2.fill", text: "Henüz arkadaş yok", subtext: "Arkadaş eklemek için + butonuna dokun")
-                } else {
-                    ForEach(appVM.friends) { friend in
-                        friendCard(friend)
-                    }
+            LazyVStack(spacing: 8) {
+                ForEach(appVM.friendsList) { friend in
+                    friendRow(friend)
                 }
             }
-            .padding()
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
         }
     }
 
-    private var requestsList: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                if appVM.friendRequests.isEmpty {
-                    emptyState(icon: "envelope.open.fill", text: "İstek yok", subtext: "Yeni arkadaşlık isteği yok")
-                } else {
-                    ForEach(appVM.friendRequests) { request in
-                        HStack(spacing: 12) {
-                            ZStack {
-                                Circle()
-                                    .fill(Color.terminalGreen.opacity(0.15))
-                                    .frame(width: 44, height: 44)
-                                Image(systemName: "person.circle.fill")
-                                    .foregroundColor(.terminalGreen)
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(request.from.components(separatedBy: "@").first ?? request.from)
-                                    .font(.system(size: 14, weight: .medium))
-                                    .foregroundColor(.white)
-                                Text("Arkadaşlık isteği")
-                                    .font(.system(size: 11))
-                                    .foregroundColor(.dimText)
-                            }
-                            Spacer()
-                            Button {
-                                appVM.acceptFriendRequest(request)
-                            } label: {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 24))
-                                    .foregroundColor(.terminalGreen)
-                            }
-                        }
-                        .padding(12)
-                        .background(Color.surfaceColor)
-                        .cornerRadius(12)
-                    }
-                }
-            }
-            .padding()
-        }
-    }
-
-    private var leaderboardList: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                ForEach(Array(appVM.leaderboard.enumerated()), id: \.element.id) { index, user in
-                    HStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(index < 3 ? [Color.accentYellow, Color.dimText, Color.accentRed][index].opacity(0.2) : Color.surfaceColor)
-                                .frame(width: 40, height: 40)
-                            Text("\(index + 1)")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundColor(index < 3 ? [Color.accentYellow, Color.dimText, Color.accentRed][index] : .white)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(user.username)
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundColor(.white)
-                            Text("Seviye \(user.level)")
-                                .font(.system(size: 11))
-                                .foregroundColor(.dimText)
-                        }
-                        Spacer()
-                        Text("\(user.xp) XP")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(.terminalGreen)
-                    }
-                    .padding(12)
-                    .background(Color.surfaceColor)
-                    .cornerRadius(12)
-                }
-            }
-            .padding()
-        }
-    }
-
-    private func friendCard(_ friend: UserProfile) -> some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(Color.terminalGreen.opacity(0.15))
-                    .frame(width: 44, height: 44)
-                Text(String(friend.username.prefix(1)).uppercased())
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.terminalGreen)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(friend.username)
-                    .font(.system(size: 14, weight: .medium))
+    private func friendRow(_ friend: LeaderboardUser) -> some View {
+        let isOnline = abs(nowMs() - friend.timestamp) < 15 * 60 * 1000
+        return HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(friend.name)
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundColor(.white)
-                Text("Seviye \(friend.level) • \(friend.xp) XP")
-                    .font(.system(size: 11))
-                    .foregroundColor(.dimText)
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(isOnline ? Color.green : Color.gray)
+                        .frame(width: 6, height: 6)
+                    Text(isOnline ? "Online" : "Offline")
+                        .font(.system(size: 10))
+                        .foregroundColor(isOnline ? Color.green.opacity(0.7) : .gray)
+                }
             }
             Spacer()
-            Circle()
-                .fill(friend.isFocusing ? Color.terminalGreen : Color.dimText)
-                .frame(width: 8, height: 8)
+            HStack(spacing: 8) {
+                Button {
+                    taskTitleInput = ""
+                    taskRewardInput = "50"
+                    taskTargetFriend = friend
+                    selectedFriendForTask = friend
+                } label: {
+                    Text("🎯 Görev")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.terminalGreen)
+                        .cornerRadius(8)
+                }
+                Button {
+                    chatFriend = friend
+                } label: {
+                    Image(systemName: "bubble.left.fill")
+                        .font(.system(size: 13))
+                        .foregroundColor(Color.terminalGreen)
+                }
+                Button {
+                    let message = appVM.removeFriend(uid: friend.uid, email: friend.email)
+                    showToast(message)
+                } label: {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 13))
+                        .foregroundColor(Color.red.opacity(0.6))
+                }
+            }
         }
-        .padding(12)
-        .background(Color.surfaceColor)
+        .padding(10)
+        .background(Color.black.opacity(0.3))
         .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.1), lineWidth: 0.5))
     }
 
-    private func emptyState(icon: String, text: String, subtext: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 40))
-                .foregroundColor(.dimText)
-            Text(text)
-                .font(.system(size: 15))
-                .foregroundColor(.dimText)
-            Text(subtext)
-                .font(.system(size: 13))
-                .foregroundColor(.dimText)
-                .multilineTextAlignment(.center)
+    private func search() {
+        guard !isSearching else { return }
+        isSearching = true
+        let email = searchEmail
+        Task {
+            let status = await appVM.searchFriend(email: email)
+            isSearching = false
+            if status == "Kullanıcı bulunamadı! (Kullanıcının sistemde kaydı olmayabilir)" {
+                showToast(status)
+            }
         }
-        .padding(.top, 60)
+    }
+
+    private func addFriend(_ user: LeaderboardUser) {
+        Task {
+            let message = await appVM.addFriend(user)
+            showToast(message)
+            if message == "İstek gönderildi!" {
+                appVM.searchedUser = nil
+                searchEmail = ""
+            }
+        }
+    }
+
+    private func sendTask() {
+        guard let friend = taskTargetFriend ?? selectedFriendForTask else { return }
+        let title = taskTitleInput
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let reward = Int(taskRewardInput) ?? 50
+        Task {
+            let message = await appVM.sendTaskToFriend(friend: friend, title: title, reward: reward)
+            showToast(message)
+            if message == "Görev başarıyla gönderildi!" {
+                selectedFriendForTask = nil
+                taskTargetFriend = nil
+                taskTitleInput = ""
+            }
+        }
+    }
+
+    private func showToast(_ message: String) {
+        toastMessage = message
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            if toastMessage == message { toastMessage = "" }
+        }
     }
 }
 
 struct DirectChatView: View {
     @EnvironmentObject var appVM: AppViewModel
-    let friend: UserProfile
-    @State private var messages: [ChatMessage] = []
-    @State private var input = ""
+    @Environment(\.dismiss) var dismiss
+    let friend: LeaderboardUser
+    @State private var chatInput = ""
 
-    var body: some View {
-        VStack(spacing: 0) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 10) {
-                        ForEach(messages) { msg in
-                            messageBubble(msg)
-                                .id(msg.id)
-                        }
-                    }
-                    .padding()
-                }
-                .onChange(of: messages.count) { _ in
-                    withAnimation {
-                        proxy.scrollTo(messages.last?.id, anchor: .bottom)
-                    }
-                }
-            }
-
-            inputBar
-        }
-        .navigationTitle(friend.username)
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { loadMessages() }
+    private var messages: [DirectMessage] {
+        let myEmail = appVM.userEmail.lowercased()
+        let targetEmail = friend.email.lowercased()
+        return appVM.directMessages.filter { message in
+            (message.from.lowercased() == myEmail && message.to.lowercased() == targetEmail)
+                || (message.to.lowercased() == myEmail && message.from.lowercased() == targetEmail)
+        }.sorted { $0.timestamp < $1.timestamp }
     }
 
-    private func messageBubble(_ msg: ChatMessage) -> some View {
-        HStack {
-            if msg.isFromMe { Spacer() }
-            VStack(alignment: msg.isFromMe ? .trailing : .leading, spacing: 4) {
-                Text(msg.text)
-                    .font(.system(size: 14))
-                    .foregroundColor(msg.isFromMe ? .black : .white)
-                    .padding(12)
-                    .background(msg.isFromMe ? Color.terminalGreen : Color.surfaceColor)
-                    .cornerRadius(16)
-                Text(msg.timestamp.formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: 10))
-                    .foregroundColor(.dimText)
+    var body: some View {
+        ZStack {
+            Color.darkBackground.ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(Color.terminalGreen)
+                    Text(friend.name.uppercased())
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(Color.terminalGreen)
+                    Spacer()
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.gray)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 16)
+
+                Divider()
+                    .background(Color.gray.opacity(0.2))
+                    .padding(.vertical, 8)
+
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 8) {
+                            ForEach(messages) { message in
+                                messageBubble(message)
+                                    .id(message.id)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    .onChange(of: messages.count) { _, _ in
+                        if let last = messages.last {
+                            withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
+                        }
+                    }
+                }
+
+                Spacer().frame(height: 12)
+
+                HStack(spacing: 8) {
+                    TextField("", text: $chatInput, prompt: Text("Bir şey sor...").foregroundColor(.gray))
+                        .font(.system(size: 12))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(Color.surfaceColor)
+                        .cornerRadius(24)
+                    Button {
+                        send()
+                    } label: {
+                        Image(systemName: "paperplane.fill")
+                            .font(.system(size: 16))
+                            .foregroundColor(Color.terminalGreen)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
-            if !msg.isFromMe { Spacer() }
+        }
+    }
+
+    private func messageBubble(_ message: DirectMessage) -> some View {
+        let isUser = message.from.lowercased() == appVM.userEmail.lowercased()
+        return HStack {
+            if isUser { Spacer() }
+            Text(message.text)
+                .font(.system(size: 12))
+                .foregroundColor(.white)
+                .padding(8)
+                .background(isUser ? Color.terminalGreen.opacity(0.1) : Color.gray.opacity(0.1))
+                .cornerRadius(12)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(isUser ? Color.terminalGreen : Color.gray.opacity(0.3), lineWidth: 0.5)
+                )
+            if !isUser { Spacer() }
         }
         .frame(maxWidth: .infinity)
     }
 
-    private var inputBar: some View {
-        HStack {
-            TextField("Mesaj...", text: $input)
-                .foregroundColor(.white)
-                .padding(12)
-                .background(Color.surfaceColor)
-                .cornerRadius(20)
-            Button {
-                sendMessage()
-            } label: {
-                Image(systemName: "paperplane.fill")
-                    .foregroundColor(.terminalGreen)
-                    .padding(8)
-            }
-        }
-        .padding()
-        .background(Color.darkBackground)
-    }
-
-    private func loadMessages() {
-        messages = appVM.dataManager.loadChatMessages(with: friend.email)
-    }
-
-    private func sendMessage() {
-        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func send() {
+        let text = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        let msg = ChatMessage(text: text, isFromMe: true, timestamp: Date())
-        messages.append(msg)
-        appVM.dataManager.saveChatMessage(msg, with: friend.email)
-        input = ""
+        appVM.sendDirectMessage(toEmail: friend.email, toName: friend.name, text: text)
+        chatInput = ""
     }
 }
 

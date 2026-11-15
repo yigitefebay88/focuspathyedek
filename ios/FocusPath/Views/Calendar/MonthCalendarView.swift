@@ -8,22 +8,29 @@ struct MonthCalendarView: View {
     private var calendar: Calendar {
         var cal = Calendar(identifier: .gregorian)
         cal.firstWeekday = 2
-        cal.locale = Locale(identifier: "tr_TR")
+        cal.locale = LanguageManager.shared.locale
         return cal
     }
 
     private var monthFormatter: DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "tr_TR")
+        formatter.locale = LanguageManager.shared.locale
         formatter.dateFormat = "MMMM yyyy"
         return formatter
     }
 
     private var dayFormatter: DateFormatter {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "tr_TR")
+        formatter.locale = LanguageManager.shared.locale
         formatter.dateFormat = "EEE"
         return formatter
+    }
+
+    private var weekdayLabels: [String] {
+        [
+            L.tt("PZT", "MON"), L.tt("SAL", "TUE"), L.tt("ÇAR", "WED"), L.tt("PER", "THU"),
+            L.tt("CUM", "FRI"), L.tt("CMT", "SAT"), L.tt("PAZ", "SUN")
+        ]
     }
 
     private var currentMonthStart: Date {
@@ -107,7 +114,7 @@ struct MonthCalendarView: View {
 
     private var weekdayRow: some View {
         HStack {
-            ForEach(["PZT", "SAL", "ÇAR", "PER", "CUM", "CMT", "PAZ"], id: \.self) { day in
+            ForEach(weekdayLabels, id: \.self) { day in
                 Text(day)
                     .font(.system(size: 10, weight: .bold))
                     .foregroundColor(.dimText)
@@ -179,7 +186,7 @@ struct MonthCalendarView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "calendar.badge.plus")
-                        Text("Yarını Planla")
+                        Text(L.tt("Yarını Planla", "Plan Tomorrow"))
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.black)
@@ -191,7 +198,7 @@ struct MonthCalendarView: View {
             }
 
             if tasksForSelectedDay.isEmpty {
-                Text("Bu gün için görev yok.")
+                Text(L.tt("Bu gün için görev yok.", "No tasks for this day."))
                     .font(.system(size: 12))
                     .foregroundColor(.dimText)
                     .frame(maxWidth: .infinity)

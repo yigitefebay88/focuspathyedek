@@ -23,18 +23,18 @@ struct SplashView: View {
                 Spacer()
 
                 VStack(spacing: 6) {
-                    Text("DAHA İYİ ODAKLAN")
+                    Text(L.tt("DAHA İYİ ODAKLAN", "FOCUS BETTER"))
                         .font(.system(size: 18, weight: .heavy, design: .monospaced))
                         .foregroundColor(.white)
-                    Text("ZİHNİNİ GÜÇLENDİR")
+                    Text(L.tt("ZİHNİNİ GÜÇLENDİR", "STRENGTHEN YOUR MIND"))
                         .font(.system(size: 18, weight: .heavy, design: .monospaced))
                         .foregroundColor(.terminalGreen)
-                    Text("BİLİNÇLİ YAŞA")
+                    Text(L.tt("BİLİNÇLİ YAŞA", "LIVE MINDFULLY"))
                         .font(.system(size: 18, weight: .heavy, design: .monospaced))
                         .foregroundColor(.white)
                 }
 
-                Text("Sistem Hazırlanıyor...")
+                Text(L.tt("Sistem Hazırlanıyor...", "System is preparing..."))
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .foregroundColor(.white.opacity(0.8))
                     .padding(.top, 28)
@@ -90,13 +90,13 @@ struct IntroView: View {
                     .looping()
                     .frame(width: 180, height: 180)
 
-                Text("ODAKLANMAYA HAZIR MISIN?")
+                Text(L.tt("ODAKLANMAYA HAZIR MISIN?", "ARE YOU READY TO FOCUS?"))
                     .font(.system(size: 20, weight: .bold, design: .monospaced))
                     .foregroundColor(.terminalGreen)
                     .multilineTextAlignment(.center)
                     .padding(.top, 40)
 
-                Text("FocusPath ile Hedefine Ulaş")
+                Text(L.tt("FocusPath ile Hedefine Ulaş", "Reach Your Goal with FocusPath"))
                     .font(.system(size: 16))
                     .foregroundColor(.white.opacity(0.7))
                     .multilineTextAlignment(.center)
@@ -105,7 +105,7 @@ struct IntroView: View {
                 Spacer()
 
                 Button(action: onFinish) {
-                    Text("EVET, BAŞLA")
+                    Text(L.tt("EVET, BAŞLA", "YES, START"))
                         .font(.system(size: 18, weight: .bold))
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)

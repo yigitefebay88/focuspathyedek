@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Combine
+import FirebaseFirestore
 
 @MainActor
 final class AppViewModel: ObservableObject {
@@ -21,6 +22,35 @@ final class AppViewModel: ObservableObject {
     @Published var welcomeBanner = ""
     @Published var liveFocusUsers: [LiveFocusUser] = []
     @Published var leaderboard: [UserProfile] = []
+
+    @Published var leaderboardUsers: [LeaderboardUser] = []
+    @Published var teamLeaderboard: [Team] = []
+    @Published var userTeam: Team? = nil
+    @Published var teamMembers: [LeaderboardUser] = []
+    @Published var directMessages: [DirectMessage] = []
+    @Published var friendsList: [LeaderboardUser] = []
+    @Published var cloudFriendRequests: [LeaderboardUser] = []
+    @Published var friendSearchStatus: String = ""
+    @Published var searchedUser: LeaderboardUser? = nil
+    @Published var isTeamLoading = false
+    @Published var livePeers: [LiveFocusPeer] = []
+    @Published var librarySubRoomCounts: [String: Int] = [:]
+    @Published var libraryRoomError: String? = nil
+    @Published var isPremium: Bool = UserDefaults.standard.bool(forKey: "is_premium") {
+        didSet { UserDefaults.standard.set(isPremium, forKey: "is_premium") }
+    }
+    @Published var hasUpdate = false
+    @Published var updateInfo: AppUpdateInfo? = nil
+    @Published var isUploadingProfile = false
+    @Published var isTeamOfficeMode = false
+    @Published var profilePhotoUrl: String? = nil
+
+    var listeners: [String: ListenerRegistration] = [:]
+    var socialSeenMessageIds: Set<String> = []
+    var cloudHeartbeat: Timer?
+    var libraryHeartbeat: Timer?
+    var leaderboardCleanupDoneFor: String? = nil
+    let adEvents = PassthroughSubject<String, Never>()
 
     @Published var timerSeconds: Int = 0
     @Published var timerIsRunning = false
@@ -53,8 +83,6 @@ final class AppViewModel: ObservableObject {
     @Published var brainDumpNotes: [String] = []
     @Published var hiredWorkers: [WorkerType] = []
     @Published var ownedUpgrades: [String] = []
-    @Published var friends: [UserProfile] = []
-    @Published var friendRequests: [FriendRequest] = []
     @Published var showMonotasking = false
     @Published var monotaskTask: TaskItem? = nil
     @Published var showTomorrowPlanning = false
@@ -68,8 +96,16 @@ final class AppViewModel: ObservableObject {
 
     @Published var showVirtualLibrary = false
     @Published var libraryRoomMembers: [LibraryRoomMember] = []
-    @Published var libraryRoomCounts: [String: Int] = [:]
-    @Published var currentLibraryRoomId: String = "dunya_1"
+    @Published var libraryPlanetCounts: [String: Int] = [:]
+    @Published var currentLibraryRoom: String = LibraryConstants.defaultRoomId
+    @Published var isInLibraryRoom = false
+    @Published var libraryRoomConnected = false
+
+    var libraryRoomJoinedAt: Int64 = 0
+    var libraryReadingTitle: String? = nil
+    var libraryServerClockOffset: Int64 = 0
+    var lastLibrarySnapshot: QuerySnapshot? = nil
+    var libraryForegroundObserver: NSObjectProtocol? = nil
 
     private var timer: Timer?
     private var cancellables = Set<AnyCancellable>()
@@ -139,13 +175,12 @@ final class AppViewModel: ObservableObject {
         loadTasks()
         loadBooks()
         loadOfficeData()
-        fetchLeaderboard()
-        observeLiveFocus()
-        observeFriends()
+        startCloudServices()
         checkDailyStreak()
     }
 
     private func onUnauthenticated() {
+        stopCloudServices()
         userEmail = ""
         var profile = dataManager.userProfile
         profile.email = ""
@@ -154,13 +189,53 @@ final class AppViewModel: ObservableObject {
         userProfile = profile
     }
 
+    func startCloudServices() {
+        stopCloudServices()
+        guard !userEmail.isEmpty else { return }
+        Task { @MainActor in
+            await fetchUserDataFromFirestore()
+            syncProfileToFirestore()
+            syncXpToFirestore()
+            startLeaderboardListener()
+            startSocialListeners()
+            startTeamListeners()
+            startLiveFocusListener()
+            startCloudHeartbeat()
+            await checkForUpdates()
+        }
+    }
+
+    func stopCloudServices() {
+        listeners.values.forEach { $0.remove() }
+        listeners.removeAll()
+        cloudHeartbeat?.invalidate()
+        cloudHeartbeat = nil
+        libraryHeartbeat?.invalidate()
+        libraryHeartbeat = nil
+    }
+
     func logout() {
+        stopCloudServices()
         let wasLocal = dataManager.userProfile.isLocalMode || authState == .localMode
         let savedEmail = authService.userEmail
+        let savedXp = userProfile.xp
+        let savedCoins = userProfile.coins
+        let savedLifetimeCoins = userProfile.lifetimeCoins
+        let uid = authService.currentUser?.uid
+        let isAnonymous = authService.currentUser?.isAnonymous ?? false
+
+        if !isAnonymous, let uid = uid, !uid.isEmpty {
+            Task { await firestoreService.deleteLeaderboard(uid: uid) }
+        }
+        leaderboardCleanupDoneFor = nil
         authService.signOut()
+
         if wasLocal {
             var profile = dataManager.userProfile
             profile.email = savedEmail
+            profile.xp = savedXp
+            profile.coins = savedCoins
+            profile.lifetimeCoins = savedLifetimeCoins
             profile.isLocalMode = false
             dataManager.userProfile = profile
             userProfile = profile
@@ -176,6 +251,8 @@ final class AppViewModel: ObservableObject {
             dataManager.userProfile = profile
             userProfile = profile
         }
+        leaderboard = []
+        leaderboardUsers = []
         userEmail = ""
     }
 
@@ -204,7 +281,7 @@ final class AppViewModel: ObservableObject {
         let task = TaskItem(title: title, notes: notes, category: category, priority: priority, dueDate: dueDate, rewardCoins: rewardCoins, estimatedMinutes: estimatedMinutes, parentId: parentId)
         dataManager.addTask(task)
         loadTasks()
-        syncTasksToCloud()
+        syncTaskToCloud(task)
     }
 
     func toggleTask(_ task: TaskItem) {
@@ -216,19 +293,20 @@ final class AppViewModel: ObservableObject {
             notificationService.notificationHaptic()
         }
         loadTasks()
-        syncTasksToCloud()
+        syncTaskToCloud(task)
     }
 
     func deleteTask(_ task: TaskItem) {
+        let subtaskRemoteIds = tasks.filter { $0.parentId == task.id }.map { $0.remoteId }
         dataManager.deleteTask(task)
         loadTasks()
-        syncTasksToCloud()
+        deleteTaskFromCloud(task, subtaskRemoteIds: subtaskRemoteIds)
     }
 
     func updateTask(_ task: TaskItem) {
         dataManager.updateTask(task)
         loadTasks()
-        syncTasksToCloud()
+        syncTaskToCloud(task)
     }
 
     var pendingTasks: [TaskItem] {
@@ -252,20 +330,24 @@ final class AppViewModel: ObservableObject {
     func addXP(_ amount: Int) {
         dataManager.addXP(amount)
         userProfile = dataManager.userProfile
-        syncUserToCloud()
+        syncXpToFirestore()
+        syncProfileToFirestore()
+        incrementTeamXp(amount)
     }
 
     func addCoins(_ amount: Int) {
         dataManager.addCoins(amount)
         userProfile = dataManager.userProfile
-        syncUserToCloud()
+        syncProfileToFirestore()
+        syncXpToFirestore()
     }
 
     func spendCoins(_ amount: Int) -> Bool {
         let success = dataManager.spendCoins(amount)
         if success {
             userProfile = dataManager.userProfile
-            syncUserToCloud()
+            syncProfileToFirestore()
+            syncXpToFirestore()
         }
         return success
     }
@@ -283,6 +365,8 @@ final class AppViewModel: ObservableObject {
         let targetEnd = Date().addingTimeInterval(TimeInterval(dur))
         dataManager.timerTargetEnd = targetEnd.timeIntervalSince1970
         dataManager.timerIsPomodoro = timerIsPomodoro
+        updateLiveFocusStatus(isFocusing: true)
+        updateTimerTargetEnd(nowMs() + Int64(dur) * 1000)
 
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -292,7 +376,6 @@ final class AppViewModel: ObservableObject {
 
         startFocusSound()
 
-        firestoreService.updateLiveFocus(email: userEmail, taskTitle: taskTitle, sessionDuration: dur, isFocusing: true)
         notificationService.scheduleTimerComplete(
             title: "Odak Seansı Tamamlandı!",
             body: "\(dur / 60) dakika odaklandınız. Tebrikler!",
@@ -307,8 +390,8 @@ final class AppViewModel: ObservableObject {
         timerMode = .idle
         timerSeconds = 0
         dataManager.timerTargetEnd = 0
+        updateLiveFocusStatus(isFocusing: false)
         notificationService.cancelTimerNotification()
-        firestoreService.updateLiveFocus(email: userEmail, taskTitle: "", sessionDuration: 0, isFocusing: false)
         AudioService.shared.stop()
     }
 
@@ -316,6 +399,7 @@ final class AppViewModel: ObservableObject {
         timer?.invalidate()
         timer = nil
         timerIsRunning = false
+        updateLiveFocusStatus(isFocusing: false)
         AudioService.shared.stop()
     }
 
@@ -368,8 +452,6 @@ final class AppViewModel: ObservableObject {
         notificationService.playTimerCompleteSound()
         notificationService.notificationHaptic()
         notificationService.cancelTimerNotification()
-
-        firestoreService.updateLiveFocus(email: userEmail, taskTitle: "", sessionDuration: 0, isFocusing: false)
 
         if timerIsPomodoro {
             timerMode = .break_
@@ -515,58 +597,6 @@ final class AppViewModel: ObservableObject {
         objectWillChange.send()
     }
 
-    // MARK: - Cloud Sync
-
-    func syncTasksToCloud() {
-        guard !userEmail.isEmpty else { return }
-        let dtos = tasks.map { task in
-            TaskSyncDTO(
-                id: task.id.uuidString,
-                title: task.title,
-                notes: task.notes,
-                category: task.category,
-                priority: task.priority,
-                isCompleted: task.isCompleted,
-                dueDate: task.dueDate.map { Int64($0.timeIntervalSince1970 * 1000) },
-                parentId: task.parentId?.uuidString
-            )
-        }
-        backendService.syncTasks(email: userEmail, tasks: dtos) { _ in }
-    }
-
-    func syncUserToCloud() {
-        guard !userEmail.isEmpty else { return }
-        backendService.syncUser(
-            email: userEmail,
-            username: userProfile.username,
-            xp: userProfile.xp,
-            coins: userProfile.coins,
-            level: userProfile.level,
-            photoUrl: userProfile.photoUrl
-        ) { _ in }
-    }
-
-    func fetchLeaderboard() {
-        firestoreService.fetchLeaderboard { [weak self] result in
-            Task { @MainActor in
-                switch result {
-                case .success(let users):
-                    self?.leaderboard = users
-                case .failure:
-                    break
-                }
-            }
-        }
-    }
-
-    func observeLiveFocus() {
-        firestoreService.observeLiveFocus { [weak self] users in
-            Task { @MainActor in
-                self?.liveFocusUsers = users
-            }
-        }
-    }
-
     // MARK: - Books
 
     func loadBooks() {
@@ -701,6 +731,8 @@ final class AppViewModel: ObservableObject {
         dataManager.ownedUpgradeIds = ownedUpgrades
         userProfile.plantGrowthXp += 50
         dataManager.userProfile = userProfile
+        syncProfileToFirestore()
+        syncXpToFirestore()
         notificationService.notificationHaptic()
     }
 
@@ -719,36 +751,6 @@ final class AppViewModel: ObservableObject {
     func askBookQuestion(_ book: Book, question: String, completion: @escaping (Result<String, Error>) -> Void) {
         let context = String(book.textContent.prefix(20000))
         geminiService.askBookQuestion(title: book.title, content: context, question: question, completion: completion)
-    }
-
-    // MARK: - Social
-
-    func sendFriendRequest(to email: String) {
-        guard !email.isEmpty else { return }
-        firestoreService.sendFriendRequest(from: userEmail, to: email) { _ in }
-    }
-
-    func acceptFriendRequest(_ request: FriendRequest) {
-        firestoreService.acceptFriendRequest(request: request, myEmail: userEmail) { [weak self] _ in
-            Task { @MainActor in
-                self?.friendRequests.removeAll { $0.id == request.id }
-                self?.observeFriends()
-            }
-        }
-    }
-
-    func observeFriends() {
-        guard !userEmail.isEmpty else { return }
-        firestoreService.observeFriends(email: userEmail) { [weak self] friends in
-            Task { @MainActor in
-                self?.friends = friends
-            }
-        }
-        firestoreService.observeFriendRequests(email: userEmail) { [weak self] requests in
-            Task { @MainActor in
-                self?.friendRequests = requests
-            }
-        }
     }
 
     // MARK: - Daily Reward
@@ -821,68 +823,4 @@ final class AppViewModel: ObservableObject {
     }
 
     // MARK: - Incoming Tasks
-
-    func loadIncomingTasks() {
-        guard !userEmail.isEmpty else {
-            incomingTasks = []
-            return
-        }
-        firestoreService.fetchIncomingTasks(email: userEmail) { [weak self] tasks in
-            Task { @MainActor in
-                self?.incomingTasks = tasks
-            }
-        }
-    }
-
-    func acceptIncomingTask(_ task: IncomingTask) {
-        addTask(
-            title: "Arkadaştan: \(task.title)",
-            notes: "Gönderen: \(task.senderName)",
-            category: .genel,
-            priority: 2,
-            rewardCoins: task.reward
-        )
-        incomingTasks.removeAll { $0.id == task.id }
-        deleteIncomingTask(task)
-    }
-
-    func rejectIncomingTask(_ task: IncomingTask) {
-        incomingTasks.removeAll { $0.id == task.id }
-        deleteIncomingTask(task)
-    }
-
-    private func deleteIncomingTask(_ task: IncomingTask) {
-        firestoreService.deleteIncomingTask(email: userEmail, docId: task.id) { _ in }
-    }
-
-    func joinLibraryRoom() {
-        currentLibraryRoomId = UserDefaults.standard.string(forKey: "LIBRARY_ROOM_ID") ?? "dunya_1"
-        firestoreService.joinLibraryPresence(email: userEmail, room: currentLibraryRoomId, isFocusing: timerIsRunning, isPomodoro: timerIsPomodoro, readingTitle: nil)
-        observeLibraryPresence()
-    }
-
-    func switchLibraryRoom(_ roomId: String) {
-        currentLibraryRoomId = roomId
-        UserDefaults.standard.set(roomId, forKey: "LIBRARY_ROOM_ID")
-        firestoreService.joinLibraryPresence(email: userEmail, room: roomId, isFocusing: timerIsRunning, isPomodoro: timerIsPomodoro, readingTitle: nil)
-    }
-
-    func leaveLibraryRoom() {
-        firestoreService.leaveLibraryPresence(email: userEmail)
-        libraryRoomMembers = []
-        libraryRoomCounts = [:]
-    }
-
-    func setLibraryReading(_ title: String?) {
-        firestoreService.updateLibraryReading(email: userEmail, readingTitle: title)
-    }
-
-    private func observeLibraryPresence() {
-        firestoreService.observeLibraryPresence { members, counts in
-            Task { @MainActor in
-                self.libraryRoomMembers = members
-                self.libraryRoomCounts = counts
-            }
-        }
-    }
 }

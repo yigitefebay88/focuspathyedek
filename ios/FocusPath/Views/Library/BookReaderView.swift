@@ -28,16 +28,16 @@ struct BookReaderView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Kapat") { dismiss() }
+                    Button(L.tt("Kapat", "Close")) { dismiss() }
                         .foregroundColor(.terminalGreen)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button { loadSummary() } label: {
-                            Label("AI Özet", systemImage: "sparkles")
+                            Label(L.tt("AI Özet", "AI Summary"), systemImage: "sparkles")
                         }
                         Button { showBookQA = true } label: {
-                            Label("Kitaba Sor", systemImage: "questionmark.bubble")
+                            Label(L.tt("Kitaba Sor", "Ask the Book"), systemImage: "questionmark.bubble")
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -74,7 +74,7 @@ struct BookReaderView: View {
                     Image(systemName: "doc.text.fill")
                         .font(.system(size: 48))
                         .foregroundColor(.dimText)
-                    Text("Bu format henüz desteklenmiyor")
+                    Text(L.tt("Bu format henüz desteklenmiyor", "This format is not supported yet"))
                         .font(.system(size: 15))
                         .foregroundColor(.dimText)
                 }
@@ -86,7 +86,7 @@ struct BookReaderView: View {
     private var bottomBar: some View {
         HStack {
             if book.totalPages > 0 {
-                Text("Sayfa \(book.currentPage + 1) / \(book.totalPages)")
+                Text(L.f("Sayfa %d / %d", "Page %d / %d", book.currentPage + 1, book.totalPages))
                     .font(.system(size: 13))
                     .foregroundColor(.dimText)
                 Spacer()
@@ -113,14 +113,14 @@ struct BookReaderView: View {
                         if isLoadingSummary {
                             VStack(spacing: 12) {
                                 ProgressView().tint(.terminalGreen)
-                                Text("AI özet oluşturuyor...")
+                                Text(L.tt("AI özet oluşturuyor...", "AI is generating a summary..."))
                                     .font(.system(size: 14))
                                     .foregroundColor(.dimText)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.top, 40)
                         } else if summaryText.isEmpty {
-                            Text("Özet yok. 'AI Özet' butonuna dokunarak oluşturun.")
+                            Text(L.tt("Özet yok. 'AI Özet' butonuna dokunarak oluşturun.", "No summary yet. Tap the 'AI Summary' button to create one."))
                                 .font(.system(size: 14))
                                 .foregroundColor(.dimText)
                                 .padding()
@@ -133,11 +133,11 @@ struct BookReaderView: View {
                     .padding()
                 }
             }
-            .navigationTitle("AI Kitap Özeti")
+            .navigationTitle(L.tt("AI Kitap Özeti", "AI Book Summary"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { showSummary = false }
+                    Button(L.tt("Kapat", "Close")) { showSummary = false }
                         .foregroundColor(.terminalGreen)
                 }
             }
@@ -163,7 +163,7 @@ struct BookReaderView: View {
                             if isLoadingQA {
                                 HStack {
                                     ProgressView().tint(.terminalGreen)
-                                    Text("AI düşünüyor...")
+                                    Text(L.tt("AI düşünüyor...", "AI is thinking..."))
                                         .font(.system(size: 14))
                                         .foregroundColor(.dimText)
                                 }
@@ -174,7 +174,7 @@ struct BookReaderView: View {
                     }
 
                     HStack {
-                        TextField("Kitapla ilgili soru sor...", text: $qaInput)
+                        TextField(L.tt("Kitapla ilgili soru sor...", "Ask a question about the book..."), text: $qaInput)
                             .foregroundColor(.white)
                             .padding(12)
                             .background(Color.surfaceColor)
@@ -191,11 +191,11 @@ struct BookReaderView: View {
                     .padding()
                 }
             }
-            .navigationTitle("Kitaba Sor")
+            .navigationTitle(L.tt("Kitaba Sor", "Ask the Book"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Kapat") { showBookQA = false }
+                    Button(L.tt("Kapat", "Close")) { showBookQA = false }
                         .foregroundColor(.terminalGreen)
                 }
             }
@@ -218,7 +218,7 @@ struct BookReaderView: View {
             case .success(let summary):
                 summaryText = summary
             case .failure(let error):
-                summaryText = "Hata: \(error.localizedDescription)"
+                summaryText = L.f("Hata: %@", "Error: %@", error.localizedDescription)
             }
         }
     }
@@ -237,7 +237,7 @@ struct BookReaderView: View {
             case .success(let answer):
                 qaResponse = answer
             case .failure(let error):
-                qaResponse = "Hata: \(error.localizedDescription)"
+                qaResponse = L.f("Hata: %@", "Error: %@", error.localizedDescription)
             }
         }
     }
