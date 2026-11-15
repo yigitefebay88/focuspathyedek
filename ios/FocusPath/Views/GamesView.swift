@@ -26,6 +26,7 @@ struct GamesView: View {
         case shadowMatch = "Görsel Puzzle"
         case whatIsMissing = "Ne Eksik?"
         case colorMatch = "Renk Eşleştirme"
+        case chess = "Satranç"
 
         var id: String { rawValue }
 
@@ -52,6 +53,7 @@ struct GamesView: View {
             case .shadowMatch: return L.tt("Görsel Puzzle", "Shadow Puzzle")
             case .whatIsMissing: return L.tt("Ne Eksik?", "What Is Missing?")
             case .colorMatch: return L.tt("Renk Eşleştirme", "Color Match")
+            case .chess: return L.tt("Satranç", "Chess")
             }
         }
 
@@ -78,6 +80,7 @@ struct GamesView: View {
             case .shadowMatch: return "viewfinder"
             case .whatIsMissing: return "eye.slash.fill"
             case .colorMatch: return "paintbrush.fill"
+            case .chess: return "crown.fill"
             }
         }
 
@@ -104,6 +107,7 @@ struct GamesView: View {
             case .shadowMatch: return .accentBlue
             case .whatIsMissing: return .accentRed
             case .colorMatch: return .accentRed
+            case .chess: return .accentYellow
             }
         }
 
@@ -130,6 +134,7 @@ struct GamesView: View {
             case .shadowMatch: return L.tt("Nesnenin gölgesini bul", "Find the object's shadow")
             case .whatIsMissing: return L.tt("Kaybolan nesneyi bul", "Find the missing object")
             case .colorMatch: return L.tt("Renkleri eşleştir", "Match the colors")
+            case .chess: return L.tt("Rakibin şahını mat et", "Checkmate the opponent")
             }
         }
     }
@@ -263,6 +268,8 @@ struct GamePlayerView: View {
                         ShadowMatchGameView(score: $score, isPlaying: $isPlaying)
                     case .whatIsMissing:
                         WhatIsMissingGameView(score: $score, isPlaying: $isPlaying)
+                    case .chess:
+                        ChessGameView(score: $score, isPlaying: $isPlaying)
                     }
 
                     Spacer()
