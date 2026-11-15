@@ -9,12 +9,16 @@ struct SplashView: View {
             VStack(spacing: 12) {
                 Spacer()
 
-                if let _ = UIImage(named: "logo") {
-                    Image("logo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 120, height: 120)
-                }
+                Image("app_robot")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 132, height: 132)
+                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 28, style: .continuous)
+                            .stroke(Color.terminalGreen.opacity(0.35), lineWidth: 1)
+                    )
+                    .shadow(color: Color.terminalGreen.opacity(0.25), radius: 18, y: 6)
 
                 Text("FocusPath")
                     .font(.system(size: 34, weight: .heavy, design: .monospaced))
