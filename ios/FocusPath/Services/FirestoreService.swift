@@ -319,6 +319,16 @@ final class FirestoreService {
 
     // MARK: - Friends
 
+    var isAvailable: Bool { isConfigured }
+
+    private func ownerIds(uid: String?, email: String?) -> [String] {
+        var ids: [String] = []
+        if let uid, !uid.isEmpty, !ids.contains(uid) { ids.append(uid) }
+        let clean = cleanEmail(email)
+        if !clean.isEmpty, !ids.contains(clean) { ids.append(clean) }
+        return ids
+    }
+
     func listenFriendSubcollections(
         uid: String?,
         email: String?,
@@ -330,24 +340,120 @@ final class FirestoreService {
             onRequests([])
             return []
         }
-        let ownerId = (uid?.isEmpty == false ? uid : nil) ?? cleanEmail(email)
-        guard !ownerId.isEmpty else {
+        let ids = ownerIds(uid: uid, email: email)
+        guard !ids.isEmpty else {
             onFriends([])
             onRequests([])
             return []
         }
-        let ownerRef = db.collection(FirestorePaths.Collection.users).document(ownerId)
-        let friendsListener = ownerRef.collection(FirestorePaths.Collection.friends)
-            .addSnapshotListener { snapshot, _ in
-                let users = (snapshot?.documents ?? []).map { LeaderboardUser(from: $0.data(), docId: $0.documentID) }
-                onFriends(users)
+        var registrations: [ListenerRegistration] = []
+        var friendBuckets: [String: [LeaderboardUser]] = [:]
+        var requestBuckets: [String: [LeaderboardUser]] = [:]
+        let lock = NSLock()
+
+        for ownerId in ids {
+            let ownerRef = db.collection(FirestorePaths.Collection.users).document(ownerId)
+            let friendsListener = ownerRef.collection(FirestorePaths.Collection.friends)
+                .addSnapshotListener { snapshot, _ in
+                    let users = (snapshot?.documents ?? []).map { LeaderboardUser(from: $0.data(), docId: $0.documentID) }
+                    lock.lock()
+                    friendBuckets[ownerId] = users
+                    let merged = Self.mergeUsers(friendBuckets)
+                    lock.unlock()
+                    onFriends(merged)
+                }
+            let requestsListener = ownerRef.collection(FirestorePaths.Collection.friendRequests)
+                .addSnapshotListener { snapshot, _ in
+                    let users = (snapshot?.documents ?? []).map { LeaderboardUser(from: $0.data(), docId: $0.documentID) }
+                    lock.lock()
+                    requestBuckets[ownerId] = users
+                    let merged = Self.mergeUsers(requestBuckets)
+                    lock.unlock()
+                    onRequests(merged)
+                }
+            registrations.append(friendsListener)
+            registrations.append(requestsListener)
+        }
+        return registrations
+    }
+
+    private static func mergeUsers(_ buckets: [String: [LeaderboardUser]]) -> [LeaderboardUser] {
+        var seen = Set<String>()
+        var merged: [LeaderboardUser] = []
+        for users in buckets.values {
+            for user in users {
+                let key = user.email.isEmpty ? user.uid : user.email.lowercased()
+                guard !key.isEmpty, !seen.contains(key) else { continue }
+                seen.insert(key)
+                merged.append(user)
             }
-        let requestsListener = ownerRef.collection(FirestorePaths.Collection.friendRequests)
-            .addSnapshotListener { snapshot, _ in
-                let users = (snapshot?.documents ?? []).map { LeaderboardUser(from: $0.data(), docId: $0.documentID) }
-                onRequests(users)
+        }
+        return merged
+    }
+
+    func sendFriendRequest(
+        fromEmail: String,
+        fromName: String,
+        fromUid: String?,
+        toEmail: String,
+        toUid: String?
+    ) async throws {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        let targetIds = ownerIds(uid: toUid, email: toEmail)
+        guard let targetId = targetIds.first else { throw FirestoreServiceError.notConfigured }
+        let myId = (fromUid?.isEmpty == false ? fromUid! : cleanEmail(fromEmail))
+        guard !myId.isEmpty else { throw FirestoreServiceError.notConfigured }
+        let data: [String: Any] = [
+            FirestorePaths.LeaderboardField.uid: myId,
+            FirestorePaths.LeaderboardField.name: fromName,
+            FirestorePaths.LeaderboardField.email: cleanEmail(fromEmail),
+            FirestorePaths.LeaderboardField.score: 0,
+            FirestorePaths.LeaderboardField.timestamp: nowMs()
+        ]
+        try await db.collection(FirestorePaths.Collection.users).document(targetId)
+            .collection(FirestorePaths.Collection.friendRequests).document(myId)
+            .setData(data, merge: true)
+    }
+
+    func acceptFriendRequest(
+        myEmail: String,
+        myUid: String?,
+        request: LeaderboardUser
+    ) async {
+        guard isConfigured else { return }
+        let myIds = ownerIds(uid: myUid, email: myEmail)
+        guard !myIds.isEmpty else { return }
+        let friendId = request.uid.isEmpty ? cleanEmail(request.email) : request.uid
+        guard !friendId.isEmpty else { return }
+        let data: [String: Any] = [
+            FirestorePaths.LeaderboardField.uid: friendId,
+            FirestorePaths.LeaderboardField.name: request.name,
+            FirestorePaths.LeaderboardField.email: cleanEmail(request.email),
+            FirestorePaths.LeaderboardField.score: request.score,
+            FirestorePaths.LeaderboardField.timestamp: nowMs()
+        ]
+        for myId in myIds {
+            let ownerRef = db.collection(FirestorePaths.Collection.users).document(myId)
+            try? await ownerRef.collection(FirestorePaths.Collection.friends).document(friendId)
+                .setData(data, merge: true)
+            try? await ownerRef.collection(FirestorePaths.Collection.friendRequests).document(friendId).delete()
+            if request.uid != friendId {
+                try? await ownerRef.collection(FirestorePaths.Collection.friendRequests).document(request.uid).delete()
             }
-        return [friendsListener, requestsListener]
+        }
+    }
+
+    func removeFriend(myEmail: String, myUid: String?, friendUid: String, friendEmail: String) async {
+        guard isConfigured else { return }
+        let myIds = ownerIds(uid: myUid, email: myEmail)
+        let friendIds = ownerIds(uid: friendUid, email: friendEmail)
+        guard !myIds.isEmpty, !friendIds.isEmpty else { return }
+        for myId in myIds {
+            let ownerRef = db.collection(FirestorePaths.Collection.users).document(myId)
+            for friendId in friendIds {
+                try? await ownerRef.collection(FirestorePaths.Collection.friends).document(friendId).delete()
+            }
+        }
     }
 
     // MARK: - Incoming Tasks

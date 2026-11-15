@@ -33,6 +33,11 @@ extension AppViewModel {
         }
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !cleanEmail.isEmpty else { return friendSearchStatus }
+        guard firestoreService.isAvailable else {
+            searchedUser = nil
+            friendSearchStatus = "Sunucu bağlantısı yok. Arkadaş aramak için internet ve Firebase yapılandırması gerekiyor."
+            return friendSearchStatus
+        }
         friendSearchStatus = "Aranıyor..."
         guard var found = await firestoreService.searchUser(email: cleanEmail) else {
             searchedUser = nil
@@ -76,10 +81,23 @@ extension AppViewModel {
         if !friendsList.contains(where: { $0.email.lowercased() == cleanTargetEmail || $0.uid == targetDocId }) {
             friendsList.append(friendUser)
         }
-        return "İstek gönderildi!"
+
+        guard firestoreService.isAvailable else { return "İstek gönderildi!" }
+        do {
+            try await firestoreService.sendFriendRequest(
+                fromEmail: myEmail,
+                fromName: displayName,
+                fromUid: authService.currentUser?.uid,
+                toEmail: cleanTargetEmail,
+                toUid: user.uid.isEmpty ? nil : user.uid
+            )
+            return "İstek gönderildi!"
+        } catch {
+            return "İstek gönderilemedi. Bağlantınızı kontrol edin."
+        }
     }
 
-    func acceptFriendRequest(_ request: LeaderboardUser) -> String {
+    func acceptFriendRequest(_ request: LeaderboardUser) async -> String {
         guard !userEmail.isEmpty else { return "" }
         let requestEmail = request.email.lowercased()
         var local = readLocalFriends()
@@ -91,26 +109,39 @@ extension AppViewModel {
             friendsList.append(request)
         }
         cloudFriendRequests.removeAll { $0.uid == request.uid || $0.email.lowercased() == requestEmail }
+        await firestoreService.acceptFriendRequest(
+            myEmail: userEmail,
+            myUid: authService.currentUser?.uid,
+            request: request
+        )
         return "Artık arkadaşsınız!"
     }
 
-    func removeFriend(uid: String, email: String) -> String {
+    func removeFriend(uid: String, email: String) async -> String {
         let cleanEmail = email.lowercased()
         var local = readLocalFriends()
         local.removeAll { $0.uid == uid || $0.email.lowercased() == cleanEmail }
         saveLocalFriends(local)
         friendsList.removeAll { $0.uid == uid || $0.email.lowercased() == cleanEmail }
+        await firestoreService.removeFriend(
+            myEmail: userEmail,
+            myUid: authService.currentUser?.uid,
+            friendUid: uid,
+            friendEmail: cleanEmail
+        )
         return "Arkadaş silindi."
     }
 
     func sendTaskToFriend(friend: LeaderboardUser, title: String, reward: Int) async -> String {
-        let senderName = authService.currentUser?.displayName ?? "Bir Arkadaş"
+        guard firestoreService.isAvailable else {
+            return "Görev gönderilemedi. Sunucu bağlantısı yok."
+        }
         do {
             try await firestoreService.sendIncomingTask(
                 toEmail: friend.email,
                 title: title,
                 reward: reward,
-                senderName: senderName
+                senderName: displayName
             )
             return "Görev başarıyla gönderildi!"
         } catch {
@@ -191,9 +222,8 @@ extension AppViewModel {
                 }
             }
         )
-        if registrations.count == 2 {
-            listeners["social_friends"] = registrations[0]
-            listeners["social_requests"] = registrations[1]
+        if !registrations.isEmpty {
+            listeners["social_friends"] = SocialListenerGroup(registrations)
         }
 
         let messageRegistrations = firestoreService.listenMessages(email: userEmail) { [weak self] messages in

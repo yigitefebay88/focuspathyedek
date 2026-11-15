@@ -97,4 +97,6 @@ targets:
         product: GoogleMobileAds
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.focuspath.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.yigitefe.focuspath
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"

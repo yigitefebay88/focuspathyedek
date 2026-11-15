@@ -202,8 +202,10 @@ struct FriendsView: View {
                                 .foregroundColor(.white)
                             Spacer()
                             Button {
-                                let message = appVM.acceptFriendRequest(request)
-                                showToast(message)
+                                Task {
+                                    let message = await appVM.acceptFriendRequest(request)
+                                    showToast(message)
+                                }
                             } label: {
                                 Text("Kabul")
                                     .font(.system(size: 11, weight: .bold))
@@ -277,8 +279,10 @@ struct FriendsView: View {
                         .foregroundColor(Color.terminalGreen)
                 }
                 Button {
-                    let message = appVM.removeFriend(uid: friend.uid, email: friend.email)
-                    showToast(message)
+                    Task {
+                        let message = await appVM.removeFriend(uid: friend.uid, email: friend.email)
+                        showToast(message)
+                    }
                 } label: {
                     Image(systemName: "trash.fill")
                         .font(.system(size: 13))
