@@ -45,6 +45,26 @@ struct ChessPiece: Equatable, Sendable {
     var symbol: String { kind.symbol(for: color) }
 }
 
+struct ChessState: Equatable, Sendable {
+    var board: [ChessPiece?]
+    var whiteKingSide: Bool
+    var whiteQueenSide: Bool
+    var blackKingSide: Bool
+    var blackQueenSide: Bool
+    var enPassant: Int?
+
+    static func initial() -> ChessState {
+        ChessState(
+            board: ChessEngine.initialBoard(),
+            whiteKingSide: true,
+            whiteQueenSide: true,
+            blackKingSide: true,
+            blackQueenSide: true,
+            enPassant: nil
+        )
+    }
+}
+
 enum ChessEngine {
     static func initialBoard() -> [ChessPiece?] {
         var board = [ChessPiece?](repeating: nil, count: 64)
@@ -105,7 +125,45 @@ enum ChessEngine {
         return result
     }
 
-    static func pseudoMoves(_ board: [ChessPiece?], from index: Int) -> [Int] {
+    static func isAttacked(_ board: [ChessPiece?], square: Int, by color: ChessColor) -> Bool {
+        for index in 0..<64 {
+            guard let piece = board[index], piece.color == color else { continue }
+            if attackSquares(board, from: index).contains(square) { return true }
+        }
+        return false
+    }
+
+    static func castlingTargets(_ state: ChessState, kingIndex index: Int) -> [Int] {
+        let board = state.board
+        guard let king = board[index], king.kind == .king else { return [] }
+        let homeRow = king.color == .white ? 7 : 0
+        guard row(index) == homeRow, col(index) == 4 else { return [] }
+        let enemy = king.color.opposite
+        guard !inCheck(board, color: king.color) else { return [] }
+
+        var result: [Int] = []
+        let kingSideAllowed = king.color == .white ? state.whiteKingSide : state.blackKingSide
+        let queenSideAllowed = king.color == .white ? state.whiteQueenSide : state.blackQueenSide
+
+        if kingSideAllowed,
+           let rook = board[homeRow * 8 + 7], rook.kind == .rook, rook.color == king.color,
+           board[homeRow * 8 + 5] == nil, board[homeRow * 8 + 6] == nil,
+           !isAttacked(board, square: homeRow * 8 + 5, by: enemy),
+           !isAttacked(board, square: homeRow * 8 + 6, by: enemy) {
+            result.append(homeRow * 8 + 6)
+        }
+        if queenSideAllowed,
+           let rook = board[homeRow * 8], rook.kind == .rook, rook.color == king.color,
+           board[homeRow * 8 + 1] == nil, board[homeRow * 8 + 2] == nil, board[homeRow * 8 + 3] == nil,
+           !isAttacked(board, square: homeRow * 8 + 3, by: enemy),
+           !isAttacked(board, square: homeRow * 8 + 2, by: enemy) {
+            result.append(homeRow * 8 + 2)
+        }
+        return result
+    }
+
+    static func pseudoMoves(_ state: ChessState, from index: Int) -> [Int] {
+        let board = state.board
         guard let piece = board[index] else { return [] }
         var result: [Int] = []
         let r = row(index)
@@ -127,17 +185,26 @@ enum ChessEngine {
                 let target = one * 8 + c + dc
                 if let other = board[target], other.color != piece.color {
                     result.append(target)
+                } else if board[target] == nil, state.enPassant == target {
+                    result.append(target)
                 }
             }
-        case .knight, .king:
-            let offsets: [(Int, Int)] = piece.kind == .knight
-                ? [(-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)]
-                : [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
-            for (dr, dc) in offsets where inside(r + dr, c + dc) {
+        case .knight:
+            for (dr, dc) in [(-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)] where inside(r + dr, c + dc) {
                 let target = (r + dr) * 8 + c + dc
                 if let other = board[target], other.color == piece.color { continue }
                 result.append(target)
             }
+        case .king:
+            for dr in -1...1 {
+                for dc in -1...1 where !(dr == 0 && dc == 0) {
+                    guard inside(r + dr, c + dc) else { continue }
+                    let target = (r + dr) * 8 + c + dc
+                    if let other = board[target], other.color == piece.color { continue }
+                    result.append(target)
+                }
+            }
+            result += castlingTargets(state, kingIndex: index)
         case .bishop, .rook, .queen:
             var directions: [(Int, Int)] = []
             if piece.kind != .rook { directions += [(-1, -1), (-1, 1), (1, -1), (1, 1)] }
@@ -160,14 +227,64 @@ enum ChessEngine {
         return result
     }
 
-    static func apply(_ board: [ChessPiece?], from: Int, to: Int) -> [ChessPiece?] {
-        var next = board
-        guard var piece = next[from] else { return next }
-        next[from] = nil
-        if piece.kind == .pawn, row(to) == 0 || row(to) == 7 {
+    static func apply(_ state: ChessState, from: Int, to: Int) -> ChessState {
+        var next = state
+        guard var piece = next.board[from] else { return next }
+        let movingColor = piece.color
+        let fromRow = row(from)
+        let fromCol = col(from)
+        let toRow = row(to)
+        let toCol = col(to)
+
+        next.board[from] = nil
+
+        if piece.kind == .pawn, toCol != fromCol, next.board[to] == nil, state.enPassant == to {
+            let capturedRow = movingColor == .white ? toRow + 1 : toRow - 1
+            next.board[capturedRow * 8 + toCol] = nil
+        }
+
+        if piece.kind == .king, abs(toCol - fromCol) == 2 {
+            let homeRow = movingColor == .white ? 7 : 0
+            if toCol == 6 {
+                next.board[homeRow * 8 + 5] = next.board[homeRow * 8 + 7]
+                next.board[homeRow * 8 + 7] = nil
+            } else if toCol == 2 {
+                next.board[homeRow * 8 + 3] = next.board[homeRow * 8]
+                next.board[homeRow * 8] = nil
+            }
+        }
+
+        if piece.kind == .pawn, abs(toRow - fromRow) == 2 {
+            next.enPassant = ((fromRow + toRow) / 2) * 8 + fromCol
+        } else {
+            next.enPassant = nil
+        }
+
+        if piece.kind == .pawn, toRow == 0 || toRow == 7 {
             piece = ChessPiece(color: piece.color, kind: .queen)
         }
-        next[to] = piece
+        next.board[to] = piece
+
+        if piece.kind == .king {
+            if movingColor == .white {
+                next.whiteKingSide = false
+                next.whiteQueenSide = false
+            } else {
+                next.blackKingSide = false
+                next.blackQueenSide = false
+            }
+        }
+        if piece.kind == .rook {
+            if from == 63 { next.whiteKingSide = false }
+            if from == 56 { next.whiteQueenSide = false }
+            if from == 7 { next.blackKingSide = false }
+            if from == 0 { next.blackQueenSide = false }
+        }
+        if to == 63 { next.whiteKingSide = false }
+        if to == 56 { next.whiteQueenSide = false }
+        if to == 7 { next.blackKingSide = false }
+        if to == 0 { next.blackQueenSide = false }
+
         return next
     }
 
@@ -189,19 +306,18 @@ enum ChessEngine {
         return false
     }
 
-    static func legalMoves(_ board: [ChessPiece?], from index: Int) -> [Int] {
-        guard let piece = board[index] else { return [] }
-        return pseudoMoves(board, from: index).filter { target in
-            let next = apply(board, from: index, to: target)
-            return !inCheck(next, color: piece.color)
+    static func legalMoves(_ state: ChessState, from index: Int) -> [Int] {
+        guard let piece = state.board[index] else { return [] }
+        return pseudoMoves(state, from: index).filter { target in
+            !inCheck(apply(state, from: index, to: target).board, color: piece.color)
         }
     }
 
-    static func allLegalMoves(_ board: [ChessPiece?], color: ChessColor) -> [(Int, Int)] {
+    static func allLegalMoves(_ state: ChessState, color: ChessColor) -> [(Int, Int)] {
         var moves: [(Int, Int)] = []
         for index in 0..<64 {
-            guard let piece = board[index], piece.color == color else { continue }
-            for target in legalMoves(board, from: index) {
+            guard let piece = state.board[index], piece.color == color else { continue }
+            for target in legalMoves(state, from: index) {
                 moves.append((index, target))
             }
         }
@@ -219,12 +335,12 @@ enum ChessEngine {
         return total
     }
 
-    static func minimax(_ board: [ChessPiece?], depth: Int, maximizing: Bool, alpha: Int, beta: Int) -> Int {
-        if depth == 0 { return evaluate(board) }
+    static func minimax(_ state: ChessState, depth: Int, maximizing: Bool, alpha: Int, beta: Int) -> Int {
+        if depth == 0 { return evaluate(state.board) }
         let color: ChessColor = maximizing ? .white : .black
-        let moves = allLegalMoves(board, color: color)
+        let moves = allLegalMoves(state, color: color)
         if moves.isEmpty {
-            if inCheck(board, color: color) {
+            if inCheck(state.board, color: color) {
                 return maximizing ? -100000 : 100000
             }
             return 0
@@ -234,7 +350,7 @@ enum ChessEngine {
         if maximizing {
             var best = Int.min
             for (from, to) in moves {
-                let score = minimax(apply(board, from: from, to: to), depth: depth - 1, maximizing: false, alpha: a, beta: b)
+                let score = minimax(apply(state, from: from, to: to), depth: depth - 1, maximizing: false, alpha: a, beta: b)
                 best = max(best, score)
                 a = max(a, best)
                 if b <= a { break }
@@ -243,7 +359,7 @@ enum ChessEngine {
         } else {
             var best = Int.max
             for (from, to) in moves {
-                let score = minimax(apply(board, from: from, to: to), depth: depth - 1, maximizing: true, alpha: a, beta: b)
+                let score = minimax(apply(state, from: from, to: to), depth: depth - 1, maximizing: true, alpha: a, beta: b)
                 best = min(best, score)
                 b = min(b, best)
                 if b <= a { break }
@@ -252,14 +368,14 @@ enum ChessEngine {
         }
     }
 
-    static func bestMove(_ board: [ChessPiece?], for color: ChessColor, depth: Int) -> (Int, Int)? {
-        let moves = allLegalMoves(board, color: color)
+    static func bestMove(_ state: ChessState, for color: ChessColor, depth: Int) -> (Int, Int)? {
+        let moves = allLegalMoves(state, color: color)
         guard !moves.isEmpty else { return nil }
         var bestScore = Int.max
         var candidates: [(Int, Int)] = []
         for (from, to) in moves {
             let score = minimax(
-                apply(board, from: from, to: to),
+                apply(state, from: from, to: to),
                 depth: depth - 1,
                 maximizing: color == .black,
                 alpha: Int.min / 2,
@@ -282,7 +398,7 @@ struct ChessGameView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var appVM: AppViewModel
 
-    @State private var board = ChessEngine.initialBoard()
+    @State private var state = ChessState.initial()
     @State private var selected: Int? = nil
     @State private var targets: Set<Int> = []
     @State private var turn: ChessColor = .white
@@ -290,6 +406,8 @@ struct ChessGameView: View {
     @State private var isThinking = false
     @State private var lastMove: [Int] = []
     @State private var status = L.tt("Sıra sende", "Your turn")
+
+    private var board: [ChessPiece?] { state.board }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -409,7 +527,7 @@ struct ChessGameView: View {
 
         if let piece = board[index], piece.color == .white {
             selected = index
-            targets = Set(ChessEngine.legalMoves(board, from: index))
+            targets = Set(ChessEngine.legalMoves(state, from: index))
             NotificationService.shared.haptic(.light)
         } else {
             selected = nil
@@ -418,7 +536,7 @@ struct ChessGameView: View {
     }
 
     private func performPlayerMove(from: Int, to: Int) {
-        board = ChessEngine.apply(board, from: from, to: to)
+        state = ChessEngine.apply(state, from: from, to: to)
         lastMove = [from, to]
         selected = nil
         targets = []
@@ -428,8 +546,8 @@ struct ChessGameView: View {
     }
 
     private func evaluatePosition() {
-        let moves = ChessEngine.allLegalMoves(board, color: turn)
-        let checked = ChessEngine.inCheck(board, color: turn)
+        let moves = ChessEngine.allLegalMoves(state, color: turn)
+        let checked = ChessEngine.inCheck(state.board, color: turn)
 
         if moves.isEmpty {
             if checked {
@@ -461,7 +579,7 @@ struct ChessGameView: View {
 
     private func runAI() {
         isThinking = true
-        let snapshot = board
+        let snapshot = state
         Task {
             let move = await Task.detached(priority: .userInitiated) {
                 ChessEngine.bestMove(snapshot, for: .black, depth: 2)
@@ -469,7 +587,7 @@ struct ChessGameView: View {
             await MainActor.run {
                 isThinking = false
                 guard let move else { return }
-                board = ChessEngine.apply(board, from: move.0, to: move.1)
+                state = ChessEngine.apply(state, from: move.0, to: move.1)
                 lastMove = [move.0, move.1]
                 turn = .white
                 NotificationService.shared.haptic(.light)
@@ -479,7 +597,7 @@ struct ChessGameView: View {
     }
 
     private func start() {
-        board = ChessEngine.initialBoard()
+        state = ChessState.initial()
         selected = nil
         targets = []
         lastMove = []
