@@ -22,6 +22,7 @@
 		26DDD7EBBEE14DA50F11DBDE /* DataManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B69B893C122A11018408E3B /* DataManager.swift */; };
 		2839043CAF515B2937512148 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = E4420358915B5EFED7880F0D /* FirebaseAnalytics */; };
 		35067F33EC6D184817567BA8 /* AppViewModel+CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4F48EAD241E7082478215AF /* AppViewModel+CloudSync.swift */; };
+		375B9E88D13F39A5FCBF55DD /* ConfettiView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B29917A0FB2770ACD49EBB45 /* ConfettiView.swift */; };
 		3A0FF0A69D3C423CE86AA9CA /* RemoteModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A2A3FC0050FE8AA3A14831 /* RemoteModels.swift */; };
 		3A9F214BECF28FD37AD6B236 /* fireplace.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 33C2C6144446621BFB6A6D0D /* fireplace.mp3 */; };
 		3DF6F20BA329F327ECD59D47 /* FirestoreService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EB2A87E1FE68C08295C92D4 /* FirestoreService.swift */; };
@@ -41,6 +42,7 @@
 		5B2B247D48CBE1849A27A84D /* MonthCalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD22BC53A94CE4E83B5BFDE /* MonthCalendarView.swift */; };
 		607AFFD9B624EAF11FDFEDD7 /* lofi.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 39096620D6C867B9E9236741 /* lofi.mp3 */; };
 		63A03134486EC9D2B9CC2E61 /* AdditionalGames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970A4440F694ED3451490420 /* AdditionalGames.swift */; };
+		63BDBBEAA7C84FF6131EA454 /* GameCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD882C11A437F6BF52320FDD /* GameCelebration.swift */; };
 		648492F56D2113406BDF97E7 /* AppViewModel+Teams.swift in Sources */ = {isa = PBXBuildFile; fileRef = 829DFBF5329A706EF92105CB /* AppViewModel+Teams.swift */; };
 		65993378B1265EA81993DFFE /* AppHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCD2758FAA0CED4281FB941F /* AppHeaderView.swift */; };
 		6A7E5560ACF60DD801724847 /* PageFlipSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 425107311DD85EA8682CA674 /* PageFlipSound.swift */; };
@@ -149,6 +151,7 @@
 		AC7D9FA67E8839D4B3FA4802 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
 		AE514C355CCC54CC0119E1B7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		B24FEB08A2396E7C873BD8F8 /* LibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryService.swift; sourceTree = "<group>"; };
+		B29917A0FB2770ACD49EBB45 /* ConfettiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfettiView.swift; sourceTree = "<group>"; };
 		B2AD4CADBED143217366E431 /* mouse_click.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = mouse_click.mp3; sourceTree = "<group>"; };
 		B7B3666B4134019D84D0E821 /* AppViewModel+MysteryBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppViewModel+MysteryBox.swift"; sourceTree = "<group>"; };
 		BC8EBE464803DF04FA78A9BE /* VirtualLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualLibraryView.swift; sourceTree = "<group>"; };
@@ -161,6 +164,7 @@
 		C7737F19345EA5E66D2B2565 /* AIChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIChatView.swift; sourceTree = "<group>"; };
 		C78ADA6FFF63450D0AD0A786 /* LiveSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSessionView.swift; sourceTree = "<group>"; };
 		CC44DDD9FDB2FEB7D1DBAF22 /* WorkerInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkerInfo.swift; sourceTree = "<group>"; };
+		CD882C11A437F6BF52320FDD /* GameCelebration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCelebration.swift; sourceTree = "<group>"; };
 		CF253437F9C37E07F77A6B14 /* robot_says_hello.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = robot_says_hello.json; sourceTree = "<group>"; };
 		D4FB06A0584238224C48D237 /* ZenModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZenModeView.swift; sourceTree = "<group>"; };
 		D50D50294F365B775CAB6603 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
@@ -224,6 +228,7 @@
 				7B69B893C122A11018408E3B /* DataManager.swift */,
 				9ED4BEBD889D6F2C29EA7839 /* FirestorePaths.swift */,
 				0EB2A87E1FE68C08295C92D4 /* FirestoreService.swift */,
+				CD882C11A437F6BF52320FDD /* GameCelebration.swift */,
 				F5953387C48ADF8C973D9709 /* GeminiService.swift */,
 				0C18520A5AD4ED97508CEB2F /* KeychainStore.swift */,
 				B24FEB08A2396E7C873BD8F8 /* LibraryService.swift */,
@@ -237,6 +242,7 @@
 			isa = PBXGroup;
 			children = (
 				DCD2758FAA0CED4281FB941F /* AppHeaderView.swift */,
+				B29917A0FB2770ACD49EBB45 /* ConfettiView.swift */,
 				4FC836D6A771343E5CDFBBED /* LanguagePickerMenu.swift */,
 			);
 			path = Components;
@@ -584,6 +590,7 @@
 				41E98BC0962B5F02B5154714 /* BookReaderView.swift in Sources */,
 				BFB5B7342292C04B09420D76 /* BookmarkStore.swift in Sources */,
 				76E443EB867A55E85C67CEDA /* Colors.swift in Sources */,
+				375B9E88D13F39A5FCBF55DD /* ConfettiView.swift in Sources */,
 				E46EFC6C932ADBDB10E38868 /* ContentView.swift in Sources */,
 				26DDD7EBBEE14DA50F11DBDE /* DataManager.swift in Sources */,
 				E2BA556B4DB2DF4A52E8546A /* FirestorePaths.swift in Sources */,
@@ -592,6 +599,7 @@
 				FFC3606E25DE7A40D5F0AD66 /* FocusHistory.swift in Sources */,
 				1EEC37DFB8CFC905D9B15795 /* FocusPathApp.swift in Sources */,
 				3FE15B35E8BE2125F05315AB /* FriendsView.swift in Sources */,
+				63BDBBEAA7C84FF6131EA454 /* GameCelebration.swift in Sources */,
 				47C0BADDAE555F1FE3818C66 /* GamesView.swift in Sources */,
 				99E64626E09BC5CD89AE7069 /* GamificationViews.swift in Sources */,
 				55F817111A7504AA0ED25C5B /* GeminiService.swift in Sources */,

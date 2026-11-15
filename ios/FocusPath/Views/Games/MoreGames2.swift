@@ -492,6 +492,7 @@ struct ShadowMatchGameView: View {
             guard selectedOpt != nil else { return }
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             level += 1
+            GameCelebration.shared.celebrate()
             selectedOpt = nil
             if level > 5 {
                 finished = true
@@ -605,6 +606,7 @@ struct WhatIsMissingGameView: View {
                             if opt == missingIcon {
                                 score += 20
                                 level += 1
+                                GameCelebration.shared.celebrate()
                                 if level > 5 {
                                     finished = true
                                 } else {

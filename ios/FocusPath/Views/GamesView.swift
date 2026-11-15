@@ -201,6 +201,7 @@ struct GamePlayerView: View {
     @Environment(\.dismiss) var dismiss
     @State private var score = 0
     @State private var isPlaying = false
+    @StateObject private var celebration = GameCelebration.shared
 
     var body: some View {
         NavigationStack {
@@ -267,6 +268,12 @@ struct GamePlayerView: View {
                     Spacer()
                 }
                 .padding(.top)
+
+                if celebration.token > 0 {
+                    ConfettiView()
+                        .id(celebration.token)
+                        .ignoresSafeArea()
+                }
             }
             .navigationTitle(game.title)
             .navigationBarTitleDisplayMode(.inline)

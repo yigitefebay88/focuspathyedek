@@ -321,6 +321,7 @@ struct CubeCountGameView: View {
         if correct {
             score += 25
             level += 1
+            GameCelebration.shared.celebrate()
             NotificationService.shared.haptic(.light)
         } else {
             NotificationService.shared.haptic(.heavy)
@@ -1071,6 +1072,7 @@ struct SpotDifferenceGameView: View {
                                     if isDifferent {
                                         score += 20
                                         level += 1
+                                        GameCelebration.shared.celebrate()
                                         timeLeft = min(timeLeft + 5, 30)
                                         currentSetIndex = Int.random(in: 0..<sets.count)
                                         differentIndex = Int.random(in: 0..<(gridSize * gridSize))
@@ -1196,6 +1198,7 @@ struct MemoryMatrixGameView: View {
                                         } else if selectedTiles.count == targetTiles.count {
                                             score += level * 20
                                             level += 1
+                                            GameCelebration.shared.celebrate()
                                             state = .preview
                                             selectedTiles = []
                                         }
