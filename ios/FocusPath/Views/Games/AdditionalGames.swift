@@ -126,6 +126,7 @@ struct WordScrambleGameView: View {
             score += 10
             feedback = L.tt("Doğru!", "Correct!")
             NotificationService.shared.haptic(.light)
+            GameCelebration.shared.celebrate()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 nextWord()
             }
@@ -248,6 +249,7 @@ struct NumberSequenceGameView: View {
             NotificationService.shared.haptic(.light)
             if nextExpected > gridSize * gridSize {
                 score += 5
+                GameCelebration.shared.celebrate()
                 generateGrid()
                 nextExpected = 1
             }
@@ -280,6 +282,7 @@ struct ColorMatchGameView: View {
     @State private var options: [Color] = []
     @State private var timeRemaining = 30
     @State private var timer: Timer?
+    @State private var correctStreak = 0
 
     private let colors: [Color] = [.terminalGreen, .accentBlue, .accentYellow, .accentRed, .accentCyan]
 
@@ -379,9 +382,14 @@ struct ColorMatchGameView: View {
     private func matchColor(_ index: Int) {
         if options[index] == targetColor {
             score += 1
+            correctStreak += 1
             NotificationService.shared.haptic(.light)
+            if correctStreak % 5 == 0 {
+                GameCelebration.shared.celebrate()
+            }
             nextRound()
         } else {
+            correctStreak = 0
             NotificationService.shared.haptic(.heavy)
             timeRemaining = max(0, timeRemaining - 2)
         }
@@ -604,6 +612,7 @@ struct SudokuGameView: View {
             if isComplete() {
                 score += 50
                 isPlaying = false
+                GameCelebration.shared.celebrate()
             }
         } else {
             mistakes += 1

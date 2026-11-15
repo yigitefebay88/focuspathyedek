@@ -459,6 +459,7 @@ struct ArcherGameView: View {
                 if abs(0 - targetX) < 0.15 {
                     score += 50
                     gameMessage = L.tt("TAM İSABET! 🎯", "BULLSEYE! 🎯")
+                    GameCelebration.shared.celebrate()
                 } else {
                     gameMessage = L.tt("ISKALADIN! 💨", "MISSED! 💨")
                     while arrowY > -0.95 {
@@ -664,6 +665,7 @@ struct SlidingPuzzleGameView: View {
                 let baseScore = size == 5 ? 200 : size == 4 ? 150 : 100
                 score = max(20, baseScore - moves)
                 finished = true
+                GameCelebration.shared.celebrate()
             }
         }
     }
@@ -930,6 +932,7 @@ struct MazeGameView: View {
         .task(id: "\(playerX)-\(playerY)") {
             if playerX == size - 1 && playerY == size - 1 {
                 score += 50
+                GameCelebration.shared.celebrate()
                 playerX = 0
                 playerY = 0
                 mazeIndex += 1
@@ -1334,6 +1337,7 @@ struct FindBallGameView: View {
                             if id == ballCupIndex {
                                 score += 100
                                 NotificationService.shared.haptic(.light)
+                                GameCelebration.shared.celebrate()
                             } else {
                                 NotificationService.shared.haptic(.heavy)
                             }

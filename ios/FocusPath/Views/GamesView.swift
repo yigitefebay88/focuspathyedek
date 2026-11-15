@@ -297,6 +297,7 @@ struct StroopGameView: View {
     @State private var options: [Color] = []
     @State private var timeRemaining = 30
     @State private var timer: Timer?
+    @State private var correctStreak = 0
 
     private var colorMap: [(String, Color)] {
         [
@@ -376,9 +377,14 @@ struct StroopGameView: View {
     private func checkAnswer(_ color: Color) {
         if color == currentColor {
             score += 10
+            correctStreak += 1
             NotificationService.shared.haptic(.light)
+            if correctStreak % 5 == 0 {
+                GameCelebration.shared.celebrate()
+            }
         } else {
             score -= 5
+            correctStreak = 0
             NotificationService.shared.haptic(.heavy)
         }
         nextRound()
@@ -397,6 +403,7 @@ struct MathGameView: View {
     @State private var options: [Int] = []
     @State private var timeRemaining = 45
     @State private var timer: Timer?
+    @State private var correctStreak = 0
 
     var body: some View {
         VStack(spacing: 30) {
@@ -475,9 +482,14 @@ struct MathGameView: View {
     private func checkAnswer(_ ans: Int) {
         if ans == correctAnswer {
             score += 10
+            correctStreak += 1
             NotificationService.shared.haptic(.light)
+            if correctStreak % 5 == 0 {
+                GameCelebration.shared.celebrate()
+            }
         } else {
             score -= 5
+            correctStreak = 0
             NotificationService.shared.haptic(.heavy)
         }
         nextRound()
@@ -566,6 +578,7 @@ struct ReactionGameView: View {
         if reactionTime < bestTime {
             bestTime = reactionTime
             score += 50
+            GameCelebration.shared.celebrate()
         } else {
             score += 20
         }
@@ -665,6 +678,7 @@ struct MemoryGameView: View {
 
         if matchedPairs == 8 {
             isPlaying = false
+            GameCelebration.shared.celebrate()
         }
     }
 }

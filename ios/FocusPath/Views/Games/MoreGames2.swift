@@ -69,6 +69,9 @@ struct IQTestGameView: View {
                         if isCorrect {
                             score += 25
                             NotificationService.shared.haptic(.light)
+                            if (curIdx + 1) % 4 == 0 {
+                                GameCelebration.shared.celebrate()
+                            }
                         } else {
                             NotificationService.shared.haptic(.heavy)
                         }
@@ -174,6 +177,7 @@ struct PatternRepeatGameView: View {
                                     state = .gameOver
                                 } else if userPattern.count == pattern.count {
                                     score += 10
+                                    GameCelebration.shared.celebrate()
                                     pattern.append(Int.random(in: 0..<4))
                                     state = .showing
                                 }
@@ -287,6 +291,7 @@ struct RingNailGameView: View {
                 if abs(ringX) < 0.15 {
                     score += 40
                     NotificationService.shared.haptic(.medium)
+                    GameCelebration.shared.celebrate()
                 }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 isFalling = false
@@ -375,6 +380,7 @@ struct CubeTowerGameView: View {
                 if towerCubes.isEmpty || abs(cubeX - lastX) < 0.4 {
                     towerCubes.append(cubeX)
                     score += 20
+                    GameCelebration.shared.celebrate()
                     cubeX = Bool.random() ? -0.8 : 0.8
                 } else {
                     isGameOver = true
@@ -735,6 +741,7 @@ struct NumberPuzzleGameView: View {
         result = max(10, result)
         score = result
         finished = true
+        GameCelebration.shared.celebrate()
     }
 
     private func start() {
