@@ -17,10 +17,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.focuspath.app.ui.viewmodel.TaskViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import nl.dionsegijn.konfetti.core.Party
+import nl.dionsegijn.konfetti.core.Position
+import nl.dionsegijn.konfetti.core.emitter.Emitter
+import nl.dionsegijn.konfetti.xml.KonfettiView
+import java.util.concurrent.TimeUnit
 
 enum class SosDifficulty(val size: Int) {
     EASY(3), MEDIUM(4), HARD(5)
@@ -113,11 +119,13 @@ fun SosGame(vm: TaskViewModel, onExit: () -> Unit) {
     var lastPlaced by remember { mutableStateOf<Int?>(null) }
     var symbol by remember { mutableStateOf('S') }
     var pendingIndex by remember { mutableStateOf<Int?>(null) }
+    var level by remember { mutableStateOf(1) }
+    var celebrateToken by remember { mutableStateOf(0) }
 
     val size = difficulty.size
     val lines = remember(size) { sosLines(size) }
 
-    fun reset() {
+    fun clearBoard() {
         board = List(size * size) { null }
         playerScore = 0
         aiScore = 0
@@ -126,17 +134,32 @@ fun SosGame(vm: TaskViewModel, onExit: () -> Unit) {
         lastPlaced = null
         symbol = 'S'
         pendingIndex = null
+    }
+
+    fun reset() {
+        clearBoard()
+        level = 1
         score = 0
         finished = false
+        celebrateToken = 0
         status = st("Sıra sende", "Your turn")
     }
 
+    fun nextLevel() {
+        clearBoard()
+        level += 1
+        celebrateToken += 1
+        vm.playTickSound()
+        status = st("Seviye $level", "Level $level")
+    }
+
     fun finishGame() {
-        val won = playerScore > aiScore
-        score = if (won) 100 else 0
-        status = if (won) {
-            st("KAZANDIN!", "YOU WON!")
-        } else if (playerScore == aiScore) {
+        if (playerScore > aiScore) {
+            score += 100
+            nextLevel()
+            return
+        }
+        status = if (playerScore == aiScore) {
             st("BERABERE", "DRAW")
         } else {
             st("KAYBETTİN", "YOU LOST")
@@ -283,6 +306,7 @@ fun SosGame(vm: TaskViewModel, onExit: () -> Unit) {
         return
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -300,6 +324,13 @@ fun SosGame(vm: TaskViewModel, onExit: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
             }
+            Text(
+                st("Seviye: ", "Level: ") + level,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.Gray
+            )
+            Spacer(Modifier.width(8.dp))
             TextButton(onClick = { finishGame() }) {
                 Text(st("BİTİR", "FINISH"), color = Color.Gray, fontSize = 12.sp)
             }
@@ -400,6 +431,29 @@ fun SosGame(vm: TaskViewModel, onExit: () -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
         )
+    }
+        if (celebrateToken > 0) {
+            key(celebrateToken) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { context ->
+                        KonfettiView(context).apply {
+                            start(
+                                Party(
+                                    speed = 0f,
+                                    maxSpeed = 30f,
+                                    damping = 0.9f,
+                                    spread = 360,
+                                    colors = listOf(0xfce18a, 0xff726d, 0xf4306d, 0xb48def).map { it.toLong().toInt() },
+                                    position = Position.Relative(0.5, 0.3),
+                                    emitter = Emitter(duration = 100, TimeUnit.MILLISECONDS).max(100)
+                                )
+                            )
+                        }
+                    }
+                )
+            }
+        }
     }
 }
 
