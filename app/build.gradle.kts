@@ -191,3 +191,12 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.0")
     testImplementation("app.cash.turbine:turbine:1.1.0")
 }
+
+tasks.configureEach {
+    if (name.startsWith("compile") && name.endsWith("ArtProfile")) {
+        enabled = false
+    }
+    if (name.startsWith("merge") && name.endsWith("ArtProfile")) {
+        enabled = false
+    }
+}

@@ -778,6 +778,7 @@ fun WordScrambleGame(vm: TaskViewModel, onExit: () -> Unit) {
     var isGameOver by remember { mutableStateOf(false) }
     var totalWordsSolved by remember { mutableStateOf(0) }
     var isQuitPressed by remember { mutableStateOf(false) }
+    var revealedCount by remember { mutableStateOf(0) }
 
     val terminalColor = MaterialTheme.colorScheme.primary
 
@@ -785,6 +786,7 @@ fun WordScrambleGame(vm: TaskViewModel, onExit: () -> Unit) {
         scrambledLetters.clear()
         scrambledLetters.addAll(currentWord.toList().shuffled())
         userLetters.clear()
+        revealedCount = 0
     }
 
     LaunchedEffect(isGameOver, isQuitPressed) {
@@ -824,6 +826,10 @@ fun WordScrambleGame(vm: TaskViewModel, onExit: () -> Unit) {
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    HintButton(vm) {
+                        if (revealedCount < (currentWord.length - 1).coerceAtLeast(0)) revealedCount++
+                    }
+                    Spacer(Modifier.width(8.dp))
                     Text("⏳ $timeLeft", color = if (timeLeft < 7) Color.Red else terminalColor, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.width(16.dp))
                     IconButton(
@@ -836,6 +842,16 @@ fun WordScrambleGame(vm: TaskViewModel, onExit: () -> Unit) {
             }
 
             Text("Harfleri doğru sıraya diz!", style = MaterialTheme.typography.labelSmall)
+            if (revealedCount > 0) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "İpucu: " + currentWord.indices.joinToString(" ") { i ->
+                        if (i < revealedCount) currentWord[i].toString() else "_"
+                    },
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFFD600)
+                )
+            }
             Spacer(Modifier.height(40.dp))
 
             @OptIn(ExperimentalLayoutApi::class)
@@ -1458,9 +1474,12 @@ fun CubeTowerGame(vm: TaskViewModel, onExit: () -> Unit) {
     if (isGameOver) { GameResult(vm, score, "Küp Kulesi") { vm.addCoins(score / 5); onExit() } }
     else {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Kat Sayısı: ${towerCubes.size}", fontWeight = FontWeight.Bold); Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp).background(Color.Black.copy(alpha = 0.2f), RoundedCornerShape(12.dp)).border(1.dp, MaterialTheme.colorScheme.primary.copy(0.3f), RoundedCornerShape(12.dp)).clickable { val lastX = if (towerCubes.isEmpty()) 0f else towerCubes.last(); if (towerCubes.isEmpty() || kotlin.math.abs(cubeX - lastX) < 0.4f) { towerCubes.add(cubeX); score += 20; cubeX = if (Random.nextBoolean()) -0.8f else 0.8f } else isGameOver = true }, contentAlignment = Alignment.BottomCenter) {
-                towerCubes.forEachIndexed { i, x -> Box(modifier = Modifier.align(Alignment.BottomCenter).offset(x = (x * 150).dp, y = (-i * 30).dp).size(60.dp, 30.dp).background(MaterialTheme.colorScheme.primary.copy(0.8f - (i * 0.05f).coerceAtMost(0.5f))).border(1.dp, Color.White.copy(0.5f))) }
-                Box(modifier = Modifier.align(Alignment.BottomCenter).offset(x = (cubeX * 150).dp, y = (-(towerCubes.size * 30)).dp).size(60.dp, 30.dp).background(MaterialTheme.colorScheme.primary).border(2.dp, Color.White))
+            Text("Kat Sayısı: ${towerCubes.size}", fontWeight = FontWeight.Bold); BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth().padding(20.dp)) {
+                val maxFloors = (maxHeight.value / 30f).toInt().coerceAtLeast(1)
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.2f), RoundedCornerShape(12.dp)).border(1.dp, MaterialTheme.colorScheme.primary.copy(0.3f), RoundedCornerShape(12.dp)).clickable { val lastX = if (towerCubes.isEmpty()) 0f else towerCubes.last(); if (towerCubes.isEmpty() || kotlin.math.abs(cubeX - lastX) < 0.4f) { towerCubes.add(cubeX); score += 20; cubeX = if (Random.nextBoolean()) -0.8f else 0.8f; if (towerCubes.size >= maxFloors) isGameOver = true } else isGameOver = true }, contentAlignment = Alignment.BottomCenter) {
+                    towerCubes.forEachIndexed { i, x -> Box(modifier = Modifier.align(Alignment.BottomCenter).offset(x = (x * 150).dp, y = (-i * 30).dp).size(60.dp, 30.dp).background(MaterialTheme.colorScheme.primary.copy(0.8f - (i * 0.05f).coerceAtMost(0.5f))).border(1.dp, Color.White.copy(0.5f))) }
+                    Box(modifier = Modifier.align(Alignment.BottomCenter).offset(x = (cubeX * 150).dp, y = (-(towerCubes.size * 30)).dp).size(60.dp, 30.dp).background(MaterialTheme.colorScheme.primary).border(2.dp, Color.White))
+                }
             }
         }
     }
@@ -1500,26 +1519,79 @@ fun WhatIsMissingGame(vm: TaskViewModel, onExit: () -> Unit) {
 
 @Composable
 fun NumberPuzzleGame(vm: TaskViewModel, onExit: () -> Unit) {
-    val numbers = remember { (1..12).toList().shuffled() }
+    val levelConfigs = remember { listOf(3 to 30, 4 to 25, 5 to 20) }
+    var level by remember { mutableStateOf(0) }
+    var numbers by remember { mutableStateOf((1..9).toList().shuffled()) }
     var nextTarget by remember { mutableStateOf(1) }
-    var startTime by remember { mutableStateOf(System.currentTimeMillis()) }
+    var timeLeft by remember { mutableStateOf(30) }
+    var score by remember { mutableStateOf(0) }
     var wrongClicks by remember { mutableStateOf(0) }
+    var isGameOver by remember { mutableStateOf(false) }
+    var outcome by remember { mutableStateOf(GameOutcome.AUTOMATIC) }
     val terminalColor = MaterialTheme.colorScheme.primary
 
-    if (nextTarget > 12) {
-        val totalTime = System.currentTimeMillis() - startTime
-        val score = (50000 / (totalTime / 1000 + 1)).toInt().coerceIn(10, 100) - (wrongClicks * 5)
-        GameResult(vm, score.coerceAtLeast(10), "Sayı Bulmacası") { vm.addCoins(score / 5); onExit() }
+    fun loadLevel(index: Int) {
+        val size = levelConfigs[index].first
+        numbers = (1..(size * size)).toList().shuffled()
+        nextTarget = 1
+        timeLeft = levelConfigs[index].second
+        wrongClicks = 0
+    }
+
+    LaunchedEffect(level, isGameOver) {
+        if (!isGameOver) {
+            while (timeLeft > 0) {
+                delay(1000L)
+                timeLeft--
+            }
+            if (!isGameOver) {
+                outcome = GameOutcome.LOSE
+                isGameOver = true
+            }
+        }
+    }
+
+    if (isGameOver) {
+        GameResult(vm, score, "Sayı Bulmacası", outcome = outcome) { vm.addCoins(score / 5); onExit() }
     } else {
+        val size = levelConfigs[level].first
+        val total = size * size
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize()) {
-            Text("HEDEF: $nextTarget", fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = terminalColor)
-            Text("Sayıları sırayla (1 -> 12) bul!", style = MaterialTheme.typography.labelSmall)
-            Spacer(Modifier.height(20.dp))
-            LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("SEVİYE ${level + 1}/${levelConfigs.size}", fontWeight = FontWeight.ExtraBold, color = terminalColor)
+                    Text("SKOR: $score", fontSize = 11.sp, color = Color.Gray)
+                }
+                Text("⏳ $timeLeft", color = if (timeLeft < 7) Color.Red else terminalColor, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("HEDEF: $nextTarget", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = terminalColor)
+            Text("1 -> $total sırayla bul. Yanlış dokunuş 3 saniye götürür.", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(14.dp))
+            LazyVerticalGrid(columns = GridCells.Fixed(size), modifier = Modifier.weight(1f).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(numbers) { num ->
                     val isFound = num < nextTarget
-                    Surface(onClick = { if (num == nextTarget) nextTarget++ else wrongClicks++ }, enabled = !isFound, shape = RoundedCornerShape(8.dp), color = if (isFound) Color.DarkGray.copy(alpha = 0.5f) else terminalColor.copy(alpha = 0.2f), border = BorderStroke(1.dp, if (isFound) Color.Transparent else terminalColor)) {
-                        Box(modifier = Modifier.aspectRatio(1f), contentAlignment = Alignment.Center) { Text(text = if (isFound) "✓" else "$num", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (isFound) Color.Gray else Color.White) }
+                    Surface(onClick = {
+                        if (num == nextTarget) {
+                            nextTarget++
+                            score += 10
+                            vm.playTickSound()
+                            if (nextTarget > total) {
+                                if (level < levelConfigs.lastIndex) {
+                                    level++
+                                    loadLevel(level)
+                                } else {
+                                    outcome = GameOutcome.WIN
+                                    score += 100
+                                    isGameOver = true
+                                }
+                            }
+                        } else {
+                            wrongClicks++
+                            timeLeft = (timeLeft - 3).coerceAtLeast(0)
+                        }
+                    }, enabled = !isFound, shape = RoundedCornerShape(8.dp), color = if (isFound) Color.DarkGray.copy(alpha = 0.5f) else terminalColor.copy(alpha = 0.2f), border = BorderStroke(1.dp, if (isFound) Color.Transparent else terminalColor)) {
+                        Box(modifier = Modifier.aspectRatio(1f), contentAlignment = Alignment.Center) { Text(text = if (isFound) "✓" else "$num", fontWeight = FontWeight.Bold, fontSize = if (size > 4) 14.sp else 18.sp, color = if (isFound) Color.Gray else Color.White) }
                     }
                 }
             }

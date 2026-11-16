@@ -332,13 +332,18 @@ struct CubeTowerGameView: View {
     @State private var dir: Double = 1
     @State private var towerCubes: [Double] = []
     @State private var isGameOver = false
+    @State private var outcome: MoreGameOutcome = .automatic
+
+    private let cubeHeight: CGFloat = 30
+    private let boardHeight: CGFloat = 300
+    private var maxFloors: Int { Int(boardHeight / cubeHeight) }
 
     var body: some View {
         Group {
             if !isPlaying && !isGameOver {
                 MoreGameIntroView(icon: "chart.bar.fill", title: L.tt("Küp Kulesi", "Cube Tower"), description: L.tt("Hareket eden küpü doğru zamanda bırak.", "Drop the moving cube at the right moment."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else if isGameOver {
-                MoreGameResultView(score: score, gameTitle: L.tt("Küp Kulesi", "Cube Tower"), reward: score / 5, onRetry: start, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Küp Kulesi", "Cube Tower"), reward: score / 5, outcome: outcome, onRetry: start, onClaim: claim)
             } else {
                 gameView
             }
@@ -382,6 +387,11 @@ struct CubeTowerGameView: View {
                     score += 20
                     GameCelebration.shared.playMove()
                     cubeX = Bool.random() ? -0.8 : 0.8
+                    if towerCubes.count >= maxFloors {
+                        outcome = .win
+                        isGameOver = true
+                        GameCelebration.shared.celebrate()
+                    }
                 } else {
                     isGameOver = true
                     if score > 0 {
@@ -409,6 +419,7 @@ struct CubeTowerGameView: View {
         score = 0
         towerCubes = []
         isGameOver = false
+        outcome = .automatic
         cubeX = Bool.random() ? -0.8 : 0.8
         isPlaying = true
     }
@@ -680,33 +691,60 @@ struct NumberPuzzleGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
     @State private var finished = false
+    @State private var level = 0
     @State private var numbers: [Int] = []
     @State private var nextTarget = 1
-    @State private var startTime = Date()
+    @State private var timeLeft = 30
     @State private var wrongClicks = 0
+    @State private var outcome: MoreGameOutcome = .automatic
+    @State private var timer: Timer?
+
+    private let levels: [(size: Int, seconds: Int)] = [(3, 30), (4, 25), (5, 20)]
 
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("Sayı Bulmacası", "Number Puzzle"), reward: score / 5, onRetry: start, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Sayı Bulmacası", "Number Puzzle"), reward: score / 5, outcome: outcome, onRetry: start, onClaim: claim)
             } else if !isPlaying {
-                MoreGameIntroView(icon: "number", title: L.tt("Sayı Bulmacası", "Number Puzzle"), description: L.tt("Sayıları sırayla (1 -> 12) bul.", "Find the numbers in order (1 -> 12)."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
+                MoreGameIntroView(icon: "number", title: L.tt("Sayı Bulmacası", "Number Puzzle"), description: L.tt("3 seviyede sayıları sırayla bul. Süre dolmadan bitir.", "Find the numbers in order across 3 levels. Finish before time runs out."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
                 gameView
             }
         }
+        .onDisappear { timer?.invalidate() }
     }
 
     private var gameView: some View {
-        VStack(spacing: 12) {
+        let size = levels[level].size
+        let total = size * size
+        let cell = (min(UIScreen.main.bounds.width, 340.0) - 32) / CGFloat(size)
+        return VStack(spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.f("SEVİYE %d/%d", "LEVEL %d/%d", level + 1, levels.count))
+                        .font(.system(size: 15, weight: .black))
+                        .foregroundColor(.terminalGreen)
+                    Text(L.f("SKOR: %d", "SCORE: %d", score))
+                        .font(.system(size: 11))
+                        .foregroundColor(.dimText)
+                }
+                Spacer()
+                Text(L.f("⏳ %d", "⏳ %d", timeLeft))
+                    .font(.system(size: 18, weight: .black))
+                    .foregroundColor(timeLeft < 7 ? .accentRed : .terminalGreen)
+            }
+            .padding(.horizontal, 16)
+
             Text(L.f("HEDEF: %d", "TARGET: %d", nextTarget))
-                .font(.system(size: 24, weight: .black))
+                .font(.system(size: 26, weight: .black))
                 .foregroundColor(.terminalGreen)
-            Text(L.tt("Sayıları sırayla (1 -> 12) bul!", "Find the numbers in order (1 -> 12)!"))
-                .font(.system(size: 12))
+            Text(L.f("1 -> %d sırayla bul. Yanlış dokunuş 3 saniye götürür.", "Find 1 -> %d in order. A wrong tap costs 3 seconds.", total))
+                .font(.system(size: 11))
                 .foregroundColor(.dimText)
-            let cell = (min(UIScreen.main.bounds.width, 320.0) - 32) / 3
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 8), count: 3), spacing: 8) {
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 16)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 6), count: size), spacing: 6) {
                 ForEach(numbers.indices, id: \.self) { idx in
                     let num = numbers[idx]
                     let isFound = num < nextTarget
@@ -716,18 +754,29 @@ struct NumberPuzzleGameView: View {
                         .frame(width: cell, height: cell)
                         .overlay(
                             Text(isFound ? "✓" : "\(num)")
-                                .font(.system(size: 18, weight: .bold))
+                                .font(.system(size: size > 4 ? 14 : 18, weight: .bold))
                                 .foregroundColor(isFound ? .gray : .white)
                         )
                         .onTapGesture {
+                            guard !isFound else { return }
                             if num == nextTarget {
                                 nextTarget += 1
+                                score += 10
                                 NotificationService.shared.haptic(.light)
-                                if nextTarget > 12 {
-                                    finish()
+                                GameCelebration.shared.playMove()
+                                if nextTarget > total {
+                                    if level < levels.count - 1 {
+                                        level += 1
+                                        loadLevel(level)
+                                    } else {
+                                        outcome = .win
+                                        score += 100
+                                        finish()
+                                    }
                                 }
                             } else {
                                 wrongClicks += 1
+                                timeLeft = max(0, timeLeft - 3)
                                 NotificationService.shared.haptic(.heavy)
                             }
                         }
@@ -738,26 +787,48 @@ struct NumberPuzzleGameView: View {
         }
     }
 
+    private func loadLevel(_ index: Int) {
+        let size = levels[index].size
+        numbers = Array(1...(size * size)).shuffled()
+        nextTarget = 1
+        timeLeft = levels[index].seconds
+        wrongClicks = 0
+        startTimer()
+    }
+
+    private func startTimer() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            if timeLeft > 0 {
+                timeLeft -= 1
+            } else {
+                timer?.invalidate()
+                outcome = .lose
+                finish()
+            }
+        }
+    }
+
     private func finish() {
-        let totalSeconds = max(1, Int(Date().timeIntervalSince(startTime)) + 1)
-        var result = min(max(50000 / totalSeconds, 10), 100) - wrongClicks * 5
-        result = max(10, result)
-        score = result
+        timer?.invalidate()
         finished = true
-        GameCelebration.shared.celebrate()
+        if outcome == .win {
+            GameCelebration.shared.celebrate()
+        }
     }
 
     private func start() {
         score = 0
         finished = false
-        nextTarget = 1
+        level = 0
+        outcome = .automatic
         wrongClicks = 0
-        numbers = Array(1...12).shuffled()
-        startTime = Date()
         isPlaying = true
+        loadLevel(0)
     }
 
     private func claim() {
+        timer?.invalidate()
         isPlaying = false
         finished = false
         nextTarget = 1
