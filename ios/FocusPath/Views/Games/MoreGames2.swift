@@ -30,7 +30,7 @@ struct IQTestGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("IQ Testi", "IQ Test"), reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("IQ Testi", "IQ Test"), reward: score / 5, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "brain.head.profile", title: L.tt("IQ Testi", "IQ Test"), description: L.tt("Zekâ sorularını yanıtla.", "Answer the IQ questions."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
@@ -141,7 +141,7 @@ struct PatternRepeatGameView: View {
     var body: some View {
         Group {
             if state == .gameOver {
-                MoreGameResultView(score: score, gameTitle: L.tt("Desen Tekrarı", "Pattern Repeat"), reward: score / 3, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Desen Tekrarı", "Pattern Repeat"), reward: score / 3, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "square.grid.3x3.square", title: L.tt("Desen Tekrarı", "Pattern Repeat"), description: L.tt("Yanıp sönen deseni sırasıyla tekrarla.", "Repeat the flashing pattern in order."), buttonTitle: L.tt("OYUNU BAŞLAT", "START GAME"), onStart: start)
             } else {
@@ -239,7 +239,7 @@ struct RingNailGameView: View {
             if !isPlaying && attempts > 0 {
                 MoreGameIntroView(icon: "circle.dashed", title: L.tt("Halka ve Çivi", "Ring and Nail"), description: L.tt("Halka hareket ederken çiviyi bırak.", "Drop the nail while the ring is moving."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else if attempts <= 0 && !isFalling {
-                MoreGameResultView(score: score, gameTitle: L.tt("Halka ve Çivi", "Ring and Nail"), reward: score / 10, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Halka ve Çivi", "Ring and Nail"), reward: score / 10, onRetry: start, onClaim: claim)
             } else {
                 gameView
             }
@@ -338,7 +338,7 @@ struct CubeTowerGameView: View {
             if !isPlaying && !isGameOver {
                 MoreGameIntroView(icon: "chart.bar.fill", title: L.tt("Küp Kulesi", "Cube Tower"), description: L.tt("Hareket eden küpü doğru zamanda bırak.", "Drop the moving cube at the right moment."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else if isGameOver {
-                MoreGameResultView(score: score, gameTitle: L.tt("Küp Kulesi", "Cube Tower"), reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Küp Kulesi", "Cube Tower"), reward: score / 5, onRetry: start, onClaim: claim)
             } else {
                 gameView
             }
@@ -438,7 +438,7 @@ struct ShadowMatchGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("Görsel Puzzle", "Shadow Puzzle"), reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Görsel Puzzle", "Shadow Puzzle"), reward: score / 5, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "viewfinder", title: L.tt("Görsel Puzzle", "Shadow Puzzle"), description: L.tt("Nesnenin gölgesini bul.", "Find the object's shadow."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
@@ -562,7 +562,7 @@ struct WhatIsMissingGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("Ne Eksik?", "What Is Missing?"), reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Ne Eksik?", "What Is Missing?"), reward: score / 5, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "eye.slash.fill", title: L.tt("Ne Eksik?", "What Is Missing?"), description: L.tt("Gördüğün nesnelerden hangisi kayboldu?", "Which of the objects you saw disappeared?"), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
@@ -685,7 +685,7 @@ struct NumberPuzzleGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("Sayı Bulmacası", "Number Puzzle"), reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Sayı Bulmacası", "Number Puzzle"), reward: score / 5, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "number", title: L.tt("Sayı Bulmacası", "Number Puzzle"), description: L.tt("Sayıları sırayla (1 -> 12) bul.", "Find the numbers in order (1 -> 12)."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {

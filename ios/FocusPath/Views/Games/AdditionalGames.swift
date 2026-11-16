@@ -634,3 +634,607 @@ struct SudokuGameView: View {
         return true
     }
 }
+
+// MARK: - SOS Game
+
+enum SosDifficulty: String, CaseIterable, Identifiable {
+    case easy, medium, hard
+    var id: String { rawValue }
+    var size: Int {
+        switch self {
+        case .easy: return 3
+        case .medium: return 4
+        case .hard: return 5
+        }
+    }
+    var title: String {
+        switch self {
+        case .easy: return L.tt("Kolay", "Easy")
+        case .medium: return L.tt("Orta", "Medium")
+        case .hard: return L.tt("Zor", "Hard")
+        }
+    }
+}
+
+private func sosLines(_ size: Int) -> [(Int, Int, Int)] {
+    var lines: [(Int, Int, Int)] = []
+    if size >= 3 {
+        for r in 0..<size {
+            for c in 0...(size - 3) {
+                lines.append((r * size + c, r * size + c + 1, r * size + c + 2))
+            }
+        }
+        for c in 0..<size {
+            for r in 0...(size - 3) {
+                lines.append((r * size + c, (r + 1) * size + c, (r + 2) * size + c))
+            }
+        }
+        for r in 0...(size - 3) {
+            for c in 0...(size - 3) {
+                lines.append((r * size + c, (r + 1) * size + c + 1, (r + 2) * size + c + 2))
+            }
+        }
+        for r in 0...(size - 3) {
+            for c in 2..<size {
+                lines.append((r * size + c, (r + 1) * size + c - 1, (r + 2) * size + c - 2))
+            }
+        }
+    }
+    return lines
+}
+
+private func sosCount(_ board: [Character?], _ lines: [(Int, Int, Int)]) -> Int {
+    lines.reduce(0) { acc, line in
+        (board[line.0] == "S" && board[line.1] == "O" && board[line.2] == "S") ? acc + 1 : acc
+    }
+}
+
+private func sosGain(_ board: [Character?], _ lines: [(Int, Int, Int)], _ index: Int, _ symbol: Character) -> Int {
+    let before = sosCount(board, lines)
+    var copy = board
+    copy[index] = symbol
+    return sosCount(copy, lines) - before
+}
+
+private func sosBestMove(_ board: [Character?], _ lines: [(Int, Int, Int)], smart: Bool) -> (Int, Character)? {
+    let empties = board.indices.filter { board[$0] == nil }
+    if empties.isEmpty { return nil }
+    if smart {
+        var bestGain = 0
+        var best: (Int, Character)? = nil
+        for i in empties {
+            for sym in ["S", "O"] as [Character] {
+                let gain = sosGain(board, lines, i, sym)
+                if gain > bestGain {
+                    bestGain = gain
+                    best = (i, sym)
+                }
+            }
+        }
+        if let best { return best }
+    }
+    guard let index = empties.randomElement() else { return nil }
+    return (index, Bool.random() ? "S" : "O")
+}
+
+struct SosGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @EnvironmentObject var appVM: AppViewModel
+    @StateObject private var celebration = GameCelebration.shared
+
+    @State private var difficulty: SosDifficulty = .medium
+    @State private var started = false
+    @State private var finished = false
+    @State private var board: [Character?] = []
+    @State private var playerScore = 0
+    @State private var aiScore = 0
+    @State private var playerTurn = true
+    @State private var thinking = false
+    @State private var status = ""
+    @State private var lastPlaced: Int? = nil
+    @State private var symbol: Character = "S"
+    @State private var level = 1
+
+    private var size: Int { difficulty.size }
+    private var lines: [(Int, Int, Int)] { sosLines(size) }
+
+    var body: some View {
+        Group {
+            if finished {
+                MoreGameResultView(
+                    score: score,
+                    gameTitle: L.tt("SOS Oyunu", "SOS Game"),
+                    reward: score / 2,
+                    onRetry: start,
+                    onClaim: claim
+                )
+            } else if !started {
+                introView
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var introView: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "square.grid.3x3.fill")
+                .font(.system(size: 48))
+                .foregroundColor(.terminalGreen)
+            Text(L.tt("SOS Oyunu", "SOS Game"))
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(.white)
+            Text(L.tt("Sırayla S veya O koy. S-O-S dizisini tamamlayan puan alır.", "Place S or O in turn. Whoever completes S-O-S scores."))
+                .font(.system(size: 14))
+                .foregroundColor(.dimText)
+                .multilineTextAlignment(.center)
+            Text(L.tt("Zorluk", "Difficulty"))
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.dimText)
+            HStack(spacing: 8) {
+                ForEach(SosDifficulty.allCases) { level in
+                    Button {
+                        difficulty = level
+                    } label: {
+                        Text(level.title)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(difficulty == level ? .black : .white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(difficulty == level ? Color.terminalGreen : Color.cardBackground)
+                            .cornerRadius(10)
+                    }
+                }
+            }
+            Button {
+                start()
+            } label: {
+                Text(L.tt("BAŞLAT", "START"))
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Color.terminalGreen)
+                    .cornerRadius(12)
+            }
+            .frame(maxWidth: 280)
+        }
+        .padding(20)
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 10) {
+            MoreGameTopBar(
+                title: status,
+                timerText: L.f("Seviye: %d", "Level: %d", level),
+                onFinish: { finished = true }
+            )
+            HStack(spacing: 8) {
+                scoreChip(L.tt("Sen", "You"), playerScore, .terminalGreen)
+                scoreChip(L.tt("Rakip", "Opponent"), aiScore, .accentRed)
+            }
+            .padding(.horizontal, 12)
+            HStack(spacing: 8) {
+                ForEach(["S", "O"] as [Character], id: \.self) { sym in
+                    Button {
+                        symbol = sym
+                    } label: {
+                        Text(String(sym))
+                            .font(.system(size: 18, weight: .black))
+                            .foregroundColor(symbol == sym ? .black : .white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(symbol == sym ? Color.terminalGreen : Color.cardBackground)
+                            .cornerRadius(10)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            gridView
+            Text(L.tt("Bir kare seç, S veya O yerleşir. S-O-S yapan puan alır.", "Tap a square to place S or O. Completing S-O-S scores."))
+                .font(.system(size: 11))
+                .foregroundColor(.dimText)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+        }
+        .padding(.top, 4)
+    }
+
+    private func scoreChip(_ label: String, _ value: Int, _ color: Color) -> some View {
+        VStack(spacing: 2) {
+            Text(label).font(.system(size: 10)).foregroundColor(.dimText)
+            Text("\(value)").font(.system(size: 18, weight: .black)).foregroundColor(color)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(Color.cardBackground)
+        .cornerRadius(10)
+    }
+
+    private var gridView: some View {
+        GeometryReader { geo in
+            let cell = geo.size.width / CGFloat(size)
+            VStack(spacing: 0) {
+                ForEach(0..<size, id: \.self) { row in
+                    HStack(spacing: 0) {
+                        ForEach(0..<size, id: \.self) { col in
+                            let index = row * size + col
+                            let value = board.indices.contains(index) ? board[index] : nil
+                            Button {
+                                tap(index)
+                            } label: {
+                                ZStack {
+                                    Rectangle()
+                                        .fill(cellColor(row: row, col: col, index: index))
+                                    if let value {
+                                        Text(String(value))
+                                            .font(.system(size: cell * 0.5, weight: .black))
+                                            .foregroundColor(value == "S" ? Color(red: 0.05, green: 0.09, blue: 0.07) : .white)
+                                    }
+                                }
+                                .frame(width: cell, height: cell)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(value != nil || finished)
+                        }
+                    }
+                }
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.terminalGreen.opacity(0.4), lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .padding(.horizontal, 12)
+    }
+
+    private func cellColor(row: Int, col: Int, index: Int) -> Color {
+        if lastPlaced == index { return Color.accentYellow.opacity(0.25) }
+        return (row + col) % 2 == 0 ? Color(red: 0.72, green: 0.80, blue: 0.75) : Color.cardBackground
+    }
+
+    private func tap(_ index: Int) {
+        guard board.indices.contains(index), board[index] == nil else { return }
+        guard playerTurn, !thinking, !finished else { return }
+        place(index)
+    }
+
+    private func start() {
+        board = Array(repeating: nil, count: size * size)
+        playerScore = 0
+        aiScore = 0
+        playerTurn = true
+        thinking = false
+        lastPlaced = nil
+        level = 1
+        score = 0
+        finished = false
+        status = L.tt("Sıra sende", "Your turn")
+        started = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        finished = false
+        started = false
+    }
+
+    private func clearBoard() {
+        board = Array(repeating: nil, count: size * size)
+        playerScore = 0
+        aiScore = 0
+        playerTurn = true
+        thinking = false
+        lastPlaced = nil
+    }
+
+    private func nextLevel() {
+        clearBoard()
+        level += 1
+        celebration.celebrate()
+        status = L.f("Seviye %d", "Level %d", level)
+    }
+
+    private func finishGame() {
+        if playerScore > aiScore {
+            score += 100
+            nextLevel()
+            return
+        }
+        status = playerScore == aiScore ? L.tt("BERABERE", "DRAW") : L.tt("KAYBETTİN", "YOU LOST")
+        finished = true
+    }
+
+    private func place(_ index: Int) {
+        let gain = sosGain(board, lines, index, symbol)
+        var next = board
+        next[index] = symbol
+        board = next
+        lastPlaced = index
+        if gain > 0 {
+            playerScore += gain
+            GameCelebration.shared.playMove()
+            status = L.tt("SOS! Tekrar oyna", "SOS! Play again")
+        } else {
+            playerTurn = false
+            status = L.tt("Rakip düşünüyor...", "Opponent is thinking...")
+            runAI()
+        }
+        if board.allSatisfy({ $0 != nil }) { finishGame() }
+    }
+
+    private func runAI() {
+        thinking = true
+        let current = board
+        let smart = difficulty != .easy
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            guard !finished else { thinking = false; return }
+            guard let move = sosBestMove(current, lines, smart: smart) else {
+                thinking = false
+                finishGame()
+                return
+            }
+            thinking = false
+            let gain = sosGain(current, lines, move.0, move.1)
+            var next = current
+            next[move.0] = move.1
+            board = next
+            lastPlaced = move.0
+            if gain > 0 {
+                aiScore += gain
+                GameCelebration.shared.playMove()
+                status = L.tt("Rakip SOS yaptı, tekrar oynuyor", "Opponent scored SOS, plays again")
+                runAI()
+            } else {
+                playerTurn = true
+                status = L.tt("Sıra sende", "Your turn")
+                if board.allSatisfy({ $0 != nil }) { finishGame() }
+            }
+        }
+    }
+}
+
+// MARK: - Balls Puzzle
+
+enum BallsDifficulty: String, CaseIterable, Identifiable {
+    case easy, medium, hard
+    var id: String { rawValue }
+    var colors: Int {
+        switch self {
+        case .easy: return 3
+        case .medium: return 4
+        case .hard: return 5
+        }
+    }
+    var title: String {
+        switch self {
+        case .easy: return L.tt("Kolay", "Easy")
+        case .medium: return L.tt("Orta", "Medium")
+        case .hard: return L.tt("Zor", "Hard")
+        }
+    }
+}
+
+private let ballsTubeCapacity = 4
+
+private let ballsPalette: [Color] = [
+    Color(red: 0.96, green: 0.19, blue: 0.43),
+    Color(red: 0.25, green: 0.86, blue: 0.85),
+    Color(red: 0.99, green: 0.88, blue: 0.54),
+    Color(red: 0.71, green: 0.55, blue: 0.94),
+    Color(red: 0.30, green: 0.69, blue: 0.31),
+    Color(red: 1.00, green: 0.60, blue: 0.00)
+]
+
+private func ballsGenerateTubes(_ colors: Int) -> [[Int]] {
+    var balls: [Int] = []
+    for c in 0..<colors {
+        for _ in 0..<ballsTubeCapacity { balls.append(c) }
+    }
+    balls.shuffle()
+    var tubes: [[Int]] = []
+    for c in 0..<colors {
+        tubes.append(Array(balls[(c * ballsTubeCapacity)..<((c + 1) * ballsTubeCapacity)]))
+    }
+    tubes.append([])
+    tubes.append([])
+    return tubes
+}
+
+private func ballsSolved(_ tubes: [[Int]]) -> Bool {
+    tubes.allSatisfy { tube in
+        tube.isEmpty || (tube.count == ballsTubeCapacity && tube.allSatisfy { $0 == tube.first })
+    }
+}
+
+struct BallsPuzzleGameView: View {
+    @Binding var score: Int
+    @Binding var isPlaying: Bool
+    @EnvironmentObject var appVM: AppViewModel
+    @StateObject private var celebration = GameCelebration.shared
+
+    @State private var difficulty: BallsDifficulty = .medium
+    @State private var started = false
+    @State private var finished = false
+    @State private var tubes: [[Int]] = []
+    @State private var selected: Int? = nil
+    @State private var moves = 0
+    @State private var status = ""
+    @State private var level = 1
+
+    var body: some View {
+        Group {
+            if finished {
+                MoreGameResultView(
+                    score: score,
+                    gameTitle: L.tt("Top Bulmacası", "Balls Puzzle"),
+                    reward: score / 2,
+                    onRetry: start,
+                    onClaim: claim
+                )
+            } else if !started {
+                introView
+            } else {
+                gameView
+            }
+        }
+    }
+
+    private var introView: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "circle.grid.2x2.fill")
+                .font(.system(size: 48))
+                .foregroundColor(.terminalGreen)
+            Text(L.tt("Top Bulmacası", "Balls Puzzle"))
+                .font(.system(size: 20, weight: .bold))
+                .foregroundColor(.white)
+            Text(L.tt("Tüpleri seç, topları aynı renkler bir araya gelecek şekilde taşı.", "Pick tubes and move balls so matching colors stack."))
+                .font(.system(size: 14))
+                .foregroundColor(.dimText)
+                .multilineTextAlignment(.center)
+            Text(L.tt("Zorluk", "Difficulty"))
+                .font(.system(size: 13, weight: .bold))
+                .foregroundColor(.dimText)
+            HStack(spacing: 8) {
+                ForEach(BallsDifficulty.allCases) { level in
+                    Button {
+                        difficulty = level
+                    } label: {
+                        Text(level.title)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(difficulty == level ? .black : .white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(difficulty == level ? Color.terminalGreen : Color.cardBackground)
+                            .cornerRadius(10)
+                    }
+                }
+            }
+            Button {
+                start()
+            } label: {
+                Text(L.tt("BAŞLAT", "START"))
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(Color.terminalGreen)
+                    .cornerRadius(12)
+            }
+            .frame(maxWidth: 280)
+        }
+        .padding(20)
+    }
+
+    private var gameView: some View {
+        VStack(spacing: 12) {
+            MoreGameTopBar(
+                title: status,
+                timerText: L.f("Seviye: %d | Hamle: %d", "Level: %d | Moves: %d", level, moves),
+                onFinish: { finished = true }
+            )
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 10)], spacing: 12) {
+                ForEach(tubes.indices, id: \.self) { index in
+                    tubeView(index)
+                }
+            }
+            .padding(.horizontal, 12)
+            Text(L.tt("Bir tüp seç, sonra hedef tüpü seç. Aynı renkler üst üste yığılır.", "Tap a tube, then tap the target tube. Matching colors stack."))
+                .font(.system(size: 11))
+                .foregroundColor(.dimText)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
+        }
+        .padding(.top, 4)
+    }
+
+    private func tubeView(_ index: Int) -> some View {
+        let tube = tubes[index]
+        let isSelected = selected == index
+        return Button {
+            tapTube(index)
+        } label: {
+            VStack(spacing: 2) {
+                Spacer(minLength: 0)
+                ForEach(Array(tube.enumerated().reversed()), id: \.offset) { _, colorIndex in
+                    Circle()
+                        .fill(ballsPalette[colorIndex % ballsPalette.count])
+                        .frame(width: 26, height: 26)
+                }
+            }
+            .frame(width: 54, height: 124)
+            .padding(.vertical, 6)
+            .background(Color.cardBackground.opacity(0.6))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(isSelected ? Color.terminalGreen : Color.terminalGreen.opacity(0.35), lineWidth: isSelected ? 2 : 1)
+            )
+            .cornerRadius(10)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func start() {
+        level = 1
+        tubes = ballsGenerateTubes(difficulty.colors)
+        selected = nil
+        moves = 0
+        score = 0
+        finished = false
+        status = L.tt("Bir tüp seç, topu taşı", "Pick a tube, move the ball")
+        started = true
+    }
+
+    private func claim() {
+        isPlaying = false
+        finished = false
+        started = false
+    }
+
+    private func nextLevel() {
+        score += 100
+        level += 1
+        let colors = min(ballsPalette.count, difficulty.colors + (level - 1) / 2)
+        tubes = ballsGenerateTubes(colors)
+        selected = nil
+        moves = 0
+        celebration.celebrate()
+        status = L.f("Seviye %d", "Level %d", level)
+    }
+
+    private func tapTube(_ index: Int) {
+        guard tubes.indices.contains(index) else { return }
+        guard let from = selected else {
+            if !tubes[index].isEmpty { selected = index }
+            return
+        }
+        if from == index {
+            selected = nil
+            return
+        }
+        guard tubes[from].indices.contains(tubes[from].count - 1) else {
+            selected = nil
+            return
+        }
+        let ball = tubes[from][tubes[from].count - 1]
+        let target = tubes[index]
+        let canMove = target.count < ballsTubeCapacity && (target.isEmpty || target.last == ball)
+        if canMove {
+            var next = tubes
+            next[from].removeLast()
+            next[index].append(ball)
+            tubes = next
+            moves += 1
+            selected = nil
+            GameCelebration.shared.playMove()
+            if ballsSolved(tubes) {
+                nextLevel()
+            }
+        } else {
+            selected = index
+        }
+    }
+}

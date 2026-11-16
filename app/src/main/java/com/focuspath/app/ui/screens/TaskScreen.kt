@@ -3569,6 +3569,11 @@ private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
             if (activeGame == null) {
                 com.focuspath.app.ui.screens.games.GameSelectionMenu(vm, langCode = currentLangCode) { activeGame = it }
             } else {
+                var gameSession by remember(activeGame) { mutableStateOf(0) }
+                CompositionLocalProvider(
+                    com.focuspath.app.ui.screens.games.LocalGameRetry provides { gameSession++ }
+                ) {
+                key(gameSession) {
                 when (activeGame) {
                     "Stroop Testi" -> com.focuspath.app.ui.screens.games.StroopGame(vm) { activeGame = null }
                     "Hafıza Kartları" -> com.focuspath.app.ui.screens.games.MemoryGame(vm) { activeGame = null }
@@ -3593,6 +3598,8 @@ private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
                     "Satranç" -> com.focuspath.app.ui.screens.games.ChessGame(vm) { activeGame = null }
                     "SOS Oyunu" -> com.focuspath.app.ui.screens.games.SosGame(vm) { activeGame = null }
                     "Top Bulmacası" -> com.focuspath.app.ui.screens.games.BallsPuzzleGame(vm) { activeGame = null }
+                }
+                }
                 }
             }
         }

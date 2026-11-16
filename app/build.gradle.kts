@@ -13,10 +13,9 @@ plugins {
     id("kotlin-kapt")
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.1.0"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.2.0"
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
-    id("androidx.baselineprofile")
 }
 
 android {
@@ -88,11 +87,6 @@ android {
         }
     }
 
-    baselineProfile {
-        saveInSrc = true
-        automaticGenerationDuringBuild = false
-    }
-
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -111,7 +105,6 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
-    baselineProfile(project(":baselineprofile"))
     implementation(platform("androidx.compose:compose-bom:2025.04.00"))
 
     implementation("androidx.compose.ui:ui")

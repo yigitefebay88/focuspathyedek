@@ -132,7 +132,6 @@ fun SosGame(vm: TaskViewModel, onExit: () -> Unit) {
         playerTurn = true
         thinking = false
         lastPlaced = null
-        symbol = 'S'
         pendingIndex = null
     }
 

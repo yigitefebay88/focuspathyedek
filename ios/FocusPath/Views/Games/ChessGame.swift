@@ -436,6 +436,7 @@ struct ChessGameView: View {
                     score: score,
                     gameTitle: L.tt("Satranç", "Chess"),
                     reward: score / 2,
+                    onRetry: start,
                     onClaim: { dismiss() }
                 )
             } else if !isPlaying {

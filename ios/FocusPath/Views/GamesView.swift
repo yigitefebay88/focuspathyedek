@@ -27,6 +27,8 @@ struct GamesView: View {
         case whatIsMissing = "Ne Eksik?"
         case colorMatch = "Renk Eşleştirme"
         case chess = "Satranç"
+        case sos = "SOS Oyunu"
+        case balls = "Top Bulmacası"
 
         var id: String { rawValue }
 
@@ -54,6 +56,8 @@ struct GamesView: View {
             case .whatIsMissing: return L.tt("Ne Eksik?", "What Is Missing?")
             case .colorMatch: return L.tt("Renk Eşleştirme", "Color Match")
             case .chess: return L.tt("Satranç", "Chess")
+            case .sos: return L.tt("SOS Oyunu", "SOS Game")
+            case .balls: return L.tt("Top Bulmacası", "Balls Puzzle")
             }
         }
 
@@ -81,6 +85,8 @@ struct GamesView: View {
             case .whatIsMissing: return "eye.slash.fill"
             case .colorMatch: return "paintbrush.fill"
             case .chess: return "crown.fill"
+            case .sos: return "square.grid.3x3.fill"
+            case .balls: return "circle.grid.2x2.fill"
             }
         }
 
@@ -108,6 +114,8 @@ struct GamesView: View {
             case .whatIsMissing: return .accentRed
             case .colorMatch: return .accentRed
             case .chess: return .accentYellow
+            case .sos: return .terminalGreen
+            case .balls: return .accentCyan
             }
         }
 
@@ -135,6 +143,8 @@ struct GamesView: View {
             case .whatIsMissing: return L.tt("Kaybolan nesneyi bul", "Find the missing object")
             case .colorMatch: return L.tt("Renkleri eşleştir", "Match the colors")
             case .chess: return L.tt("Rakibin şahını mat et", "Checkmate the opponent")
+            case .sos: return L.tt("S-O-S dizisini tamamla", "Complete the S-O-S line")
+            case .balls: return L.tt("Topları renklerine göre topla", "Sort the balls by color")
             }
         }
     }
@@ -270,6 +280,10 @@ struct GamePlayerView: View {
                         WhatIsMissingGameView(score: $score, isPlaying: $isPlaying)
                     case .chess:
                         ChessGameView(score: $score, isPlaying: $isPlaying)
+                    case .sos:
+                        SosGameView(score: $score, isPlaying: $isPlaying)
+                    case .balls:
+                        BallsPuzzleGameView(score: $score, isPlaying: $isPlaying)
                     }
 
                     Spacer()

@@ -1581,6 +1581,8 @@ fun SlidingPuzzleGame(vm: TaskViewModel, onExit: () -> Unit) {
     }
 }
 
+val LocalGameRetry = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 fun GameResult(vm: TaskViewModel, score: Int, type: String, onRetry: (() -> Unit)? = null, onOk: () -> Unit) {
     val langCode = vm.languageCode.value
@@ -1594,6 +1596,7 @@ fun GameResult(vm: TaskViewModel, score: Int, type: String, onRetry: (() -> Unit
         }
     }
     val gameTypeDisplayName = getGameDisplayName(type, langCode)
+    val retryAction = onRetry ?: LocalGameRetry.current
 
     LaunchedEffect(Unit) {
         if (score > 0) {
@@ -1644,8 +1647,14 @@ fun GameResult(vm: TaskViewModel, score: Int, type: String, onRetry: (() -> Unit
             Text(st("Skorun: $score", "Your Score: $score", "Tu Puntuación: $score"), fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
             if (score > 0) Text(st("Kazancın: +${score / 5} 🪙", "Reward: +${score / 5} 🪙", "Recompensa: +${score / 5} 🪙"), color = Color(0xFFFFD600), fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(32.dp))
-            if (onRetry != null) {
-                Button(onClick = { if (score > 0) vm.incrementWinCount(); onRetry() }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(0.7f).height(50.dp)) {
+            if (retryAction != null) {
+                Button(onClick = {
+                    if (score > 0) {
+                        vm.incrementWinCount()
+                        if (onRetry == null) vm.addCoins(score / 5)
+                    }
+                    retryAction()
+                }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(0.7f).height(50.dp)) {
                     Text(st("YENİDEN OYNA", "PLAY AGAIN", "JUGAR DE NUEVO"), fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))

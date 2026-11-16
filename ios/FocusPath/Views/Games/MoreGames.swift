@@ -69,6 +69,7 @@ struct MoreGameResultView: View {
     let score: Int
     let gameTitle: String
     let reward: Int
+    var onRetry: (() -> Void)? = nil
     let onClaim: () -> Void
     @EnvironmentObject var appVM: AppViewModel
 
@@ -105,19 +106,43 @@ struct MoreGameResultView: View {
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(.accentYellow)
             }
-            Button {
-                appVM.addCoins(reward)
-                onClaim()
-            } label: {
-                Text(L.tt("ÖDÜLÜ AL VE ÇIK", "CLAIM REWARD AND EXIT"))
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundColor(.black)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.terminalGreen)
-                    .cornerRadius(12)
+            if let onRetry {
+                Button {
+                    appVM.addCoins(reward)
+                    onRetry()
+                } label: {
+                    Text(L.tt("YENİDEN OYNA", "PLAY AGAIN"))
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color.terminalGreen)
+                        .cornerRadius(12)
+                }
+                .frame(maxWidth: 280)
+                Button {
+                    appVM.addCoins(reward)
+                    onClaim()
+                } label: {
+                    Text(L.tt("ÇIK", "EXIT"))
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.dimText)
+                }
+            } else {
+                Button {
+                    appVM.addCoins(reward)
+                    onClaim()
+                } label: {
+                    Text(L.tt("ÖDÜLÜ AL VE ÇIK", "CLAIM REWARD AND EXIT"))
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color.terminalGreen)
+                        .cornerRadius(12)
+                }
+                .frame(maxWidth: 280)
             }
-            .frame(maxWidth: 280)
         }
         .padding(20)
     }
@@ -175,7 +200,7 @@ struct CubeCountGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.f("Küp Takibi (LVL %d)", "Cube Tracking (LVL %d)", level), reward: score / 2, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.f("Küp Takibi (LVL %d)", "Cube Tracking (LVL %d)", level), reward: score / 2, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "cube.fill", title: L.tt("Küp Takibi", "Cube Tracking"), description: L.tt("Küplerin hangi renklerde kaç kez yandığını say.", "Count how many times the cubes light up in each color."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
@@ -393,7 +418,7 @@ struct ArcherGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("Okçu Terminali", "Archer Terminal"), reward: score / 10, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Okçu Terminali", "Archer Terminal"), reward: score / 10, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "scope", title: L.tt("Okçu Terminali", "Archer Terminal"), description: L.tt("Hedefe odaklan ve ateş et!", "Focus on the target and shoot!"), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
@@ -536,7 +561,7 @@ struct SlidingPuzzleGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("Görsel Yapboz", "Visual Puzzle"), reward: score / 4, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Görsel Yapboz", "Visual Puzzle"), reward: score / 4, onRetry: { selectDifficulty(difficulty ?? "EASY") }, onClaim: claim)
             } else if difficulty == nil {
                 difficultyView
             } else {
@@ -821,7 +846,7 @@ struct MazeGameView: View {
     var body: some View {
         Group {
             if finished || gameOver {
-                MoreGameResultView(score: score, gameTitle: gameOver ? L.tt("Süre Bitti!", "Time's Up!") : L.tt("Labirent Serüveni", "Maze Adventure"), reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: gameOver ? L.tt("Süre Bitti!", "Time's Up!") : L.tt("Labirent Serüveni", "Maze Adventure"), reward: score / 5, onRetry: { selectDifficulty(difficulty ?? "EASY") }, onClaim: claim)
             } else if difficulty == nil {
                 difficultyView
             } else {
@@ -1024,7 +1049,7 @@ struct SpotDifferenceGameView: View {
     var body: some View {
         Group {
             if finished || gameOver {
-                MoreGameResultView(score: score, gameTitle: finished ? L.f("Farkı Bul (LVL %d)", "Spot the Difference (LVL %d)", level) : L.tt("Süre Bitti!", "Time's Up!"), reward: score / 4, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: finished ? L.f("Farkı Bul (LVL %d)", "Spot the Difference (LVL %d)", level) : L.tt("Süre Bitti!", "Time's Up!"), reward: score / 4, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "magnifyingglass", title: L.tt("Farkı Bul", "Spot the Difference"), description: L.tt("Karışık sembollerin arasındaki farklı olanı bul.", "Find the different one among the mixed symbols."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
@@ -1151,7 +1176,7 @@ struct MemoryMatrixGameView: View {
     var body: some View {
         Group {
             if finished || gameOver {
-                MoreGameResultView(score: score, gameTitle: L.f("Hafıza Matrisi (LVL %d)", "Memory Matrix (LVL %d)", level), reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.f("Hafıza Matrisi (LVL %d)", "Memory Matrix (LVL %d)", level), reward: score / 5, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "square.grid.2x2", title: L.tt("Hafıza Matrisi", "Memory Matrix"), description: L.tt("Yeşil karelerin yerini hatırla ve seç.", "Remember where the green squares are and pick them."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
@@ -1290,7 +1315,7 @@ struct FindBallGameView: View {
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("Bardak Bulmacası", "Cup Puzzle"), reward: score / 5, onClaim: claim)
+                MoreGameResultView(score: score, gameTitle: L.tt("Bardak Bulmacası", "Cup Puzzle"), reward: score / 5, onRetry: start, onClaim: claim)
             } else if !isPlaying {
                 MoreGameIntroView(icon: "basketball.fill", title: L.tt("Bardak Bulmacası", "Cup Puzzle"), description: L.tt("Topun hangi bardakta olduğunu takip et.", "Track which cup the ball is under."), buttonTitle: L.tt("BAŞLAT", "START"), onStart: start)
             } else {
