@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.focuspath.app.ui.viewmodel.TaskViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 enum class ChessColor {
@@ -496,6 +497,7 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
         }
         if (turn == ChessColor.BLACK) {
             thinking = true
+            delay(3000)
             val snapshot = state
             val move = withContext(Dispatchers.Default) {
                 ChessEngine.bestMove(snapshot, ChessColor.BLACK, 2)
@@ -504,6 +506,7 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
             if (move != null) {
                 state = ChessEngine.apply(state, move.first, move.second)
                 lastMove = listOf(move.first, move.second)
+                vm.playChessMoveSound()
                 turn = ChessColor.WHITE
                 evaluatePosition()
             }
@@ -582,6 +585,12 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
 
         Spacer(Modifier.height(8.dp))
 
+        val checkedKing = if (ChessEngine.inCheck(state.board, turn)) {
+            ChessEngine.kingIndex(state.board, turn)
+        } else {
+            null
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -598,19 +607,25 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
                         val isSelected = selected == index
                         val isTarget = targets.contains(index)
                         val wasLast = lastMove.contains(index)
+                        val isCheckedKing = checkedKing == index
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .background(
-                                    if (isLight) Color(0xFFB9CDBF) else Color(0xFF1F3A2E)
+                                    when {
+                                        isCheckedKing -> Color(0xFFD32F2F)
+                                        isLight -> Color(0xFFB9CDBF)
+                                        else -> Color(0xFF1F3A2E)
+                                    }
                                 )
                                 .clickable(enabled = !thinking && turn == ChessColor.WHITE) {
                                     if (selected != null && targets.contains(index)) {
                                         val from = selected!!
                                         state = ChessEngine.apply(state, from, index)
                                         lastMove = listOf(from, index)
+                                        vm.playChessMoveSound()
                                         selected = null
                                         targets = emptySet()
                                         turn = ChessColor.BLACK

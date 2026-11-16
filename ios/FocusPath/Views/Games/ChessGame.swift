@@ -409,6 +409,11 @@ struct ChessGameView: View {
 
     private var board: [ChessPiece?] { state.board }
 
+    private var checkedKingIndex: Int? {
+        guard ChessEngine.inCheck(board, color: turn) else { return nil }
+        return ChessEngine.kingIndex(board, color: turn)
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             if finished {
@@ -472,12 +477,15 @@ struct ChessGameView: View {
         let isSelected = selected == index
         let isTarget = targets.contains(index)
         let wasLast = lastMove.contains(index)
+        let isCheckedKing = checkedKingIndex == index
 
         return ZStack {
             Rectangle()
-                .fill(isLight
-                      ? Color(red: 0.74, green: 0.82, blue: 0.76)
-                      : Color(red: 0.13, green: 0.23, blue: 0.19))
+                .fill(isCheckedKing
+                      ? Color.accentRed
+                      : (isLight
+                         ? Color(red: 0.74, green: 0.82, blue: 0.76)
+                         : Color(red: 0.13, green: 0.23, blue: 0.19)))
 
             if wasLast {
                 Rectangle().fill(Color.accentYellow.opacity(0.25))
@@ -541,6 +549,7 @@ struct ChessGameView: View {
         selected = nil
         targets = []
         turn = .black
+        GameCelebration.shared.playMove()
         NotificationService.shared.haptic(.medium)
         evaluatePosition()
     }
@@ -581,6 +590,7 @@ struct ChessGameView: View {
         isThinking = true
         let snapshot = state
         Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
             let move = await Task.detached(priority: .userInitiated) {
                 ChessEngine.bestMove(snapshot, for: .black, depth: 2)
             }.value
@@ -589,6 +599,7 @@ struct ChessGameView: View {
                 guard let move else { return }
                 state = ChessEngine.apply(state, from: move.0, to: move.1)
                 lastMove = [move.0, move.1]
+                GameCelebration.shared.playMove()
                 turn = .white
                 NotificationService.shared.haptic(.light)
                 evaluatePosition()

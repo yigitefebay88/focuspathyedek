@@ -11,12 +11,29 @@ final class GameCelebration: ObservableObject {
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
     private var buffer: AVAudioPCMBuffer?
+    private var movePlayer: AVAudioPlayerNode?
+    private var moveBuffer: AVAudioPCMBuffer?
 
     private init() {}
 
     func celebrate() {
         token &+= 1
         playApplause()
+    }
+
+    func playMove() {
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playback && session.category != .ambient {
+            try? session.setCategory(.ambient, options: [.mixWithOthers])
+        }
+        try? session.setActive(true)
+
+        if engine == nil { setupEngine() }
+        guard let engine = engine, let movePlayer = movePlayer, let moveBuffer = moveBuffer else { return }
+        if !engine.isRunning { try? engine.start() }
+        movePlayer.stop()
+        movePlayer.scheduleBuffer(moveBuffer, at: nil, options: [], completionHandler: nil)
+        movePlayer.play()
     }
 
     private func playApplause() {
@@ -41,9 +58,38 @@ final class GameCelebration: ObservableObject {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
         engine.mainMixerNode.outputVolume = 0.9
+        let movePlayer = AVAudioPlayerNode()
+        engine.attach(movePlayer)
+        engine.connect(movePlayer, to: engine.mainMixerNode, format: format)
         self.engine = engine
         self.player = player
         self.buffer = Self.makeApplauseBuffer(format: format)
+        self.movePlayer = movePlayer
+        self.moveBuffer = Self.makeMoveBuffer(format: format)
+    }
+
+    private static func makeMoveBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        let sampleRate = format.sampleRate
+        let duration = 0.09
+        let frameCount = AVAudioFrameCount(sampleRate * duration)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
+              let channel = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = frameCount
+
+        let total = Int(frameCount)
+        var rng = SystemRandomNumberGenerator()
+        var previous = Float(0)
+        for index in 0..<total {
+            let progress = Float(index) / Float(total)
+            let attack = min(1, progress * 60)
+            let decay = expf(-progress * 14)
+            let tone = sinf(2 * .pi * 420 * Float(index) / Float(sampleRate))
+            let noise = Float.random(in: -1...1, using: &rng)
+            let filtered = noise - previous * 0.7
+            previous = noise
+            channel[index] = (tone * 0.45 + filtered * 0.55) * attack * decay * 0.5
+        }
+        return buffer
     }
 
     private static func makeApplauseBuffer(format: AVAudioFormat) -> AVAudioPCMBuffer? {

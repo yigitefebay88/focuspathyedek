@@ -1610,6 +1610,10 @@ class TaskViewModel @Inject constructor(
         if (dragonSoundId != 0) soundPool?.play(dragonSoundId, 1.0f, 1.0f, 5, 0, 1.0f)
     }
 
+    fun playChessMoveSound() {
+        if (mouseSoundId != 0) soundPool?.play(mouseSoundId, 0.9f, 0.9f, 5, 0, 1.0f)
+    }
+
     fun startLiveFocusListener() {
         val currentEmail = userEmail.value
         if (currentEmail.isBlank()) return
