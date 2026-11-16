@@ -9,6 +9,8 @@ struct WordScrambleGameView: View {
     @State private var timeRemaining = 60
     @State private var timer: Timer?
     @State private var feedback = ""
+    @State private var revealedCount = 0
+    @EnvironmentObject private var appVM: AppViewModel
 
     private let words = ["odaklanma", "verimlilik", "başarı", "disiplin", "motivasyon",
                          "hedef", "çalışma", "planlama", "gelişim", "kararlılık",
@@ -83,6 +85,12 @@ struct WordScrambleGameView: View {
                     .foregroundColor(feedback == L.tt("Doğru!", "Correct!") ? .terminalGreen : .accentRed)
             }
 
+            if revealedCount > 0 {
+                Text(L.f("İpucu: %@", "Hint: %@", hintText))
+                    .font(.system(size: 15, weight: .bold, design: .monospaced))
+                    .foregroundColor(.accentYellow)
+            }
+
             Button {
                 checkAnswer()
             } label: {
@@ -94,6 +102,19 @@ struct WordScrambleGameView: View {
                     .background(Color.terminalGreen)
                     .cornerRadius(14)
             }
+
+            Button {
+                revealHint()
+            } label: {
+                Text(L.tt("İpucu (-20 🪙)", "Hint (-20 🪙)"))
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color.accentYellow)
+                    .cornerRadius(12)
+            }
+            .disabled(revealedCount >= max(0, originalWord.count - 1))
 
             Button(L.tt("Pas", "Pass")) {
                 nextWord()
@@ -136,11 +157,34 @@ struct WordScrambleGameView: View {
         }
     }
 
+    private var hintText: String {
+        let letters = Array(originalWord)
+        let shown = min(revealedCount, max(0, letters.count - 1))
+        var result = ""
+        for index in letters.indices {
+            if index < shown {
+                result.append(letters[index])
+            } else {
+                result.append("_")
+            }
+            if index < letters.count - 1 { result.append(" ") }
+        }
+        return result
+    }
+
+    private func revealHint() {
+        guard revealedCount < max(0, originalWord.count - 1) else { return }
+        guard appVM.spendCoins(20) else { return }
+        revealedCount += 1
+        NotificationService.shared.haptic(.light)
+    }
+
     private func nextWord() {
         originalWord = words.randomElement() ?? "odak"
         scrambledWord = String(originalWord.shuffled())
         userAnswer = ""
         feedback = ""
+        revealedCount = 0
     }
 
     private func endGame() {

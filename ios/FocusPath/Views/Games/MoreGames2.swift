@@ -380,10 +380,13 @@ struct CubeTowerGameView: View {
                 if towerCubes.isEmpty || abs(cubeX - lastX) < 0.4 {
                     towerCubes.append(cubeX)
                     score += 20
-                    GameCelebration.shared.celebrate()
+                    GameCelebration.shared.playMove()
                     cubeX = Bool.random() ? -0.8 : 0.8
                 } else {
                     isGameOver = true
+                    if score > 0 {
+                        GameCelebration.shared.celebrate()
+                    }
                 }
             }
             Spacer()
