@@ -75,7 +75,9 @@ private val GAME_KEY_MAP = mapOf(
     "Sayı Bulmacası" to "game_number_name",
     "Görsel Puzzle" to "game_shadow_name",
     "Ne Eksik?" to "game_missing_name",
-    "Satranç" to "game_chess_name"
+    "Satranç" to "game_chess_name",
+    "SOS Oyunu" to "game_sos_name",
+    "Top Bulmacası" to "game_balls_name"
 )
 
 fun getGameDisplayName(gameKey: String, langCode: String): String {
@@ -190,6 +192,8 @@ fun GamesDialog(
                                 "Görsel Puzzle" -> ShadowMatchGame(vm) { activeGame = null }
                                 "Ne Eksik?" -> WhatIsMissingGame(vm) { activeGame = null }
                                 "Satranç" -> ChessGame(vm) { activeGame = null }
+                                "SOS Oyunu" -> SosGame(vm) { activeGame = null }
+                                "Top Bulmacası" -> BallsPuzzleGame(vm) { activeGame = null }
                             }
                         }
                     }
@@ -239,7 +243,9 @@ fun GameSelectionMenu(
         Triple("Sayı Bulmacası", "", Icons.Default.Grid4x4),
         Triple("Görsel Puzzle", "", Icons.Default.FilterCenterFocus),
         Triple("Ne Eksik?", "", Icons.Default.VisibilityOff),
-        Triple("Satranç", "", Icons.Default.EmojiEvents)
+        Triple("Satranç", "", Icons.Default.EmojiEvents),
+        Triple("SOS Oyunu", "", Icons.Default.GridOn),
+        Triple("Top Bulmacası", "", Icons.Default.SportsBasketball)
     )
 
     Column(

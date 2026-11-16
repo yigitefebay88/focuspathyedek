@@ -35,6 +35,7 @@
     <application
         android:name=".FocusPathApp"
         android:allowBackup="true"
+        android:testOnly="false"
         android:usesCleartextTraffic="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

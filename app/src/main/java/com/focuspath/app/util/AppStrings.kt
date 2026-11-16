@@ -2179,6 +2179,34 @@ object AppStrings {
             "zh" to "策略与远见", "ja" to "戦略と先見", "ko" to "전략과 예지",
             "hi" to "रणनीति और दूरदर्शिता", "nl" to "Strategie en vooruitziendheid", "pl" to "Strategia i przewidywanie"
         ),
+        "game_sos_name" to mapOf(
+            "tr" to "SOS Oyunu", "en" to "SOS Game", "es" to "Juego SOS",
+            "de" to "SOS-Spiel", "fr" to "Jeu SOS", "it" to "Gioco SOS",
+            "pt" to "Jogo SOS", "ru" to "Игра SOS", "ar" to "لعبة SOS",
+            "zh" to "SOS 游戏", "ja" to "SOSゲーム", "ko" to "SOS 게임",
+            "hi" to "SOS खेल", "nl" to "SOS-spel", "pl" to "Gra SOS"
+        ),
+        "game_sos_desc" to mapOf(
+            "tr" to "Örüntü ve Planlama", "en" to "Pattern & Planning", "es" to "Patrón y Planificación",
+            "de" to "Muster & Planung", "fr" to "Motif et Planification", "it" to "Schema e Pianificazione",
+            "pt" to "Padrão e Planejamento", "ru" to "Узор и планирование", "ar" to "النمط والتخطيط",
+            "zh" to "模式与规划", "ja" to "パターンと計画", "ko" to "패턴과 계획",
+            "hi" to "पैटर्न और योजना", "nl" to "Patroon en planning", "pl" to "Wzorzec i planowanie"
+        ),
+        "game_balls_name" to mapOf(
+            "tr" to "Top Bulmacası", "en" to "Balls Puzzle", "es" to "Puzle de Bolas",
+            "de" to "Kugelrätsel", "fr" to "Puzzle de Balles", "it" to "Puzzle delle Sfere",
+            "pt" to "Quebra-cabeça de Bolas", "ru" to "Головоломка с шарами", "ar" to "لغز الكرات",
+            "zh" to "球球拼图", "ja" to "ボールパズル", "ko" to "공 퍼즐",
+            "hi" to "गेंद पहेली", "nl" to "Ballenpuzzel", "pl" to "Układanka z kulkami"
+        ),
+        "game_balls_desc" to mapOf(
+            "tr" to "Sıralama ve Mantık", "en" to "Sorting & Logic", "es" to "Clasificación y Lógica",
+            "de" to "Sortieren & Logik", "fr" to "Tri et Logique", "it" to "Ordinamento e Logica",
+            "pt" to "Ordenação e Lógica", "ru" to "Сортировка и логика", "ar" to "الترتيب والمنطق",
+            "zh" to "分类与逻辑", "ja" to "仕分けと論理", "ko" to "정렬과 논리",
+            "hi" to "छँटाई और तर्क", "nl" to "Sorteren en logica", "pl" to "Sortowanie i logika"
+        ),
 
         "nav_quest" to mapOf(
             "tr" to "GÖREV", "en" to "QUEST", "es" to "MISIONES",
