@@ -18,10 +18,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.focuspath.app.ui.viewmodel.TaskViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import nl.dionsegijn.konfetti.core.Party
+import nl.dionsegijn.konfetti.core.Position
+import nl.dionsegijn.konfetti.core.emitter.Emitter
+import nl.dionsegijn.konfetti.xml.KonfettiView
+import java.util.concurrent.TimeUnit
 
 enum class ChessColor {
     WHITE, BLACK;
@@ -434,6 +440,10 @@ object ChessEngine {
     }
 }
 
+enum class ChessDifficulty(val depth: Int) {
+    EASY(1), MEDIUM(2), HARD(3)
+}
+
 @Composable
 fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
     val langCode = vm.languageCode.value
@@ -458,6 +468,8 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
     var thinking by remember { mutableStateOf(false) }
     var lastMove by remember { mutableStateOf<List<Int>>(emptyList()) }
     var status by remember { mutableStateOf(st("Sıra sende", "Your turn")) }
+    var difficulty by remember { mutableStateOf(ChessDifficulty.MEDIUM) }
+    var celebrate by remember { mutableStateOf(false) }
 
     fun reset() {
         state = ChessState.initial()
@@ -468,6 +480,7 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
         lastMove = emptyList()
         score = 0
         finished = false
+        celebrate = false
         status = st("Sıra sende", "Your turn")
     }
 
@@ -479,6 +492,7 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
                 if (turn == ChessColor.BLACK) {
                     score = 100
                     status = st("ŞAH MAT! KAZANDIN", "CHECKMATE! YOU WON")
+                    celebrate = true
                     vm.playTickSound()
                 } else {
                     status = st("ŞAH MAT! KAYBETTİN", "CHECKMATE! YOU LOST")
@@ -500,7 +514,7 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
             delay(3000)
             val snapshot = state
             val move = withContext(Dispatchers.Default) {
-                ChessEngine.bestMove(snapshot, ChessColor.BLACK, 2)
+                ChessEngine.bestMove(snapshot, ChessColor.BLACK, difficulty.depth)
             }
             thinking = false
             if (move != null) {
@@ -520,9 +534,31 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
     }
 
     if (finished) {
-        GameResult(vm, score, st("Satranç", "Chess")) {
-            if (score > 0) vm.addCoins(score / 2)
-            onExit()
+        Box(modifier = Modifier.fillMaxSize()) {
+            GameResult(vm, score, st("Satranç", "Chess")) {
+                if (score > 0) vm.addCoins(score / 2)
+                onExit()
+            }
+            if (celebrate) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        KonfettiView(ctx).apply {
+                            start(
+                                Party(
+                                    speed = 0f,
+                                    maxSpeed = 30f,
+                                    damping = 0.9f,
+                                    spread = 360,
+                                    colors = listOf(0xfce18a, 0xff726d, 0xf41c0e, 0xf44336),
+                                    position = Position.Relative(0.5, 0.3),
+                                    emitter = Emitter(duration = 100, TimeUnit.MILLISECONDS).max(100)
+                                )
+                            )
+                        }
+                    }
+                )
+            }
         }
         return
     }
@@ -549,6 +585,39 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
                 fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                st("Zorluk", "Difficulty"),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = Color.Gray
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChessDifficulty.entries.forEach { level ->
+                    val selectedLevel = difficulty == level
+                    val label = when (level) {
+                        ChessDifficulty.EASY -> st("Kolay", "Easy")
+                        ChessDifficulty.MEDIUM -> st("Orta", "Medium")
+                        ChessDifficulty.HARD -> st("Zor", "Hard")
+                    }
+                    Button(
+                        onClick = { difficulty = level },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selectedLevel) terminalColor else Color(0xFF1F3A2E)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selectedLevel) Color.Black else Color.White
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = { reset(); started = true },
