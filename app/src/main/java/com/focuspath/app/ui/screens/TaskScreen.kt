@@ -3593,7 +3593,6 @@ private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
                     "Sudoku" -> com.focuspath.app.ui.screens.games.SudokuGame(vm) { activeGame = null }
                     "Kelime Avcısı" -> com.focuspath.app.ui.screens.games.WordScrambleGame(vm) { activeGame = null }
                     "Matematik Fırtınası" -> com.focuspath.app.ui.screens.games.MathBallGame(vm) { activeGame = null }
-                    "Görsel Puzzle" -> com.focuspath.app.ui.screens.games.ShadowMatchGame(vm) { activeGame = null }
                     "Ne Eksik?" -> com.focuspath.app.ui.screens.games.WhatIsMissingGame(vm) { activeGame = null }
                     "Satranç" -> com.focuspath.app.ui.screens.games.ChessGame(vm) { activeGame = null }
                     "SOS Oyunu" -> com.focuspath.app.ui.screens.games.SosGame(vm) { activeGame = null }

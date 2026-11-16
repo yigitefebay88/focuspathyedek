@@ -23,7 +23,6 @@ struct GamesView: View {
         case memory = "Hafıza Kartları"
         case reaction = "Hızlı Tepki"
         case numberSequence = "Sayı Bulmacası"
-        case shadowMatch = "Görsel Puzzle"
         case whatIsMissing = "Ne Eksik?"
         case colorMatch = "Renk Eşleştirme"
         case chess = "Satranç"
@@ -52,7 +51,6 @@ struct GamesView: View {
             case .memory: return L.tt("Hafıza Kartları", "Memory Cards")
             case .reaction: return L.tt("Hızlı Tepki", "Quick Reaction")
             case .numberSequence: return L.tt("Sayı Bulmacası", "Number Puzzle")
-            case .shadowMatch: return L.tt("Görsel Puzzle", "Shadow Puzzle")
             case .whatIsMissing: return L.tt("Ne Eksik?", "What Is Missing?")
             case .colorMatch: return L.tt("Renk Eşleştirme", "Color Match")
             case .chess: return L.tt("Satranç", "Chess")
@@ -81,7 +79,6 @@ struct GamesView: View {
             case .memory: return "brain.fill"
             case .reaction: return "bolt.fill"
             case .numberSequence: return "number"
-            case .shadowMatch: return "viewfinder"
             case .whatIsMissing: return "eye.slash.fill"
             case .colorMatch: return "paintbrush.fill"
             case .chess: return "crown.fill"
@@ -110,7 +107,6 @@ struct GamesView: View {
             case .memory: return .terminalGreen
             case .reaction: return .accentCyan
             case .numberSequence: return .accentBlue
-            case .shadowMatch: return .accentBlue
             case .whatIsMissing: return .accentRed
             case .colorMatch: return .accentRed
             case .chess: return .accentYellow
@@ -139,7 +135,6 @@ struct GamesView: View {
             case .memory: return L.tt("Hafızanı güçlendir", "Strengthen your memory")
             case .reaction: return L.tt("Reflekslerini ölç", "Measure your reflexes")
             case .numberSequence: return L.tt("Sayıları sırayla 1'den 12'ye bul", "Find the numbers in order from 1 to 12")
-            case .shadowMatch: return L.tt("Nesnenin gölgesini bul", "Find the object's shadow")
             case .whatIsMissing: return L.tt("Kaybolan nesneyi bul", "Find the missing object")
             case .colorMatch: return L.tt("Renkleri eşleştir", "Match the colors")
             case .chess: return L.tt("Rakibin şahını mat et", "Checkmate the opponent")
@@ -274,8 +269,6 @@ struct GamePlayerView: View {
                         RingNailGameView(score: $score, isPlaying: $isPlaying)
                     case .cubeTower:
                         CubeTowerGameView(score: $score, isPlaying: $isPlaying)
-                    case .shadowMatch:
-                        ShadowMatchGameView(score: $score, isPlaying: $isPlaying)
                     case .whatIsMissing:
                         WhatIsMissingGameView(score: $score, isPlaying: $isPlaying)
                     case .chess:

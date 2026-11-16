@@ -2137,20 +2137,6 @@ object AppStrings {
             "zh" to "数字追踪与速度", "ja" to "数字追跡とスピード", "ko" to "숫자 추적과 속도",
             "hi" to "संख्यात्मक ट्रैकिंग और गति", "nl" to "Numeriek volgen en snelheid", "pl" to "Śledzenie liczb i szybkość"
         ),
-        "game_shadow_name" to mapOf(
-            "tr" to "Görsel Puzzle", "en" to "Shadow Match", "es" to "Rompecabezas de Sombras",
-            "de" to "Schatten-Match", "fr" to "Match d'Ombres", "it" to "Match Ombre",
-            "pt" to "Combinação de Sombras", "ru" to "Теневое совпадение", "ar" to "مطابقة الظلال",
-            "zh" to "影子配对", "ja" to "シャドウマッチ", "ko" to "그림자 맞추기",
-            "hi" to "छाया मिलान", "nl" to "Schaduwmatch", "pl" to "Dopasowanie Cieni"
-        ),
-        "game_shadow_desc" to mapOf(
-            "tr" to "Şekil Tanıma ve Dikkat", "en" to "Shape Recognition & Focus", "es" to "Reconocimiento de Formas y Enfoque",
-            "de" to "Formerkennung & Fokus", "fr" to "Reconnaissance de Formes et Concentration", "it" to "Riconoscimento Forme e Focus",
-            "pt" to "Reconhecimento de Formas e Foco", "ru" to "Распознавание форм и фокус", "ar" to "التعرف على الأشكال والتركيز",
-            "zh" to "形状识别与专注", "ja" to "図形認識と集中", "ko" to "도형 인식과 집중",
-            "hi" to "आकार पहचान और फोकस", "nl" to "Vormherkenning en focus", "pl" to "Rozpoznawanie kształtów i skupienie"
-        ),
         "game_missing_name" to mapOf(
             "tr" to "Ne Eksik?", "en" to "What Is Missing?", "es" to "¿Qué Falta?",
             "de" to "Was fehlt?", "fr" to "Qu'est-ce qui manque ?", "it" to "Cosa Manca?",

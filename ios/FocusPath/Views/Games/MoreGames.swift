@@ -574,50 +574,55 @@ struct SlidingPuzzleGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
     @Environment(\.dismiss) var dismiss
-    @State private var difficulty: String? = nil
+    @State private var level = 0
     @State private var tiles: [Int] = []
     @State private var moves = 0
+    @State private var timeLeft = 60
+    @State private var started = false
     @State private var finished = false
+    @State private var outcome: MoreGameOutcome = .automatic
+    @State private var timer: Timer?
 
-    private var size: Int {
-        switch difficulty {
-        case "MEDIUM": return 4
-        case "HARD": return 5
-        default: return 3
-        }
-    }
+    private let configs: [(size: Int, seconds: Int, par: Int)] = [(3, 60, 30), (4, 120, 80), (5, 180, 150)]
+
+    private var size: Int { configs[level].size }
+    private var par: Int { configs[level].par }
 
     var body: some View {
         Group {
             if finished {
-                MoreGameResultView(score: score, gameTitle: L.tt("Görsel Yapboz", "Visual Puzzle"), reward: score / 4, onRetry: { selectDifficulty(difficulty ?? "EASY") }, onClaim: claim)
-            } else if difficulty == nil {
-                difficultyView
+                MoreGameResultView(score: score, gameTitle: L.tt("Görsel Yapboz", "Visual Puzzle"), reward: score / 4, outcome: outcome, onRetry: start, onClaim: claim)
+            } else if !started {
+                introView
             } else {
                 puzzleView
             }
         }
+        .onDisappear { timer?.invalidate() }
     }
 
-    private var difficultyView: some View {
-        VStack(spacing: 16) {
+    private var introView: some View {
+        VStack(spacing: 12) {
             Spacer()
             Image(systemName: "puzzlepiece.fill")
                 .font(.system(size: 48))
                 .foregroundColor(.terminalGreen)
-            Text(L.tt("YAPBOZ ZORLUĞU SEÇ", "CHOOSE PUZZLE DIFFICULTY"))
-                .font(.system(size: 18, weight: .bold))
+            Text(L.tt("GÖRSEL YAPBOZ", "VISUAL PUZZLE"))
+                .font(.system(size: 20, weight: .black))
                 .foregroundColor(.terminalGreen)
+            Text(L.tt("3 seviye. Süre dolmadan tamamla, hedef hamlenin altında bitir.", "3 levels. Finish before time runs out and under par moves."))
+                .font(.system(size: 12))
+                .foregroundColor(.dimText)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+            Spacer().frame(height: 8)
+            ForEach(configs.indices, id: \.self) { i in
+                Text(L.f("SEVİYE %d: %dx%d · %d sn · hedef %d hamle", "LEVEL %d: %dx%d · %d s · par %d moves", i + 1, configs[i].size, configs[i].size, configs[i].seconds, configs[i].par))
+                    .font(.system(size: 12))
+                    .foregroundColor(.terminalGreen)
+            }
             Spacer().frame(height: 12)
-            Button(L.tt("KOLAY (3x3)", "EASY (3x3)")) { selectDifficulty("EASY") }
-                .frame(maxWidth: 260)
-                .frame(height: 48)
-                .buttonStyle(.gameStart)
-            Button(L.tt("ORTA (4x4)", "MEDIUM (4x4)")) { selectDifficulty("MEDIUM") }
-                .frame(maxWidth: 260)
-                .frame(height: 48)
-                .buttonStyle(.gameStart)
-            Button(L.tt("ZOR (5x5)", "HARD (5x5)")) { selectDifficulty("HARD") }
+            Button(L.tt("BAŞLAT", "START")) { start() }
                 .frame(maxWidth: 260)
                 .frame(height: 48)
                 .buttonStyle(.gameStart)
@@ -630,11 +635,29 @@ struct SlidingPuzzleGameView: View {
     }
 
     private var puzzleView: some View {
-        VStack(spacing: 12) {
-            Text(L.f("Hamle: %d", "Moves: %d", moves))
-                .font(.system(size: 16, weight: .bold))
+        let cell = (min(UIScreen.main.bounds.width, 320) - CGFloat(size + 1) * 4) / CGFloat(size)
+        return VStack(spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.f("SEVİYE %d/%d", "LEVEL %d/%d", level + 1, configs.count))
+                        .font(.system(size: 15, weight: .black))
+                        .foregroundColor(.terminalGreen)
+                    Text(L.f("Hamle: %d / hedef %d", "Moves: %d / par %d", moves, par))
+                        .font(.system(size: 11))
+                        .foregroundColor(.dimText)
+                }
+                Spacer()
+                Text(L.f("⏳ %d", "⏳ %d", timeLeft))
+                    .font(.system(size: 18, weight: .black))
+                    .foregroundColor(timeLeft < 10 ? .accentRed : .terminalGreen)
+            }
+            .padding(.horizontal, 16)
+
+            Text(L.f("SKOR: %d", "SCORE: %d", score))
+                .font(.system(size: 14, weight: .bold))
                 .foregroundColor(.terminalGreen)
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed((min(UIScreen.main.bounds.width, 320) - CGFloat(size + 1) * 4) / CGFloat(size)), spacing: 4), count: size), spacing: 4) {
+
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 4), count: size), spacing: 4) {
                 ForEach(tiles.indices, id: \.self) { index in
                     let value = tiles[index]
                     if value != 0 {
@@ -644,20 +667,17 @@ struct SlidingPuzzleGameView: View {
                             Text("\(value)")
                                 .font(.system(size: size > 4 ? 14 : 18, weight: .bold))
                                 .foregroundColor(.white)
-                                .frame(maxWidth: .infinity)
-                                .frame(maxHeight: .infinity)
+                                .frame(width: cell, height: cell)
                                 .background(Color.terminalGreen.opacity(0.2))
                                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.terminalGreen, lineWidth: 1))
                         }
                     } else {
-                        Color.black.opacity(0.1)
+                        Color.black.opacity(0.1).frame(width: cell, height: cell)
                     }
                 }
             }
-            .frame(width: min(UIScreen.main.bounds.width, 320), height: min(UIScreen.main.bounds.width, 320))
-            .aspectRatio(1, contentMode: .fit)
             Spacer()
-            Button(L.tt("ZORLUĞU DEĞİŞTİR", "CHANGE DIFFICULTY")) { difficulty = nil }
+            Button(L.tt("ZORLUĞU DEĞİŞTİR", "CHANGE DIFFICULTY")) { stop() }
                 .font(.system(size: 12))
                 .foregroundColor(.terminalGreen.opacity(0.7))
             Spacer()
@@ -665,44 +685,54 @@ struct SlidingPuzzleGameView: View {
         .padding(.horizontal)
     }
 
-    private func selectDifficulty(_ diff: String) {
-        difficulty = diff
-        isPlaying = true
-        score = 0
-        moves = 0
-        finished = false
+    private func solved(for size: Int) -> [Int] { Array(1..<(size * size)) + [0] }
+
+    private func shuffled(_ size: Int) -> [Int] {
         let count = size * size
-        let solved = Array((1..<count) + [0])
-        var result = solved
-        var emptyIdx = count - 1
-        var lastSwap = count - 1
-        for _ in 0..<(count * count * 10) {
-            let row = emptyIdx / size
-            let col = emptyIdx % size
-            var candidates: [Int] = []
-            if row > 0 { candidates.append(emptyIdx - size) }
-            if row < size - 1 { candidates.append(emptyIdx + size) }
-            if col > 0 { candidates.append(emptyIdx - 1) }
-            if col < size - 1 { candidates.append(emptyIdx + 1) }
-            candidates.removeAll { $0 == lastSwap }
-            guard let next = candidates.randomElement() else { break }
-            result[emptyIdx] = result[next]
-            result[next] = 0
-            lastSwap = emptyIdx
-            emptyIdx = next
+        var list = solved(for: size)
+        var empty = count - 1
+        var last = -1
+        for _ in 0..<(count * count * 8) {
+            let row = empty / size
+            let col = empty % size
+            var cand: [Int] = []
+            if row > 0 { cand.append(empty - size) }
+            if row < size - 1 { cand.append(empty + size) }
+            if col > 0 { cand.append(empty - 1) }
+            if col < size - 1 { cand.append(empty + 1) }
+            cand.removeAll { $0 == last }
+            guard let next = cand.randomElement() else { continue }
+            list[empty] = list[next]
+            list[next] = 0
+            last = empty
+            empty = next
         }
-        if result == solved {
-            let row = emptyIdx / size
-            let col = emptyIdx % size
-            if row > 0 {
-                result[emptyIdx] = result[emptyIdx - size]
-                result[emptyIdx - size] = 0
+        if list == solved(for: size) {
+            let target = empty / size > 0 ? empty - size : empty + size
+            list[empty] = list[target]
+            list[target] = 0
+        }
+        return list
+    }
+
+    private func loadLevel(_ index: Int) {
+        tiles = shuffled(configs[index].size)
+        moves = 0
+        timeLeft = configs[index].seconds
+        startTimer()
+    }
+
+    private func startTimer() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            if timeLeft > 0 {
+                timeLeft -= 1
             } else {
-                result[emptyIdx] = result[emptyIdx + size]
-                result[emptyIdx + size] = 0
+                timer?.invalidate()
+                outcome = .lose
+                finished = true
             }
         }
-        tiles = result
     }
 
     private func moveTile(_ index: Int) {
@@ -711,23 +741,47 @@ struct SlidingPuzzleGameView: View {
             || (index == emptyIdx + 1 && index % size != 0)
             || index == emptyIdx - size
             || index == emptyIdx + size
-        if isNeighbor {
-            tiles[emptyIdx] = tiles[index]
-            tiles[index] = 0
-            moves += 1
-            if tiles == Array((1..<(size * size)) + [0]) {
-                let baseScore = size == 5 ? 200 : size == 4 ? 150 : 100
-                score = max(20, baseScore - moves)
+        guard isNeighbor else { return }
+        tiles[emptyIdx] = tiles[index]
+        tiles[index] = 0
+        moves += 1
+        GameCelebration.shared.playMove()
+        if tiles == solved(for: size) {
+            let bonus = max(0, par - moves) * 2
+            score += 100 + timeLeft * 2 + bonus
+            if level < configs.count - 1 {
+                level += 1
+                loadLevel(level)
+            } else {
+                outcome = .win
+                timer?.invalidate()
                 finished = true
                 GameCelebration.shared.celebrate()
             }
         }
     }
 
+    private func start() {
+        score = 0
+        level = 0
+        outcome = .automatic
+        finished = false
+        started = true
+        isPlaying = true
+        loadLevel(0)
+    }
+
+    private func stop() {
+        timer?.invalidate()
+        started = false
+        finished = false
+    }
+
     private func claim() {
+        timer?.invalidate()
         isPlaying = false
         finished = false
-        difficulty = nil
+        started = false
     }
 }
 
