@@ -470,6 +470,7 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
     var status by remember { mutableStateOf(st("Sıra sende", "Your turn")) }
     var difficulty by remember { mutableStateOf(ChessDifficulty.MEDIUM) }
     var celebrate by remember { mutableStateOf(false) }
+    var outcome by remember { mutableStateOf(GameOutcome.AUTOMATIC) }
 
     fun reset() {
         state = ChessState.initial()
@@ -481,6 +482,7 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
         score = 0
         finished = false
         celebrate = false
+        outcome = GameOutcome.AUTOMATIC
         status = st("Sıra sende", "Your turn")
     }
 
@@ -491,13 +493,16 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
             if (checked) {
                 if (turn == ChessColor.BLACK) {
                     score = 100
+                    outcome = GameOutcome.WIN
                     status = st("ŞAH MAT! KAZANDIN", "CHECKMATE! YOU WON")
                     celebrate = true
                     vm.playTickSound()
                 } else {
+                    outcome = GameOutcome.LOSE
                     status = st("ŞAH MAT! KAYBETTİN", "CHECKMATE! YOU LOST")
                 }
             } else {
+                outcome = GameOutcome.DRAW
                 status = st("PAT! BERABERE", "STALEMATE! DRAW")
             }
             finished = true
@@ -535,7 +540,7 @@ fun ChessGame(vm: TaskViewModel, onExit: () -> Unit) {
 
     if (finished) {
         Box(modifier = Modifier.fillMaxSize()) {
-            GameResult(vm, score, st("Satranç", "Chess"), onOk = {
+            GameResult(vm, score, st("Satranç", "Chess"), outcome = outcome, onOk = {
                 if (score > 0) vm.addCoins(score / 2)
                 onExit()
             }, onRetry = {

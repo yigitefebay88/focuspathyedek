@@ -1583,8 +1583,10 @@ fun SlidingPuzzleGame(vm: TaskViewModel, onExit: () -> Unit) {
 
 val LocalGameRetry = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+enum class GameOutcome { AUTOMATIC, WIN, LOSE, DRAW }
+
 @Composable
-fun GameResult(vm: TaskViewModel, score: Int, type: String, onRetry: (() -> Unit)? = null, onOk: () -> Unit) {
+fun GameResult(vm: TaskViewModel, score: Int, type: String, outcome: GameOutcome = GameOutcome.AUTOMATIC, onRetry: (() -> Unit)? = null, onOk: () -> Unit) {
     val langCode = vm.languageCode.value
     fun st(tr: String, en: String, es: String = en): String {
         com.focuspath.app.util.AppStrings.tByEn(langCode, en)?.let { return it }
@@ -1597,16 +1599,22 @@ fun GameResult(vm: TaskViewModel, score: Int, type: String, onRetry: (() -> Unit
     }
     val gameTypeDisplayName = getGameDisplayName(type, langCode)
     val retryAction = onRetry ?: LocalGameRetry.current
+    val resolved = if (outcome == GameOutcome.AUTOMATIC) {
+        if (score > 0) GameOutcome.WIN else GameOutcome.LOSE
+    } else {
+        outcome
+    }
+    val won = resolved == GameOutcome.WIN
 
     LaunchedEffect(Unit) {
-        if (score > 0) {
+        if (won) {
             vm.playTickSound()
         }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
 
-        if (score > 0) {
+        if (won) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
@@ -1628,21 +1636,33 @@ fun GameResult(vm: TaskViewModel, score: Int, type: String, onRetry: (() -> Unit
         }
 
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            if (score > 0) {
-                Icon(Icons.Default.EmojiEvents, null, tint = Color(0xFFFFD600), modifier = Modifier.size(80.dp).graphicsLayer { translationY = -20f })
-                Text(st("TEBRİKLER!", "CONGRATULATIONS!", "¡FELICIDADES!"), fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
-            } else {
-                Icon(Icons.Default.TimerOff, null, tint = Color.Gray, modifier = Modifier.size(64.dp))
-                Text(st("BAŞARISIZ", "FAILED", "FALLIDO"), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Color.Gray)
+            when (resolved) {
+                GameOutcome.WIN -> {
+                    Icon(Icons.Default.EmojiEvents, null, tint = Color(0xFFFFD600), modifier = Modifier.size(80.dp).graphicsLayer { translationY = -20f })
+                    Text(st("TEBRİKLER!", "CONGRATULATIONS!", "¡FELICIDADES!"), fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
+                }
+                GameOutcome.DRAW -> {
+                    Icon(Icons.Default.DragHandle, null, tint = Color(0xFFFFD600), modifier = Modifier.size(64.dp))
+                    Text(st("BERABERE", "DRAW", "EMPATE"), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Color(0xFFFFD600))
+                }
+                else -> {
+                    Icon(Icons.Default.TimerOff, null, tint = Color.Gray, modifier = Modifier.size(64.dp))
+                    Text(st("BAŞARISIZ", "FAILED", "FALLIDO"), fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, color = Color.Gray)
+                }
             }
             Spacer(Modifier.height(16.dp))
             Text(st("$gameTypeDisplayName testini tamamladın.", "Completed $gameTypeDisplayName test.", "Completaste la prueba de $gameTypeDisplayName."), textAlign = TextAlign.Center)
             val feedback = when {
+                resolved == GameOutcome.DRAW -> st("Berabere kaldın, tekrar dene. 🤝", "It is a draw, try again. 🤝", "Empate, inténtalo de nuevo. 🤝")
                 score >= 80 -> st("Çok başarılısın! 🏆", "Great job! 🏆", "¡Gran trabajo! 🏆")
                 score >= 40 -> st("Daha iyi olabilirsin. ✨", "You can do better. ✨", "Puedes hacerlo mejor. ✨")
                 else -> st("Maalesef, yetersizsin. ✍️", "Unfortunately, insufficient. ✍️", "Lamentablemente, insuficiente. ✍️")
             }
-            Text(text = feedback, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (score >= 40) MaterialTheme.colorScheme.primary else Color.Red, modifier = Modifier.padding(vertical = 8.dp))
+            Text(text = feedback, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = when {
+                resolved == GameOutcome.DRAW -> Color(0xFFFFD600)
+                score >= 40 -> MaterialTheme.colorScheme.primary
+                else -> Color.Red
+            }, modifier = Modifier.padding(vertical = 8.dp))
             Spacer(Modifier.height(8.dp))
             Text(st("Skorun: $score", "Your Score: $score", "Tu Puntuación: $score"), fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
             if (score > 0) Text(st("Kazancın: +${score / 5} 🪙", "Reward: +${score / 5} 🪙", "Recompensa: +${score / 5} 🪙"), color = Color(0xFFFFD600), fontWeight = FontWeight.Bold)

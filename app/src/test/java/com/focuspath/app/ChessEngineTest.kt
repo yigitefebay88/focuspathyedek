@@ -6,6 +6,7 @@ import com.focuspath.app.ui.screens.games.ChessKind
 import com.focuspath.app.ui.screens.games.ChessPiece
 import com.focuspath.app.ui.screens.games.ChessState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -102,6 +103,18 @@ class ChessEngineTest {
         val start = state(board)
 
         assertTrue(ChessEngine.inCheck(start.board, ChessColor.BLACK))
+        assertTrue(ChessEngine.allLegalMoves(start, ChessColor.BLACK).isEmpty())
+    }
+
+    @Test
+    fun stalemateIsDetected() {
+        val board = empty()
+        board[0] = ChessPiece(ChessColor.BLACK, ChessKind.KING)
+        board[10] = ChessPiece(ChessColor.WHITE, ChessKind.QUEEN)
+        board[18] = ChessPiece(ChessColor.WHITE, ChessKind.KING)
+        val start = state(board)
+
+        assertFalse(ChessEngine.inCheck(start.board, ChessColor.BLACK))
         assertTrue(ChessEngine.allLegalMoves(start, ChessColor.BLACK).isEmpty())
     }
 
