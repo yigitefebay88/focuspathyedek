@@ -392,6 +392,20 @@ enum ChessEngine {
     }
 }
 
+enum ChessDifficulty: Int, CaseIterable {
+    case easy = 1
+    case medium = 2
+    case hard = 3
+
+    var label: String {
+        switch self {
+        case .easy: return L.tt("Kolay", "Easy")
+        case .medium: return L.tt("Orta", "Medium")
+        case .hard: return L.tt("Zor", "Hard")
+        }
+    }
+}
+
 struct ChessGameView: View {
     @Binding var score: Int
     @Binding var isPlaying: Bool
@@ -406,6 +420,7 @@ struct ChessGameView: View {
     @State private var isThinking = false
     @State private var lastMove: [Int] = []
     @State private var status = L.tt("Sıra sende", "Your turn")
+    @State private var difficulty: ChessDifficulty = .medium
 
     private var board: [ChessPiece?] { state.board }
 
@@ -424,13 +439,52 @@ struct ChessGameView: View {
                     onClaim: { dismiss() }
                 )
             } else if !isPlaying {
-                MoreGameIntroView(
-                    icon: "crown.fill",
-                    title: L.tt("Satranç", "Chess"),
-                    description: L.tt("Beyaz taşlarla oyna, rakibin şahını mat et.", "Play as white and checkmate the opponent."),
-                    buttonTitle: L.tt("BAŞLAT", "START"),
-                    onStart: start
-                )
+                VStack(spacing: 16) {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 48))
+                        .foregroundColor(.terminalGreen)
+                    Text(L.tt("Satranç", "Chess"))
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(.white)
+                    Text(L.tt("Beyaz taşlarla oyna, rakibin şahını mat et.", "Play as white and checkmate the opponent."))
+                        .font(.system(size: 14))
+                        .foregroundColor(.dimText)
+                        .multilineTextAlignment(.center)
+
+                    Text(L.tt("Zorluk", "Difficulty"))
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.dimText)
+
+                    HStack(spacing: 8) {
+                        ForEach(ChessDifficulty.allCases, id: \.rawValue) { level in
+                            Button {
+                                difficulty = level
+                            } label: {
+                                Text(level.label)
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundColor(difficulty == level ? .black : .white)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 9)
+                                    .background(difficulty == level ? Color.terminalGreen : Color.cardBackground)
+                                    .cornerRadius(10)
+                            }
+                        }
+                    }
+
+                    Button {
+                        start()
+                    } label: {
+                        Text(L.tt("BAŞLAT", "START"))
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(.black)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(Color.terminalGreen)
+                            .cornerRadius(14)
+                    }
+                    .padding(.horizontal, 32)
+                }
+                .padding(.horizontal, 24)
             } else {
                 gameView
             }
@@ -592,7 +646,7 @@ struct ChessGameView: View {
         Task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             let move = await Task.detached(priority: .userInitiated) {
-                ChessEngine.bestMove(snapshot, for: .black, depth: 2)
+                ChessEngine.bestMove(snapshot, for: .black, depth: difficulty.rawValue)
             }.value
             await MainActor.run {
                 isThinking = false
