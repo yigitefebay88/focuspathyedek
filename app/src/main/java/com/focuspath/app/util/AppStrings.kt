@@ -2165,6 +2165,20 @@ object AppStrings {
             "zh" to "视觉记忆与追踪", "ja" to "視覚記憶と追跡", "ko" to "시각 기억과 추적",
             "hi" to "दृश्य स्मृति और ट्रैकिंग", "nl" to "Visueel geheugen en tracking", "pl" to "Pamięć wzrokowa i śledzenie"
         ),
+        "game_chess_name" to mapOf(
+            "tr" to "Satranç", "en" to "Chess", "es" to "Ajedrez",
+            "de" to "Schach", "fr" to "Échecs", "it" to "Scacchi",
+            "pt" to "Xadrez", "ru" to "Шахматы", "ar" to "شطرنج",
+            "zh" to "国际象棋", "ja" to "チェス", "ko" to "체스",
+            "hi" to "शतरंज", "nl" to "Schaken", "pl" to "Szachy"
+        ),
+        "game_chess_desc" to mapOf(
+            "tr" to "Strateji ve İleri Görüş", "en" to "Strategy & Foresight", "es" to "Estrategia y Previsión",
+            "de" to "Strategie & Voraussicht", "fr" to "Stratégie et Anticipation", "it" to "Strategia e Previsione",
+            "pt" to "Estratégia e Previsão", "ru" to "Стратегия и предвидение", "ar" to "الاستراتيجية والبصيرة",
+            "zh" to "策略与远见", "ja" to "戦略と先見", "ko" to "전략과 예지",
+            "hi" to "रणनीति और दूरदर्शिता", "nl" to "Strategie en vooruitziendheid", "pl" to "Strategia i przewidywanie"
+        ),
 
         "nav_quest" to mapOf(
             "tr" to "GÖREV", "en" to "QUEST", "es" to "MISIONES",
