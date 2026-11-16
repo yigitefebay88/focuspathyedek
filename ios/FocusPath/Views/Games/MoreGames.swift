@@ -65,24 +65,53 @@ struct MoreGameIntroView: View {
     }
 }
 
+enum MoreGameOutcome {
+    case automatic, win, lose, draw
+}
+
 struct MoreGameResultView: View {
     let score: Int
     let gameTitle: String
     let reward: Int
+    var outcome: MoreGameOutcome = .automatic
     var onRetry: (() -> Void)? = nil
     let onClaim: () -> Void
     @EnvironmentObject var appVM: AppViewModel
 
+    private var resolvedOutcome: MoreGameOutcome {
+        if outcome != .automatic { return outcome }
+        return score > 0 ? .win : .lose
+    }
+
+    private var feedbackText: String {
+        switch resolvedOutcome {
+        case .draw:
+            return L.tt("Berabere kaldın, tekrar dene. 🤝", "It is a draw, try again. 🤝")
+        case .win:
+            return score >= 80 ? L.tt("Çok başarılısın! 🏆", "You are very successful! 🏆") : L.tt("Daha iyi olabilirsin. ✨", "You can do better. ✨")
+        default:
+            return score >= 40 ? L.tt("Daha iyi olabilirsin. ✨", "You can do better. ✨") : L.tt("Maalesef, yetersizsin. ✍️", "Unfortunately, that is not enough. ✍️")
+        }
+    }
+
     var body: some View {
         VStack(spacing: 14) {
-            if score > 0 {
+            switch resolvedOutcome {
+            case .win:
                 Image(systemName: "trophy.fill")
                     .font(.system(size: 64))
                     .foregroundColor(.accentYellow)
                 Text(L.tt("TEBRİKLER!", "CONGRATULATIONS!"))
                     .font(.system(size: 28, weight: .black))
                     .foregroundColor(.terminalGreen)
-            } else {
+            case .draw:
+                Image(systemName: "equal.circle.fill")
+                    .font(.system(size: 56))
+                    .foregroundColor(.accentYellow)
+                Text(L.tt("BERABERE", "DRAW"))
+                    .font(.system(size: 24, weight: .black))
+                    .foregroundColor(.accentYellow)
+            default:
                 Image(systemName: "timer")
                     .font(.system(size: 56))
                     .foregroundColor(.dimText)
@@ -94,9 +123,9 @@ struct MoreGameResultView: View {
                 .font(.system(size: 14))
                 .foregroundColor(.white)
                 .multilineTextAlignment(.center)
-            Text(score >= 80 ? L.tt("Çok başarılısın! 🏆", "You are very successful! 🏆") : score >= 40 ? L.tt("Daha iyi olabilirsin. ✨", "You can do better. ✨") : L.tt("Maalesef, yetersizsin. ✍️", "Unfortunately, that is not enough. ✍️"))
+            Text(feedbackText)
                 .font(.system(size: 18, weight: .bold))
-                .foregroundColor(score >= 40 ? .terminalGreen : .accentRed)
+                .foregroundColor(resolvedOutcome == .draw ? .accentYellow : (score >= 40 ? .terminalGreen : .accentRed))
                 .multilineTextAlignment(.center)
             Text(L.f("Skorun: %d", "Your score: %d", score))
                 .font(.system(size: 20, weight: .bold))

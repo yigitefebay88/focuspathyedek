@@ -421,6 +421,7 @@ struct ChessGameView: View {
     @State private var lastMove: [Int] = []
     @State private var status = L.tt("Sıra sende", "Your turn")
     @State private var difficulty: ChessDifficulty = .medium
+    @State private var outcome: MoreGameOutcome = .automatic
 
     private var board: [ChessPiece?] { state.board }
 
@@ -436,6 +437,7 @@ struct ChessGameView: View {
                     score: score,
                     gameTitle: L.tt("Satranç", "Chess"),
                     reward: score / 2,
+                    outcome: outcome,
                     onRetry: start,
                     onClaim: { dismiss() }
                 )
@@ -617,12 +619,15 @@ struct ChessGameView: View {
             if checked {
                 if turn == .black {
                     score = 100
+                    outcome = .win
                     status = L.tt("ŞAH MAT! KAZANDIN", "CHECKMATE! YOU WON")
                     GameCelebration.shared.celebrate()
                 } else {
+                    outcome = .lose
                     status = L.tt("ŞAH MAT! KAYBETTİN", "CHECKMATE! YOU LOST")
                 }
             } else {
+                outcome = .draw
                 status = L.tt("PAT! BERABERE", "STALEMATE! DRAW")
             }
             finished = true
@@ -670,6 +675,7 @@ struct ChessGameView: View {
         turn = .white
         finished = false
         score = 0
+        outcome = .automatic
         isPlaying = true
         status = L.tt("Sıra sende", "Your turn")
     }
