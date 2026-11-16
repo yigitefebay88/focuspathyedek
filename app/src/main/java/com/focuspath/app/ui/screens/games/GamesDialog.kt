@@ -1582,7 +1582,7 @@ fun SlidingPuzzleGame(vm: TaskViewModel, onExit: () -> Unit) {
 }
 
 @Composable
-fun GameResult(vm: TaskViewModel, score: Int, type: String, onOk: () -> Unit) {
+fun GameResult(vm: TaskViewModel, score: Int, type: String, onRetry: (() -> Unit)? = null, onOk: () -> Unit) {
     val langCode = vm.languageCode.value
     fun st(tr: String, en: String, es: String = en): String {
         com.focuspath.app.util.AppStrings.tByEn(langCode, en)?.let { return it }
@@ -1644,8 +1644,18 @@ fun GameResult(vm: TaskViewModel, score: Int, type: String, onOk: () -> Unit) {
             Text(st("Skorun: $score", "Your Score: $score", "Tu Puntuación: $score"), fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
             if (score > 0) Text(st("Kazancın: +${score / 5} 🪙", "Reward: +${score / 5} 🪙", "Recompensa: +${score / 5} 🪙"), color = Color(0xFFFFD600), fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(32.dp))
-            Button(onClick = { if (score > 0) vm.incrementWinCount(); onOk() }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(0.7f).height(50.dp)) {
-                Text(st("ÖDÜLÜ AL VE ÇIK", "CLAIM REWARD & EXIT", "RECLAMAR RECOMPENSA Y SALIR"), fontWeight = FontWeight.Bold)
+            if (onRetry != null) {
+                Button(onClick = { if (score > 0) vm.incrementWinCount(); onRetry() }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(0.7f).height(50.dp)) {
+                    Text(st("YENİDEN OYNA", "PLAY AGAIN", "JUGAR DE NUEVO"), fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = { if (score > 0) vm.incrementWinCount(); onOk() }) {
+                    Text(st("ÇIK", "EXIT", "SALIR"), color = Color.Gray, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Button(onClick = { if (score > 0) vm.incrementWinCount(); onOk() }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(0.7f).height(50.dp)) {
+                    Text(st("ÖDÜLÜ AL VE ÇIK", "CLAIM REWARD & EXIT", "RECLAMAR RECOMPENSA Y SALIR"), fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

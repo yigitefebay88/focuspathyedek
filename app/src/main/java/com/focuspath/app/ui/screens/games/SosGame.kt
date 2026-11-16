@@ -229,10 +229,14 @@ fun SosGame(vm: TaskViewModel, onExit: () -> Unit) {
     }
 
     if (finished) {
-        GameResult(vm, score, st("SOS Oyunu", "SOS Game")) {
+        GameResult(vm, score, st("SOS Oyunu", "SOS Game"), onOk = {
             if (score > 0) vm.addCoins(score / 2)
             onExit()
-        }
+        }, onRetry = {
+            if (score > 0) vm.addCoins(score / 2)
+            reset()
+            started = true
+        })
         return
     }
 
