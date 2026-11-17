@@ -12,6 +12,7 @@
 		0550996CA4879D1EDE943B24 /* AppViewModel+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59BBD2BA52091A39781ECF20 /* AppViewModel+Library.swift */; };
 		06E14A82ABF8DEB361E90F5C /* AppStrings.json in Resources */ = {isa = PBXBuildFile; fileRef = 19133EC3D6102024402EDD3C /* AppStrings.json */; };
 		AA11BB22CC33DD44EE55FF66 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE55FF67 /* PrivacyInfo.xcprivacy */; };
+		BB11CC22DD33EE44FF55AA66 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB11CC22DD33EE44FF55AA67 /* GoogleService-Info.plist */; };
 		0704EA62251863F6CBA3B4B2 /* AdsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D12A7B87BAD9C35A63A7F13 /* AdsManager.swift */; };
 		098872FAC46B6320E026B36C /* LanguagePickerMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FC836D6A771343E5CDFBBED /* LanguagePickerMenu.swift */; };
 		0A5C780DA6396CC0BD6405BC /* VirtualLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC8EBE464803DF04FA78A9BE /* VirtualLibraryView.swift */; };
@@ -153,6 +154,7 @@
 		AC7D9FA67E8839D4B3FA4802 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
 		AE514C355CCC54CC0119E1B7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		AA11BB22CC33DD44EE55FF67 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		BB11CC22DD33EE44FF55AA67 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		B24FEB08A2396E7C873BD8F8 /* LibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryService.swift; sourceTree = "<group>"; };
 		B29917A0FB2770ACD49EBB45 /* ConfettiView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfettiView.swift; sourceTree = "<group>"; };
 		B2AD4CADBED143217366E431 /* mouse_click.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = mouse_click.mp3; sourceTree = "<group>"; };
@@ -305,6 +307,7 @@
 				F3E4576BB6FF0EEDC6695EAC /* FocusPathApp.swift */,
 				AE514C355CCC54CC0119E1B7 /* Info.plist */,
 				AA11BB22CC33DD44EE55FF67 /* PrivacyInfo.xcprivacy */,
+				BB11CC22DD33EE44FF55AA67 /* GoogleService-Info.plist */,
 				29F40BB6AC9E48F7801924D9 /* Models */,
 				3FD96F15D97E275B274745EB /* Resources */,
 				04C89DDD26B329AAF6EA74CE /* Services */,
@@ -530,6 +533,7 @@
 			files = (
 				06E14A82ABF8DEB361E90F5C /* AppStrings.json in Resources */,
 				AA11BB22CC33DD44EE55FF66 /* PrivacyInfo.xcprivacy in Resources */,
+				BB11CC22DD33EE44FF55AA66 /* GoogleService-Info.plist in Resources */,
 				0DD2EA608C51564895280C95 /* Assets.xcassets in Resources */,
 				A1C9ADF8E69535F1817C1E85 /* Secrets.plist in Resources */,
 				7996907009DC490E6AB4D618 /* ancient_library.png in Resources */,
