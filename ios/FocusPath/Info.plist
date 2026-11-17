@@ -30,8 +30,6 @@
 	<string>Görsel arama ve profil fotoğrafı için kamera erişimi gerekiyor.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
 	<string>Kitap dosyalarını okumak için erişim gerekiyor.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Sesli komut ve AI asistan için mikrofon erişimi gerekiyor.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Kitap içe aktarımı ve profil fotoğrafı için fotoğraf galerisine erişim gerekiyor.</string>
 	<key>NSUserNotificationsUsageDescription</key>
@@ -43,6 +41,8 @@
 			<string>cstr6suwn9.skadnetwork</string>
 		</dict>
 	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

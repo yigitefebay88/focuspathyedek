@@ -52,12 +52,12 @@ targets:
         CFBundleVersion: "400"
         UIBackgroundModes:
           - audio
-        NSMicrophoneUsageDescription: "Sesli komut ve AI asistan için mikrofon erişimi gerekiyor."
         NSCameraUsageDescription: "Görsel arama ve profil fotoğrafı için kamera erişimi gerekiyor."
         NSPhotoLibraryUsageDescription: "Kitap içe aktarımı ve profil fotoğrafı için fotoğraf galerisine erişim gerekiyor."
         NSDocumentsFolderUsageDescription: "Kitap dosyalarını okumak için erişim gerekiyor."
         NSUserNotificationsUsageDescription: "Görev hatırlatıcıları ve odak seansı bildirimleri için izin gerekiyor."
         ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
