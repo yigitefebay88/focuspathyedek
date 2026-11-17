@@ -101,6 +101,14 @@ struct AuthView: View {
                             }
 
                             Toggle(L.tt("Beni Hatırla", "Remember Me"), isOn: $rememberMe)
+                                .onChange(of: rememberMe) { _, newValue in
+                                    if !newValue {
+                                        UserDefaults.standard.set(false, forKey: "remember_me")
+                                        UserDefaults.standard.removeObject(forKey: "saved_email")
+                                        KeychainStore.delete("saved_email")
+                                        KeychainStore.delete("saved_password")
+                                    }
+                                }
                                 .tint(.terminalGreen)
                                 .foregroundColor(.white)
                                 .font(.system(size: 13))
@@ -205,10 +213,20 @@ struct AuthView: View {
             }
             .id(lang.code)
             .onAppear {
-                if email.isEmpty {
+                let remembered = UserDefaults.standard.bool(forKey: "remember_me")
+                rememberMe = remembered
+                if remembered {
+                    if let savedEmail = KeychainStore.load("saved_email"), !savedEmail.isEmpty {
+                        email = savedEmail
+                    } else if let storedEmail = UserDefaults.standard.string(forKey: "saved_email"), !storedEmail.isEmpty {
+                        email = storedEmail
+                    }
+                    if let savedPassword = KeychainStore.load("saved_password"), !savedPassword.isEmpty {
+                        password = savedPassword
+                    }
+                } else if email.isEmpty {
                     email = AuthService.shared.userEmail
                 }
-                rememberMe = UserDefaults.standard.bool(forKey: "remember_me")
             }
         }
     }

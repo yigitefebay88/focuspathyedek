@@ -258,12 +258,13 @@ final class AuthService: ObservableObject {
                 errorMessage = error.localizedDescription
             }
         }
-        if !defaults.bool(forKey: "remember_me") {
+        let remembered = defaults.bool(forKey: "remember_me")
+        if !remembered {
             KeychainStore.delete("saved_email")
             KeychainStore.delete("saved_password")
             defaults.removeObject(forKey: "saved_email")
+            defaults.removeObject(forKey: "remember_me")
         }
-        defaults.removeObject(forKey: "remember_me")
         defaults.removeObject(forKey: "is_local_mode")
         defaults.removeObject(forKey: "rest_authenticated")
         currentUser = nil
