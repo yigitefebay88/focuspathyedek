@@ -2137,8 +2137,21 @@ object AppStrings {
             "zh" to "数字追踪与速度", "ja" to "数字追跡とスピード", "ko" to "숫자 추적과 속도",
             "hi" to "संख्यात्मक ट्रैकिंग और गति", "nl" to "Numeriek volgen en snelheid", "pl" to "Śledzenie liczb i szybkość"
         ),
-        "game_missing_name" to mapOf(
-            "tr" to "Ne Eksik?", "en" to "What Is Missing?", "es" to "¿Qué Falta?",
+        "game_quick_sum_name" to mapOf(
+            "tr" to "Hızlı Toplama", "en" to "Quick Sum", "es" to "Suma Rápida",
+            "de" to "Schnelle Summe", "fr" to "Somme Rapide", "it" to "Somma Rapida",
+            "pt" to "Soma Rápida", "ru" to "Быстрая сумма", "ar" to "الجمع السريع",
+            "zh" to "快速求和", "ja" to "クイックサム", "ko" to "빠른 덧셈",
+            "hi" to "तेज़ जोड़", "nl" to "Snel Optellen", "pl" to "Szybkie Sumowanie"
+        ),
+        "game_quick_sum_desc" to mapOf(
+            "tr" to "Komşu sayıları bağlayıp hedefe ulaş", "en" to "Chain neighbors to reach the target", "es" to "Encadena vecinos para llegar al objetivo",
+            "de" to "Verkette Nachbarn bis zum Ziel", "fr" to "Enchaîne les voisins jusqu'à la cible", "it" to "Concatena i vicini fino al bersaglio",
+            "pt" to "Encadeie vizinhos até o alvo", "ru" to "Соединяй соседей до цели", "ar" to "اربط المتجاورين للوصول إلى الهدف",
+            "zh" to "连接相邻数字达到目标", "ja" to "隣を繋いで目標に到達", "ko" to "이웃을 연결해 목표에 도달",
+            "hi" to "लक्ष्य तक पहुँचने के लिए पड़ोसियों को जोड़ें", "nl" to "Koppel buren tot het doel", "pl" to "Łącz sąsiadów, aby osiągnąć cel"
+        ),
+        "game_missing_name" to mapOf(            "tr" to "Ne Eksik?", "en" to "What Is Missing?", "es" to "¿Qué Falta?",
             "de" to "Was fehlt?", "fr" to "Qu'est-ce qui manque ?", "it" to "Cosa Manca?",
             "pt" to "O Que Falta?", "ru" to "Чего не хватает?", "ar" to "ما المفقود؟",
             "zh" to "缺什么？", "ja" to "何が足りない？", "ko" to "무엇이 빠졌을까?",

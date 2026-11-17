@@ -28,6 +28,7 @@ struct GamesView: View {
         case chess = "Satranç"
         case sos = "SOS Oyunu"
         case balls = "Top Bulmacası"
+        case quickSum = "Hızlı Toplama"
 
         var id: String { rawValue }
 
@@ -56,6 +57,7 @@ struct GamesView: View {
             case .chess: return L.tt("Satranç", "Chess")
             case .sos: return L.tt("SOS Oyunu", "SOS Game")
             case .balls: return L.tt("Top Bulmacası", "Balls Puzzle")
+            case .quickSum: return L.tt("Hızlı Toplama", "Quick Sum")
             }
         }
 
@@ -84,6 +86,7 @@ struct GamesView: View {
             case .chess: return "crown.fill"
             case .sos: return "square.grid.3x3.fill"
             case .balls: return "circle.grid.2x2.fill"
+            case .quickSum: return "plus.circle.fill"
             }
         }
 
@@ -112,6 +115,7 @@ struct GamesView: View {
             case .chess: return .accentYellow
             case .sos: return .terminalGreen
             case .balls: return .accentCyan
+            case .quickSum: return .accentBlue
             }
         }
 
@@ -140,6 +144,7 @@ struct GamesView: View {
             case .chess: return L.tt("Rakibin şahını mat et", "Checkmate the opponent")
             case .sos: return L.tt("S-O-S dizisini tamamla", "Complete the S-O-S line")
             case .balls: return L.tt("Topları renklerine göre topla", "Sort the balls by color")
+            case .quickSum: return L.tt("Komşu sayıları bağlayıp hedefe ulaş", "Chain neighbors to reach the target")
             }
         }
     }
@@ -277,6 +282,8 @@ struct GamePlayerView: View {
                         SosGameView(score: $score, isPlaying: $isPlaying)
                     case .balls:
                         BallsPuzzleGameView(score: $score, isPlaying: $isPlaying)
+                    case .quickSum:
+                        QuickSumGameView(score: $score, isPlaying: $isPlaying)
                     }
 
                     Spacer()

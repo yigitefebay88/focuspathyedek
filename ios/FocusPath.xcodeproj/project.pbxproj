@@ -69,6 +69,7 @@
 		AEE7C20173D7EA2F3ED8FD5B /* LofiFocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6C569B64722AFE6929266B6 /* LofiFocusView.swift */; };
 		AF31338E363D1052DB7B9170 /* MoreGames2.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC010E1440533B5C94150BAD /* MoreGames2.swift */; };
 		AF76E7BDE611AADEEA1A2F60 /* ChessGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED3A7A087772A1172A242F24 /* ChessGame.swift */; };
+		AF76E7BDE611AADEEA1A2F61 /* QuickSumGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED3A7A087772A1172A242F25 /* QuickSumGame.swift */; };
 		B4C8AA02F38637A1616B7FE0 /* mouse_click.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = B2AD4CADBED143217366E431 /* mouse_click.mp3 */; };
 		B5A400A4A74B1A1FEDA6D1EB /* LiveSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C78ADA6FFF63450D0AD0A786 /* LiveSessionView.swift */; };
 		B8C948D4A4779C63815D83B9 /* LibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24FEB08A2396E7C873BD8F8 /* LibraryService.swift */; };
@@ -173,6 +174,7 @@
 		D9FA7F72B1820E84E40B830E /* dragon_correct.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = dragon_correct.mp3; sourceTree = "<group>"; };
 		DCD2758FAA0CED4281FB941F /* AppHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppHeaderView.swift; sourceTree = "<group>"; };
 		ED3A7A087772A1172A242F24 /* ChessGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChessGame.swift; sourceTree = "<group>"; };
+		ED3A7A087772A1172A242F25 /* QuickSumGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickSumGame.swift; sourceTree = "<group>"; };
 		EFE361CC57253FA11D15E63A /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		F0A2A3FC0050FE8AA3A14831 /* RemoteModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteModels.swift; sourceTree = "<group>"; };
 		F3E4576BB6FF0EEDC6695EAC /* FocusPathApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusPathApp.swift; sourceTree = "<group>"; };
@@ -395,6 +397,7 @@
 			children = (
 				970A4440F694ED3451490420 /* AdditionalGames.swift */,
 				ED3A7A087772A1172A242F24 /* ChessGame.swift */,
+				ED3A7A087772A1172A242F25 /* QuickSumGame.swift */,
 				1CA070925238574AB101598E /* MoreGames.swift */,
 				FC010E1440533B5C94150BAD /* MoreGames2.swift */,
 			);
@@ -593,6 +596,7 @@
 				41E98BC0962B5F02B5154714 /* BookReaderView.swift in Sources */,
 				BFB5B7342292C04B09420D76 /* BookmarkStore.swift in Sources */,
 				AF76E7BDE611AADEEA1A2F60 /* ChessGame.swift in Sources */,
+				AF76E7BDE611AADEEA1A2F61 /* QuickSumGame.swift in Sources */,
 				76E443EB867A55E85C67CEDA /* Colors.swift in Sources */,
 				375B9E88D13F39A5FCBF55DD /* ConfettiView.swift in Sources */,
 				E46EFC6C932ADBDB10E38868 /* ContentView.swift in Sources */,

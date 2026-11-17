@@ -3597,6 +3597,7 @@ private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
                     "Satranç" -> com.focuspath.app.ui.screens.games.ChessGame(vm) { activeGame = null }
                     "SOS Oyunu" -> com.focuspath.app.ui.screens.games.SosGame(vm) { activeGame = null }
                     "Top Bulmacası" -> com.focuspath.app.ui.screens.games.BallsPuzzleGame(vm) { activeGame = null }
+                    "Hızlı Toplama" -> com.focuspath.app.ui.screens.games.QuickSumGame(vm) { activeGame = null }
                 }
                 }
                 }

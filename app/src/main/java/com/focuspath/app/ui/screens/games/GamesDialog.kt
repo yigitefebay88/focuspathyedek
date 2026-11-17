@@ -76,7 +76,8 @@ private val GAME_KEY_MAP = mapOf(
     "Ne Eksik?" to "game_missing_name",
     "Satranç" to "game_chess_name",
     "SOS Oyunu" to "game_sos_name",
-    "Top Bulmacası" to "game_balls_name"
+    "Top Bulmacası" to "game_balls_name",
+    "Hızlı Toplama" to "game_quick_sum_name"
 )
 
 fun getGameDisplayName(gameKey: String, langCode: String): String {
@@ -192,6 +193,7 @@ fun GamesDialog(
                                 "Satranç" -> ChessGame(vm) { activeGame = null }
                                 "SOS Oyunu" -> SosGame(vm) { activeGame = null }
                                 "Top Bulmacası" -> BallsPuzzleGame(vm) { activeGame = null }
+                                "Hızlı Toplama" -> QuickSumGame(vm) { activeGame = null }
                             }
                         }
                     }
@@ -242,7 +244,8 @@ fun GameSelectionMenu(
         Triple("Ne Eksik?", "", Icons.Default.VisibilityOff),
         Triple("Satranç", "", Icons.Default.EmojiEvents),
         Triple("SOS Oyunu", "", Icons.Default.GridOn),
-        Triple("Top Bulmacası", "", Icons.Default.SportsBasketball)
+        Triple("Top Bulmacası", "", Icons.Default.SportsBasketball),
+        Triple("Hızlı Toplama", "", Icons.Default.Add)
     )
 
     Column(
@@ -1478,6 +1481,187 @@ fun CubeTowerGame(vm: TaskViewModel, onExit: () -> Unit) {
                     Box(modifier = Modifier.align(Alignment.BottomCenter).offset(x = (cubeX * 150).dp, y = (-(towerCubes.size * 30)).dp).size(60.dp, 30.dp).background(MaterialTheme.colorScheme.primary).border(2.dp, Color.White))
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun QuickSumGame(vm: TaskViewModel, onExit: () -> Unit) {
+    var difficulty by remember { mutableStateOf<String?>(null) }
+    val configs = remember(difficulty) {
+        when (difficulty) {
+            "EASY" -> listOf(Triple(4, 3, 45), Triple(4, 3, 40), Triple(4, 4, 40))
+            "HARD" -> listOf(Triple(5, 5, 30), Triple(5, 5, 28), Triple(5, 6, 25))
+            else -> listOf(Triple(4, 4, 40), Triple(5, 4, 35), Triple(5, 4, 35))
+        }
+    }
+    var level by remember { mutableStateOf(0) }
+    var cells by remember { mutableStateOf(listOf<Int>()) }
+    var target by remember { mutableStateOf(0) }
+    var path by remember { mutableStateOf(listOf<Int>()) }
+    var timeLeft by remember { mutableStateOf(45) }
+    var score by remember { mutableStateOf(0) }
+    var started by remember { mutableStateOf(false) }
+    var isGameOver by remember { mutableStateOf(false) }
+    var outcome by remember { mutableStateOf(GameOutcome.AUTOMATIC) }
+    var flash by remember { mutableStateOf(0) }
+    var showLike by remember { mutableStateOf(false) }
+    val terminalColor = MaterialTheme.colorScheme.primary
+
+    LaunchedEffect(showLike) {
+        if (showLike) {
+            delay(900L)
+            showLike = false
+        }
+    }
+
+    fun buildRound(index: Int) {
+        val size = configs[index].first
+        val len = configs[index].second
+        val grid = List(size * size) { (1..9).random() }
+        var start = (0 until size * size).random()
+        val built = mutableListOf(start)
+        while (built.size < len) {
+            val cur = built.last()
+            val r = cur / size
+            val c = cur % size
+            val nbrs = mutableListOf<Int>()
+            if (r > 0) nbrs.add(cur - size)
+            if (r < size - 1) nbrs.add(cur + size)
+            if (c > 0) nbrs.add(cur - 1)
+            if (c < size - 1) nbrs.add(cur + 1)
+            nbrs.removeAll { built.contains(it) }
+            if (nbrs.isEmpty()) break
+            built.add(nbrs.random())
+        }
+        cells = grid
+        target = built.sumOf { grid[it] }
+        path = emptyList()
+        timeLeft = configs[index].third
+    }
+
+    LaunchedEffect(level, started, isGameOver) {
+        if (started && !isGameOver) {
+            while (timeLeft > 0) {
+                delay(1000L)
+                timeLeft--
+            }
+            if (!isGameOver) {
+                outcome = GameOutcome.LOSE
+                isGameOver = true
+            }
+        }
+    }
+
+    if (isGameOver) {
+        GameResult(vm, score, "Hızlı Toplama", outcome = outcome) { vm.addCoins(score / 5); onExit() }
+    } else if (!started) {
+        Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("HIZLI TOPLAMA", fontWeight = FontWeight.ExtraBold, color = terminalColor, fontSize = 20.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Komşu sayıları birbirine bağla, hedef toplamı en uzun zincirle bul.", fontSize = 12.sp, color = Color.Gray, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(20.dp))
+            Text("ZORLUK SEÇ", fontWeight = FontWeight.Bold, color = terminalColor, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            listOf("KOLAY" to "EASY", "ORTA" to "MEDIUM", "ZOR" to "HARD").forEach { (label, key) ->
+                val selected = difficulty == key
+                Button(
+                    onClick = { difficulty = key },
+                    modifier = Modifier.fillMaxWidth(0.7f).height(44.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (selected) terminalColor else terminalColor.copy(alpha = 0.25f))
+                ) { Text(label, color = if (selected) Color.Black else Color.White, fontWeight = FontWeight.Bold) }
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            configs.forEachIndexed { i, c ->
+                Text("SEVİYE ${i + 1}: ${c.first}x${c.first} · ${c.second} sayı · ${c.third} sn", fontSize = 11.sp, color = terminalColor.copy(alpha = 0.8f))
+                Spacer(Modifier.height(4.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = { level = 0; score = 0; outcome = GameOutcome.AUTOMATIC; isGameOver = false; buildRound(0); started = true },
+                enabled = difficulty != null,
+                modifier = Modifier.fillMaxWidth(0.7f).height(48.dp),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text("BAŞLAT") }
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = onExit) { Text("İPTAL", color = Color.Gray) }
+        }
+    } else {
+        val size = configs[level].first
+        val currentSum = path.sumOf { cells[it] }
+        Box(modifier = Modifier.fillMaxSize()) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("SEVİYE ${level + 1}/${configs.size}", fontWeight = FontWeight.ExtraBold, color = terminalColor)
+                    Text("SKOR: $score", fontSize = 11.sp, color = Color.Gray)
+                }
+                Text("⏳ $timeLeft", color = if (timeLeft < 8) Color.Red else terminalColor, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("HEDEF: $target", fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = terminalColor)
+            Text(
+                "Toplam: $currentSum / $target · Zincir: ${path.size}",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = if (currentSum == target) Color.Green else if (currentSum > target) Color.Red else Color.White
+            )
+            Text("Komşu kutuya dokun. Son kutuya tekrar dokunursan geri alır.", fontSize = 11.sp, color = Color.Gray, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            LazyVerticalGrid(columns = GridCells.Fixed(size), modifier = Modifier.size(300.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(cells.size) { index ->
+                    val inPath = path.contains(index)
+                    val isLast = path.isNotEmpty() && path.last() == index
+                    Surface(onClick = {
+                        if (isLast) {
+                            path = path.dropLast(1)
+                        } else if (!inPath) {
+                            val ok = path.isEmpty() || run {
+                                val last = path.last()
+                                val r = last / size
+                                val c = last % size
+                                (index == last - size && r > 0) || (index == last + size && r < size - 1) || (index == last - 1 && c > 0) || (index == last + 1 && c < size - 1)
+                            }
+                            if (ok) {
+                                val next = path + index
+                                val sum = next.sumOf { cells[it] }
+                                if (sum > target) {
+                                    flash++
+                                    path = emptyList()
+                                } else {
+                                    path = next
+                                    if (sum == target) {
+                                        showLike = true
+                                        score += next.size * 10 + timeLeft
+                                        if (level < configs.lastIndex) {
+                                            level++
+                                            buildRound(level)
+                                        } else {
+                                            outcome = GameOutcome.WIN
+                                            score += 100
+                                            isGameOver = true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }, shape = RoundedCornerShape(8.dp), color = if (isLast) terminalColor else if (inPath) terminalColor.copy(alpha = 0.45f) else terminalColor.copy(alpha = 0.15f), border = BorderStroke(if (inPath) 2.dp else 1.dp, terminalColor)) {
+                        Box(modifier = Modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+                            Text("${cells[index]}", fontWeight = FontWeight.Bold, fontSize = if (size > 4) 16.sp else 20.sp, color = if (isLast) Color.Black else Color.White)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = { path = emptyList() }) { Text("ZİNCİRİ TEMİZLE", color = terminalColor.copy(alpha = 0.8f), fontSize = 12.sp) }
+        }
+        if (showLike) {
+            Box(modifier = Modifier.align(Alignment.Center).size(120.dp).background(Color.Green.copy(alpha = 0.92f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.ThumbUp, contentDescription = "Doğru", tint = Color.White, modifier = Modifier.size(64.dp))
+            }
+        }
         }
     }
 }
