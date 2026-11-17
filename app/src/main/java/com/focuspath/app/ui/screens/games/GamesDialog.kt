@@ -221,7 +221,6 @@ fun GameSelectionMenu(
     isEnglish: Boolean = langCode != "tr",
     onGameSelect: (String) -> Unit
 ) {
-    val isPremium = vm.isPremium.value
     val games = listOf(
         Triple("Stroop Testi", "", Icons.Default.Palette),
         Triple("Labirent Serüveni", "", Icons.Default.Directions),
@@ -252,47 +251,34 @@ fun GameSelectionMenu(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        games.forEachIndexed { index, (name, _, icon) ->
-            val isLocked = index >= 8 && !isPremium
+        games.forEach { (name, _, icon) ->
             val displayName = getGameDisplayName(name, langCode)
             val displayDesc = getGameDescription(name, langCode)
 
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { 
-                        if (isLocked) {
-                            vm.buyPremium()
-                        } else {
-                            onGameSelect(name)
-                        }
-                    },
+                    .clickable { onGameSelect(name) },
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isLocked) 
-                        Color.Gray.copy(alpha = 0.1f) 
-                    else 
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                 )
             ) {
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = if (isLocked) Icons.Default.Lock else icon, 
+                        imageVector = icon, 
                         contentDescription = null, 
-                        tint = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary, 
+                        tint = MaterialTheme.colorScheme.primary, 
                         modifier = Modifier.size(32.dp)
                     )
                     Spacer(Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = displayName + if (isLocked) " (Premium)" else "", 
+                            text = displayName, 
                             fontWeight = FontWeight.Bold, 
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(displayDesc, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                    }
-                    if (isLocked) {
-                        Icon(Icons.Default.ChevronRight, null, tint = Color.Gray, modifier = Modifier.size(20.dp))
                     }
                 }
             }
