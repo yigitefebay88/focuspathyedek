@@ -156,6 +156,7 @@ struct QuickSumGameView: View {
                         .font(.system(size: 56, weight: .bold))
                         .foregroundColor(.white)
                 )
+                .accessibilityIdentifier("likeBadge")
                 .transition(.scale.combined(with: .opacity))
         }
         }
