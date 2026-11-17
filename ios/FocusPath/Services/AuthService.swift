@@ -122,7 +122,7 @@ final class AuthService: ObservableObject {
                 } else if code == AuthErrorCode.networkError.rawValue {
                     self.loginLocal(email: cleanEmail, password: cleanPass, rememberMe: rememberMe, completion: completion)
                 } else {
-                    self.fail("Giriş yapılamadı.", completion)
+                    self.fail(Self.describe(createError), completion)
                 }
             }
         }
@@ -157,7 +157,7 @@ final class AuthService: ObservableObject {
             } else if code == AuthErrorCode.networkError.rawValue {
                 self.loginLocal(email: cleanEmail, password: cleanPass, rememberMe: true, completion: completion)
             } else {
-                self.fail("Kayıt yapılamadı.", completion)
+                self.fail(Self.describe(error), completion)
             }
         }
     }
@@ -312,6 +312,33 @@ final class AuthService: ObservableObject {
     private func fail(_ message: String, _ completion: @escaping (Result<Void, Error>) -> Void) {
         errorMessage = message
         completion(.failure(NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: message])))
+    }
+
+    static func describe(_ error: Error?) -> String {
+        guard let error = error as NSError? else { return "Giriş yapılamadı." }
+        print("[Auth] code=\(error.code) domain=\(error.domain) desc=\(error.localizedDescription) userInfo=\(error.userInfo)")
+        let raw = (error.userInfo[NSLocalizedFailureReasonErrorKey] as? String)
+            ?? (error.userInfo["message"] as? String)
+            ?? error.localizedDescription
+        if raw.contains("CONFIGURATION_NOT_FOUND") || raw.contains("configuration not found") {
+            return "Sunucuda e-posta girişi yapılandırılmamış. Firebase Console'da Authentication bölümünü etkinleştirin."
+        }
+        if raw.contains("internal error") || raw.contains("Internal error") || error.code == 17999 {
+            return "Firebase Authentication bu projede etkin değil. Console > Authentication > Sign-in method altından E-posta/Şifre yöntemini açın."
+        }
+        if raw.contains("OPERATION_NOT_ALLOWED") || raw.contains("operation-not-allowed") {
+            return "E-posta/şifre girişi bu projede kapalı. Firebase Console'da Authentication > Sign-in method altından açın."
+        }
+        if raw.contains("API key not valid") || raw.contains("API_KEY_INVALID") {
+            return "Firebase API anahtarı geçersiz. GoogleService-Info.plist dosyasını kontrol edin."
+        }
+        if raw.contains("TOO_MANY_ATTEMPTS_TRY_LATER") {
+            return "Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin."
+        }
+        if raw.contains("USER_DISABLED") {
+            return "Bu hesap devre dışı bırakılmış."
+        }
+        return "Giriş yapılamadı: \(raw)"
     }
 
     private func isGuestEmail(_ email: String) -> Bool {
