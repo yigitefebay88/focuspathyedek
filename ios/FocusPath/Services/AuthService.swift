@@ -273,6 +273,42 @@ final class AuthService: ObservableObject {
         authState = .unauthenticated
     }
 
+    func deleteAccount(completion: @escaping (Result<Void, Error>) -> Void) {
+        let email = userEmail
+        let uid = currentUser?.uid
+        Task {
+            await FirestoreService.shared.deleteUserData(email: email, uid: uid)
+            if isFirebaseConfigured, let user = Auth.auth().currentUser {
+                do {
+                    try await user.delete()
+                } catch {
+                    await MainActor.run {
+                        self.errorMessage = error.localizedDescription
+                        completion(.failure(error))
+                    }
+                    return
+                }
+            }
+            await MainActor.run {
+                self.clearLocalAccount()
+                completion(.success(()))
+            }
+        }
+    }
+
+    private func clearLocalAccount() {
+        KeychainStore.delete("saved_email")
+        KeychainStore.delete("saved_password")
+        for key in ["saved_email", "remember_me", "is_local_mode", "rest_authenticated", "user_username", "user_photo_url", "user_xp", "user_coins", "office_level", "unlocked_items", "is_premium"] {
+            defaults.removeObject(forKey: key)
+        }
+        currentUser = nil
+        userEmail = ""
+        userName = ""
+        userPhotoUrl = nil
+        authState = .unauthenticated
+    }
+
     private func fail(_ message: String, _ completion: @escaping (Result<Void, Error>) -> Void) {
         errorMessage = message
         completion(.failure(NSError(domain: "AuthService", code: -1, userInfo: [NSLocalizedDescriptionKey: message])))

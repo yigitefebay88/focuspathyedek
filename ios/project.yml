@@ -52,7 +52,6 @@ targets:
         CFBundleVersion: "400"
         UIBackgroundModes:
           - audio
-          - fetch
         NSMicrophoneUsageDescription: "Sesli komut ve AI asistan için mikrofon erişimi gerekiyor."
         NSCameraUsageDescription: "Görsel arama ve profil fotoğrafı için kamera erişimi gerekiyor."
         NSPhotoLibraryUsageDescription: "Kitap içe aktarımı ve profil fotoğrafı için fotoğraf galerisine erişim gerekiyor."
@@ -63,7 +62,6 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
         GADApplicationIdentifier: "ca-app-pub-3940256099942544~1458002511"
-        NSUserTrackingUsageDescription: "Size daha alakalı reklamlar gösterebilmek için izninizi istiyoruz."
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
     postBuildScripts:

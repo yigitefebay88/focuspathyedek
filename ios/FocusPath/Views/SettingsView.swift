@@ -6,6 +6,7 @@ struct SettingsView: View {
     @State private var showAIKeyAlert = false
     @State private var aiKeyInput = ""
     @State private var showAuthSheet = false
+    @State private var showDeleteAccountAlert = false
 
     var body: some View {
         NavigationStack {
@@ -37,6 +38,14 @@ struct SettingsView: View {
                 }
             } message: {
                 Text(L.tt("Google AI Studio'dan aldığınız API anahtarını girin", "Enter the API key you got from Google AI Studio"))
+            }
+            .alert(L.tt("Hesabımı Sil", "Delete My Account"), isPresented: $showDeleteAccountAlert) {
+                Button(L.tt("İptal", "Cancel"), role: .cancel) {}
+                Button(L.tt("Sil", "Delete"), role: .destructive) {
+                    appVM.deleteAccount()
+                }
+            } message: {
+                Text(L.tt("Hesabınız ve tüm verileriniz kalıcı olarak silinecek. Bu işlem geri alınamaz.", "Your account and all your data will be permanently deleted. This cannot be undone."))
             }
         }
     }
@@ -240,6 +249,17 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
                         Text(L.tt("Çıkış Yap", "Log Out"))
+                        Spacer()
+                    }
+                    .foregroundColor(.accentRed)
+                }
+
+                Button {
+                    showDeleteAccountAlert = true
+                } label: {
+                    HStack {
+                        Image(systemName: "trash")
+                        Text(L.tt("Hesabımı Sil", "Delete My Account"))
                         Spacer()
                     }
                     .foregroundColor(.accentRed)

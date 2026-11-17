@@ -36,8 +36,6 @@
 	<string>Kitap içe aktarımı ve profil fotoğrafı için fotoğraf galerisine erişim gerekiyor.</string>
 	<key>NSUserNotificationsUsageDescription</key>
 	<string>Görev hatırlatıcıları ve odak seansı bildirimleri için izin gerekiyor.</string>
-	<key>NSUserTrackingUsageDescription</key>
-	<string>Size daha alakalı reklamlar gösterebilmek için izninizi istiyoruz.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>
@@ -48,7 +46,6 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
-		<string>fetch</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>

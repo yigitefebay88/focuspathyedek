@@ -108,6 +108,35 @@ final class FirestoreService {
         try? await db.collection(FirestorePaths.Collection.leaderboard).document(uid).delete()
     }
 
+    func deleteUserData(email: String?, uid: String?) async {
+        guard isConfigured else { return }
+        let emailId = cleanEmail(email)
+        let uidId = uid ?? ""
+        var ids: [String] = []
+        if !emailId.isEmpty { ids.append(emailId) }
+        if !uidId.isEmpty && uidId != emailId { ids.append(uidId) }
+
+        for id in ids {
+            let userRef = db.collection(FirestorePaths.Collection.users).document(id)
+            for sub in [FirestorePaths.Collection.tasks, FirestorePaths.Collection.friends, FirestorePaths.Collection.friendRequests, FirestorePaths.Collection.incomingTasks] {
+                if let snapshot = try? await userRef.collection(sub).getDocuments() {
+                    for document in snapshot.documents {
+                        try? await document.reference.delete()
+                    }
+                }
+            }
+            try? await userRef.delete()
+            try? await db.collection(FirestorePaths.Collection.liveFocus).document(id).delete()
+        }
+
+        if !uidId.isEmpty {
+            try? await db.collection(FirestorePaths.Collection.leaderboard).document(uidId).delete()
+        }
+        if !emailId.isEmpty {
+            try? await db.collection(FirestorePaths.Collection.leaderboard).document(emailId).delete()
+        }
+    }
+
     func listenLeaderboard(limit: Int = 50, onChange: @escaping ([LeaderboardUser]) -> Void) -> ListenerRegistration {
         guard isConfigured else {
             onChange([])

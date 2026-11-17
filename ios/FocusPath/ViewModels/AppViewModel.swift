@@ -112,7 +112,6 @@ final class AppViewModel: ObservableObject {
 
     let authService = AuthService.shared
     let firestoreService = FirestoreService.shared
-    let backendService = BackendService.shared
     let geminiService = GeminiService.shared
     let dataManager = DataManager.shared
     let notificationService = NotificationService.shared
@@ -255,6 +254,31 @@ final class AppViewModel: ObservableObject {
         leaderboard = []
         leaderboardUsers = []
         userEmail = ""
+    }
+
+    func deleteAccount() {
+        stopCloudServices()
+        authService.deleteAccount { [weak self] result in
+            guard let self = self else { return }
+            if case .failure(let error) = result {
+                self.errorMessage = error.localizedDescription
+                return
+            }
+            var profile = self.dataManager.userProfile
+            profile.xp = 0
+            profile.coins = 0
+            profile.lifetimeCoins = 0
+            profile.username = "Kullanıcı"
+            profile.photoUrl = nil
+            profile.email = ""
+            profile.isLocalMode = false
+            self.dataManager.userProfile = profile
+            self.userProfile = profile
+            self.leaderboard = []
+            self.leaderboardUsers = []
+            self.userEmail = ""
+            self.authState = .unauthenticated
+        }
     }
 
     func showWelcomeBanner(email: String) {
