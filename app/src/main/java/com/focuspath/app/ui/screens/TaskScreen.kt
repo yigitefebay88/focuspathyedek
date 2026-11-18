@@ -3607,6 +3607,11 @@ private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
 }
 
 @Composable
+private fun BoxScope.OfficeWorkersLayer(content: @Composable BoxScope.() -> Unit) {
+    content()
+}
+
+@Composable
 private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Context, allTasksList: List<TaskEntity>, completedPomodorosToday: Int, onShowLiveSession: () -> Unit, onPeerClick: (String) -> Unit) {
     val currentLangCode = vm.languageCode.value
     var showWeeklyAnalytics by rememberSaveable { mutableStateOf(false) }
@@ -3626,7 +3631,6 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
     }
 
     val currentDensity = androidx.compose.ui.platform.LocalDensity.current
-    val workersCopy = vm.workers.toList()
     val isFocusActive by vm.isFocusActive // Odanın ışık durumunu bu belirler
     
     // ODA KARARTMA ANİMASYONU
@@ -3711,6 +3715,8 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                 cameraDistance = 30f * density 
                 transformOrigin = TransformOrigin.Center 
             }) {
+                OfficeWorkersLayer {
+                val workersCopy = vm.workers.toList()
                 
                 // 1. ARKA DUVAR
                 Box(modifier = Modifier
@@ -3896,6 +3902,7 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                             }
                         }
                     }
+                }
 
                 val sceneItems = listOf(
                     "plant_1" to "🪴",
