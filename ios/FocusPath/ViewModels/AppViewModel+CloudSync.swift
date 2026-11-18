@@ -281,7 +281,8 @@ extension AppViewModel {
                 syncXpToFirestore(forcedPhotoUrl: url)
                 syncProfileToFirestore()
             } catch {
-                errorMessage = "Profil fotoğrafı yüklenemedi."
+                print("[Profile] foto yuklenemedi: \(error)")
+                errorMessage = "Profil fotoğrafı yüklenemedi. Firebase Storage etkin mi kontrol edin."
             }
         }
     }

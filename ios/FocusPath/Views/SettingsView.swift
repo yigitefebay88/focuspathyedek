@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 struct SettingsView: View {
     @EnvironmentObject var appVM: AppViewModel
@@ -7,6 +8,7 @@ struct SettingsView: View {
     @State private var aiKeyInput = ""
     @State private var showAuthSheet = false
     @State private var showDeleteAccountAlert = false
+    @State private var photoItem: PhotosPickerItem?
 
     var body: some View {
         NavigationStack {
@@ -52,14 +54,33 @@ struct SettingsView: View {
 
     private var profileCard: some View {
         HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [.terminalGreen, .accentCyan],
-                                        startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 56, height: 56)
-                Text(String(appVM.displayName.prefix(1)).uppercased())
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.black)
+            PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
+                ZStack(alignment: .bottomTrailing) {
+                    avatarView
+                        .frame(width: 56, height: 56)
+                        .clipShape(Circle())
+                    ZStack {
+                        Circle().fill(Color.terminalGreen).frame(width: 20, height: 20)
+                        if appVM.isUploadingProfile {
+                            ProgressView().scaleEffect(0.5).tint(.black)
+                        } else {
+                            Image(systemName: "camera.fill")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.black)
+                        }
+                    }
+                    .overlay(Circle().stroke(Color.surfaceColor, lineWidth: 2))
+                }
+            }
+            .disabled(appVM.isUploadingProfile)
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        appVM.updateProfilePicture(data: data)
+                    }
+                    photoItem = nil
+                }
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -78,6 +99,34 @@ struct SettingsView: View {
         .padding()
         .background(Color.surfaceColor)
         .cornerRadius(14)
+    }
+
+    @ViewBuilder
+    private var avatarView: some View {
+        if let photoUrl = appVM.userProfile.photoUrl,
+           !photoUrl.isEmpty,
+           let url = URL(string: photoUrl) {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    avatarInitial
+                }
+            }
+        } else {
+            avatarInitial
+        }
+    }
+
+    private var avatarInitial: some View {
+        ZStack {
+            Circle()
+                .fill(LinearGradient(colors: [.terminalGreen, .accentCyan],
+                                    startPoint: .topLeading, endPoint: .bottomTrailing))
+            Text(String(appVM.displayName.prefix(1)).uppercased())
+                .font(.system(size: 24, weight: .bold))
+                .foregroundColor(.black)
+        }
     }
 
     private var appearanceSection: some View {
