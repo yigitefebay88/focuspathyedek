@@ -342,19 +342,12 @@ struct HomeView: View {
 
     private func playerAvatar(_ user: LeaderboardUser, isMe: Bool, borderColor: Color) -> some View {
         let photo = isMe ? (appVM.userProfile.photoUrl ?? user.photoUrl) : user.photoUrl
-        return Group {
-            if let photoUrl = photo, let url = URL(string: photoUrl), !photoUrl.isEmpty {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        avatarInitial(user)
-                    }
-                }
-            } else {
-                avatarInitial(user)
-            }
-        }
+        return ProfileAvatarView(
+            photo: photo,
+            initial: user.name,
+            size: 48,
+            initialFontSize: 18
+        )
         .frame(width: 48, height: 48)
         .clipShape(Circle())
         .overlay(Circle().stroke(borderColor, lineWidth: 2))

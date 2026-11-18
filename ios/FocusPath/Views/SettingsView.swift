@@ -103,30 +103,14 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var avatarView: some View {
-        if let photoUrl = appVM.userProfile.photoUrl,
-           !photoUrl.isEmpty,
-           let url = URL(string: photoUrl) {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else {
-                    avatarInitial
-                }
-            }
-        } else {
-            avatarInitial
-        }
-    }
-
-    private var avatarInitial: some View {
-        ZStack {
-            Circle()
-                .fill(LinearGradient(colors: [.terminalGreen, .accentCyan],
-                                    startPoint: .topLeading, endPoint: .bottomTrailing))
-            Text(String(appVM.displayName.prefix(1)).uppercased())
-                .font(.system(size: 24, weight: .bold))
-                .foregroundColor(.black)
-        }
+        ProfileAvatarView(
+            photo: appVM.userProfile.photoUrl,
+            initial: appVM.displayName,
+            size: 56,
+            initialFontSize: 24,
+            initialColor: .black,
+            initialBackground: .terminalGreen
+        )
     }
 
     private var appearanceSection: some View {

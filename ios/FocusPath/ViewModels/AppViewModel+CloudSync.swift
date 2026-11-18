@@ -332,12 +332,22 @@ extension AppViewModel {
 
     private func compressedProfilePhoto(_ data: Data) -> Data? {
         guard let image = UIImage(data: data) else { return nil }
-        let limit = 5 * 1024 * 1024
-        var quality: CGFloat = 0.9
-        var result = image.jpegData(compressionQuality: quality)
-        while let current = result, current.count > limit, quality > 0.1 {
+        // Firestore belge sınırı 1 MB; base64 ~%33 büyür. 192 px yeterli ve küçük kalır.
+        let maxSide: CGFloat = 192
+        let scale = min(1, maxSide / max(image.size.width, image.size.height))
+        let target = CGSize(width: max(1, image.size.width * scale),
+                            height: max(1, image.size.height * scale))
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: target, format: format)
+        let resized = renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: target))
+        }
+        var quality: CGFloat = 0.8
+        var result = resized.jpegData(compressionQuality: quality)
+        while let current = result, current.count > 200_000, quality > 0.2 {
             quality -= 0.1
-            result = image.jpegData(compressionQuality: quality)
+            result = resized.jpegData(compressionQuality: quality)
         }
         return result
     }

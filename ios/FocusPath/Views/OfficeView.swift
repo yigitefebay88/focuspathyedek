@@ -844,19 +844,13 @@ struct OfficeAvatar: View {
         ZStack {
             Circle()
                 .fill(Color.terminalGreen.opacity(0.15))
-            if let urlString = photoUrl, !urlString.isEmpty, let url = URL(string: urlString) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        Text(initials)
-                            .font(.system(size: size * 0.4, weight: .bold))
-                            .foregroundColor(.terminalGreen)
-                    }
-                }
-                .clipShape(Circle())
+            if let urlString = photoUrl, !urlString.isEmpty {
+                ProfileAvatarView(
+                    photo: urlString,
+                    initial: initials,
+                    size: size,
+                    initialFontSize: size * 0.4
+                )
             } else {
                 Text(initials)
                     .font(.system(size: size * 0.4, weight: .bold))

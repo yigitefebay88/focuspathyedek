@@ -1200,7 +1200,7 @@ fun TeamManagementDialog(
                                     
                                     Spacer(Modifier.height(16.dp))
                                     
-                                    val progress = (userTeam!!.currentWeeklyXp.toFloat() / userTeam!!.weeklyXpGoal).coerceIn(0f, 1f)
+                                    val progress = (currentTeam.currentWeeklyXp.toFloat() / currentTeam.weeklyXpGoal).coerceIn(0f, 1f)
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(if (isEnglish) "WEEKLY SPRINT" else "HAFTALIK HEDEF", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                         Text("%${(progress * 100).toInt()}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = terminalColor)
@@ -1213,14 +1213,14 @@ fun TeamManagementDialog(
                                         trackColor = Color.White.copy(alpha = 0.1f)
                                     )
                                     Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("${userTeam!!.currentWeeklyXp} XP", fontSize = 10.sp, color = Color.LightGray)
-                                        Text("${userTeam!!.weeklyXpGoal} XP", fontSize = 10.sp, color = Color.Gray)
+                                        Text("${currentTeam.currentWeeklyXp} XP", fontSize = 10.sp, color = Color.LightGray)
+                                        Text("${currentTeam.weeklyXpGoal} XP", fontSize = 10.sp, color = Color.Gray)
                                     }
 
-                                    if (userTeam!!.badges.isNotEmpty()) {
+                                    if (currentTeam.badges.isNotEmpty()) {
                                         Spacer(Modifier.height(12.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            userTeam!!.badges.forEach { badge ->
+                                            currentTeam.badges.forEach { badge ->
                                                 val (emoji, label) = when (badge) {
                                                     "startup" -> "🚀" to (if (isEnglish) "Startup" else "Girişim")
                                                     "unicorn" -> "🦄" to "Unicorn"

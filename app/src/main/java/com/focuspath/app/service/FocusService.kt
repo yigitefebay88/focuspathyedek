@@ -46,7 +46,13 @@ class FocusService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val prefs = getSharedPreferences("focuspath_prefs", android.content.Context.MODE_PRIVATE)
         
-        startForeground(NOTIFICATION_ID, createNotification(AppLanguage.pick(AppLanguage.current(this), "Sistem Hazırlanıyor...", "Preparing...", "Preparando...")))
+        try {
+            startForeground(NOTIFICATION_ID, createNotification(AppLanguage.pick(AppLanguage.current(this), "Sistem Hazırlanıyor...", "Preparing...", "Preparando...")))
+        } catch (e: Exception) {
+            android.util.Log.e("FocusService", "startForeground başarısız", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         when (intent?.action) {
             ACTION_START -> {
@@ -190,8 +196,12 @@ class FocusService : Service() {
     }
 
     private fun updateNotification(time: String) {
-        val nm = getSystemService(android.content.Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, createNotification(AppLanguage.pick(AppLanguage.current(this), "Kalan Süre: $time", "Time left: $time", "Tiempo restante: $time")))
+        try {
+            val nm = getSystemService(android.content.Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIFICATION_ID, createNotification(AppLanguage.pick(AppLanguage.current(this), "Kalan Süre: $time", "Time left: $time", "Tiempo restante: $time")))
+        } catch (e: Exception) {
+            android.util.Log.e("FocusService", "Bildirim güncellenemedi", e)
+        }
     }
 
     private fun showFinalNotification() {
@@ -211,7 +221,11 @@ class FocusService : Service() {
             .setAutoCancel(true)
             .build()
             
-        nm.notify(NOTIFICATION_ID + 1, finalNotification)
+        try {
+            nm.notify(NOTIFICATION_ID + 1, finalNotification)
+        } catch (e: Exception) {
+            android.util.Log.e("FocusService", "Bitiş bildirimi gösterilemedi", e)
+        }
 
         val volume = prefs.getFloat("alarm_volume", 0.5f)
         val soundType = prefs.getString("alarm_sound", "default") ?: "default"

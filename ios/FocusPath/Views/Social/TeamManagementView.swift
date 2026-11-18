@@ -345,19 +345,12 @@ struct TeamManagementView: View {
     }
 
     private func memberAvatar(_ member: LeaderboardUser) -> some View {
-        Group {
-            if let photoUrl = member.photoUrl, let url = URL(string: photoUrl), !photoUrl.isEmpty {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFill()
-                    } else {
-                        avatarInitial(member)
-                    }
-                }
-            } else {
-                avatarInitial(member)
-            }
-        }
+        ProfileAvatarView(
+            photo: member.photoUrl,
+            initial: member.name,
+            size: 32,
+            initialFontSize: 13
+        )
         .frame(width: 32, height: 32)
         .clipShape(Circle())
     }

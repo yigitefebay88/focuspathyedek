@@ -109,17 +109,12 @@ struct AppHeaderView: View {
                 showLogoutConfirm = true
             } label: {
                 Group {
-                    if let photoUrl = appVM.userProfile.photoUrl, let url = URL(string: photoUrl), !photoUrl.isEmpty {
-                        AsyncImage(url: url) { phase in
-                            if let image = phase.image {
-                                image.resizable().scaledToFill()
-                            } else {
-                                avatarInitial
-                            }
-                        }
-                    } else {
-                        avatarInitial
-                    }
+                    ProfileAvatarView(
+                        photo: appVM.userProfile.photoUrl,
+                        initial: appVM.displayName,
+                        size: 30,
+                        initialFontSize: 14
+                    )
                 }
                 .frame(width: 30, height: 30)
                 .clipShape(Circle())

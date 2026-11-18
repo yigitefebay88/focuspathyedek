@@ -1420,10 +1420,14 @@ class TaskViewModel @Inject constructor(
                 putExtra(FocusService.EXTRA_DURATION, if (isResume) timeLeft.longValue else pomodoroTotalMillis.longValue)
             }
             
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("FocusPathTimer", "Odak servisi başlatılamadı", e)
             }
             
             setFocusActive(true, if(isResume) System.currentTimeMillis() + timeLeft.longValue else System.currentTimeMillis() + pomodoroTotalMillis.longValue)
@@ -1432,7 +1436,11 @@ class TaskViewModel @Inject constructor(
             isTimerPaused.value = true
             
             val intent = Intent(context, FocusService::class.java).apply { action = FocusService.ACTION_PAUSE }
-            context.startService(intent)
+            try {
+                context.startService(intent)
+            } catch (e: Exception) {
+                android.util.Log.e("FocusPathTimer", "Odak servisi duraklatılamadı", e)
+            }
             setFocusActive(false)
         }
         if (isInLibraryRoom.value) {
@@ -2095,8 +2103,8 @@ class TaskViewModel @Inject constructor(
             val indexInDefault = deskId.removePrefix("desk_setup_").toIntOrNull() ?: 0
             val deskOffset = when(indexInDefault) { 0 -> Offset(-90f, 0f) ; 1 -> Offset(0f, 0f) ; else -> Offset(90f, 0f) }
             val spawnPos = itemPositions[deskId] ?: (roomBase + deskOffset)
-            val taskText = if (!lbUser.currentTaskTitle.isNullOrBlank()) lbUser.currentTaskTitle else "Focusing..."
-            workers.add(WorkerInfo(id = "init_${lbUser.uid}", name = lbUser.name, deskId = deskId, currentPos = spawnPos, targetPos = spawnPos, monitorContent = taskText!!, currentAction = WorkerAction.WORKING, photoUrl = lbUser.photoUrl, isFriend = true, isFocusing = true, roomId = 0, email = lbUser.email))
+            val taskText = lbUser.currentTaskTitle?.takeIf { it.isNotBlank() } ?: "Focusing..."
+            workers.add(WorkerInfo(id = "init_${lbUser.uid}", name = lbUser.name, deskId = deskId, currentPos = spawnPos, targetPos = spawnPos, monitorContent = taskText, currentAction = WorkerAction.WORKING, photoUrl = lbUser.photoUrl, isFriend = true, isFocusing = true, roomId = 0, email = lbUser.email))
         }
     }
 

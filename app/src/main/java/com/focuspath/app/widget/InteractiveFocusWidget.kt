@@ -196,10 +196,21 @@ class ToggleTimerAction : ActionCallback {
             this.action = action
         }
         
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            context.startForegroundService(intent)
-        } else {
-            context.startService(intent)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("FocusPathWidget", "Timer servisi başlatılamadı", e)
+            try {
+                context.startActivity(
+                    Intent(context, com.focuspath.app.MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            } catch (_: Exception) {}
         }
         
         InteractiveFocusWidget().update(context, glanceId)

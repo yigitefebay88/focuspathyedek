@@ -726,12 +726,21 @@ final class FirestoreService {
     func uploadProfilePhoto(uid: String, data: Data) async throws -> String {
         guard isConfigured else { throw FirestoreServiceError.notConfigured }
         guard !uid.isEmpty else { throw FirestoreServiceError.notConfigured }
-        let ref = storage.reference().child("\(FirestorePaths.Storage.profiles)/\(uid).jpg")
-        let metadata = StorageMetadata()
-        metadata.contentType = "image/jpeg"
-        _ = try await ref.putDataAsync(data, metadata: metadata)
-        let url = try await ref.downloadURL()
-        return "\(url.absoluteString)?t=\(nowMs())"
+        do {
+            let ref = storage.reference().child("\(FirestorePaths.Storage.profiles)/\(uid).jpg")
+            let metadata = StorageMetadata()
+            metadata.contentType = "image/jpeg"
+            _ = try await ref.putDataAsync(data, metadata: metadata)
+            let url = try await ref.downloadURL()
+            return "\(url.absoluteString)?t=\(nowMs())"
+        } catch {
+            // Firebase Storage kurulu değilse fotoğrafı Firestore'da base64 olarak sakla.
+            print("[Profile] Storage yuklenemedi, Firestore base64'e dusuluyor: \(error)")
+            let dataUri = "data:image/jpeg;base64,\(data.base64EncodedString())"
+            try await db.collection(FirestorePaths.Collection.users).document(uid)
+                .setData([FirestorePaths.UserField.photoUrl: dataUri], merge: true)
+            return dataUri
+        }
     }
 
     // MARK: - Timer

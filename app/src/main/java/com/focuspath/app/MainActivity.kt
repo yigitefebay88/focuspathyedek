@@ -118,8 +118,9 @@ class MainActivity : ComponentActivity(), BillingProvider {
     ) { result ->
         android.util.Log.d("FocusPathAuth", "onActivityResult: ${result.resultCode}")
         
-        if (result.resultCode == Activity.RESULT_OK || result.data != null) {
-            val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        val signInData = result.data
+        if (signInData != null && (result.resultCode == Activity.RESULT_OK || result.resultCode == Activity.RESULT_CANCELED)) {
+            val task = GoogleSignIn.getSignedInAccountFromIntent(signInData)
             try {
                 val account = task.getResult(ApiException::class.java)
                 val idToken = account.idToken
@@ -235,16 +236,19 @@ class MainActivity : ComponentActivity(), BillingProvider {
 
                 val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
             val lastQuestDate = prefs.getString("LAST_QUEST_DATE", "") ?: ""
-            if (lastQuestDate != todayStr) {
-                prefs.edit()
-                    .putString("LAST_QUEST_DATE", todayStr)
-                    .putInt("DAILY_FOCUS_CURRENT", 0)
-                    .putBoolean("DAILY_FOCUS_DONE", false)
-                    .putBoolean("DAILY_REWARD_CLAIMED_TODAY", false) 
-                    .apply()
+            val isNewDay = lastQuestDate != todayStr
+            LaunchedEffect(todayStr) {
+                if (isNewDay) {
+                    prefs.edit()
+                        .putString("LAST_QUEST_DATE", todayStr)
+                        .putInt("DAILY_FOCUS_CURRENT", 0)
+                        .putBoolean("DAILY_FOCUS_DONE", false)
+                        .putBoolean("DAILY_REWARD_CLAIMED_TODAY", false)
+                        .apply()
+                }
             }
-            
-            val claimedToday = prefs.getBoolean("DAILY_REWARD_CLAIMED_TODAY", false)
+
+            val claimedToday = if (isNewDay) false else prefs.getBoolean("DAILY_REWARD_CLAIMED_TODAY", false)
             val currentStreak = prefs.getInt("LOGIN_STREAK", 1)
             val showDailyRewardDialog = remember { mutableStateOf(!claimedToday) }
             val focusCurrent = prefs.getInt("DAILY_FOCUS_CURRENT", 0)
@@ -737,6 +741,8 @@ class MainActivity : ComponentActivity(), BillingProvider {
                     var taskRewardInput by remember { mutableStateOf("50") }
 
                     LaunchedEffect(Unit) {
+                        val registrations = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+                        try {
                         val currentUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
                         if (currentUser != null) {
                             val db = com.google.firebase.firestore.FirebaseFirestore.getInstance()
@@ -749,7 +755,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
                             }
 
                             userDocRefs.forEach { userDocRef ->
-                                userDocRef.collection("friends")
+                                registrations += userDocRef.collection("friends")
                                     .addSnapshotListener { friendsSnapshot, _ ->
                                         val list = friendsSnapshot?.documents?.mapNotNull { 
                                             it.toObject(LeaderboardUser::class.java) 
@@ -765,7 +771,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
                                         }
                                     }
 
-                                userDocRef.collection("friend_requests")
+                                registrations += userDocRef.collection("friend_requests")
                                     .addSnapshotListener { snapshot, _ ->
                                         val reqs = snapshot?.documents?.mapNotNull { it.toObject(LeaderboardUser::class.java) } ?: emptyList()
                                         if (reqs.isNotEmpty()) {
@@ -779,6 +785,10 @@ class MainActivity : ComponentActivity(), BillingProvider {
                                         }
                                     }
                             }
+                        }
+                        kotlinx.coroutines.awaitCancellation()
+                        } finally {
+                            registrations.forEach { runCatching { it.remove() } }
                         }
                     }
 
@@ -1352,7 +1362,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
     override fun onDestroy() {
         super.onDestroy()
         updateManager.onDestroy()
-        timerReceiver?.let { unregisterReceiver(it) }
+        timerReceiver?.let { runCatching { unregisterReceiver(it) } }
         timerReceiver = null
     }
 
