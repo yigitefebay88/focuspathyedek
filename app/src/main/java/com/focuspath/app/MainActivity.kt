@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
 
     private lateinit var billingManager: BillingManager
     private lateinit var updateManager: UpdateManager
+    private var updateCheckReady = false
     private lateinit var vm: TaskViewModel
 
     companion object {
@@ -166,17 +167,29 @@ class MainActivity : ComponentActivity(), BillingProvider {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         
-        MobileAds.initialize(this) { status ->
-            android.util.Log.d("FocusPathAds", "AdMob Initialization Status: Done")
-            com.focuspath.app.ui.components.AdMobRewardedManager.loadAd(this)
-            com.focuspath.app.ui.components.AdMobInterstitialManager.loadAd(this)
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            MobileAds.initialize(applicationContext) {
+                android.util.Log.d("FocusPathAds", "AdMob Initialization Status: Done")
+                lifecycleScope.launch {
+                    delay(4000)
+                    com.focuspath.app.ui.components.AdMobRewardedManager.loadAd(this@MainActivity)
+                    delay(1500)
+                    com.focuspath.app.ui.components.AdMobInterstitialManager.loadAd(this@MainActivity)
+                }
+            }
         }
         com.focuspath.app.ui.components.AdMobInterstitialManager.loadConfig()
 
-        logAppSignature()
+        if (BuildConfig.DEBUG) {
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { logAppSignature() }
+        }
         
         updateManager = UpdateManager(this)
-        updateManager.checkForUpdates()
+        lifecycleScope.launch {
+            delay(5000)
+            updateManager.checkForUpdates()
+            updateCheckReady = true
+        }
 
         vm = androidx.lifecycle.ViewModelProvider(this)[TaskViewModel::class.java]
         vm.billingProvider = this
@@ -1356,7 +1369,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
 
     override fun onResume() {
         super.onResume()
-        updateManager.onResume()
+        if (updateCheckReady) updateManager.onResume()
     }
 
     override fun onDestroy() {
