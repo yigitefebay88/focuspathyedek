@@ -1128,8 +1128,6 @@ class TaskViewModel @Inject constructor(
         if (rememberMe && !savedEmail.isNullOrBlank() && !savedPass.isNullOrBlank() && (current == null || current.isAnonymous)) {
             loginEmail(savedEmail, savedPass, true, {}, { err ->
                 android.util.Log.w("FocusPathAuth", "Auto login failed: $err")
-                // Silently switch to local offline mode for smooth user experience
-                loginLocal(savedEmail, savedPass, false)
             })
         }
     }
@@ -2950,40 +2948,40 @@ class TaskViewModel @Inject constructor(
                 onError(t("E-posta boş olamaz.", "Email cannot be blank.", "El correo no puede estar en blanco."))
                 return@launch
             }
+            if (cleanPass.isBlank()) {
+                onError(t("Şifre boş olamaz.", "Password cannot be blank.", "La contraseña no puede estar en blanco."))
+                return@launch
+            }
             try { 
                 val result = firebaseAuth.signInWithEmailAndPassword(cleanEmail, cleanPass).await() 
                 val user = result.user ?: throw Exception("Error")
                 handleSuccessfulLogin(user, cleanEmail, cleanPass, saveCredentials)
                 onSuccess()
-            } catch (e: com.google.firebase.FirebaseNetworkException) {
-                loginLocal(cleanEmail, cleanPass, saveCredentials)
-                onSuccess()
-            } catch (e: com.google.firebase.auth.FirebaseAuthException) {
-                android.util.Log.w("FocusPathAuth", "Email sign-in failed: ${e.errorCode} ${e.message}")
-                try {
-                    val created = firebaseAuth.createUserWithEmailAndPassword(cleanEmail, cleanPass).await()
-                    handleSuccessfulLogin(created.user, cleanEmail, cleanPass, saveCredentials)
-                    onSuccess()
-                } catch (c: com.google.firebase.auth.FirebaseAuthUserCollisionException) {
-                    onError(t("Şifre yanlış. Şifrenizi unuttuysanız sıfırlayabilirsiniz.", "Wrong password. You can reset it if you forgot it.", "Contraseña incorrecta. Puedes restablecerla si la olvidaste."))
-                } catch (w: com.google.firebase.auth.FirebaseAuthWeakPasswordException) {
-                    onError(t("Şifre en az 6 karakter olmalı.", "Password must be at least 6 characters.", "La contraseña debe tener al menos 6 caracteres."))
-                } catch (i: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
-                    onError(t("Geçersiz e-posta veya şifre.", "Invalid email or password.", "Correo o contraseña no válidos."))
-                } catch (n: com.google.firebase.FirebaseNetworkException) {
-                    loginLocal(cleanEmail, cleanPass, saveCredentials)
-                    onSuccess()
-                } catch (x: Exception) {
-                    onError(x.message?.ifBlank { null } ?: t("Giriş yapılamadı.", "Sign in failed.", "Error al iniciar sesión."))
-                }
             } catch (e: Exception) {
-                onError(e.message?.ifBlank { null } ?: t("Giriş yapılamadı.", "Sign in failed.", "Error al iniciar sesión."))
+                android.util.Log.w("FocusPathAuth", "Email sign-in failed: ${e.message}")
+                onError(authErrorMessage(e))
             }
         } 
     }
 
-    private fun notifyOfflineFallback(reason: String) {
-        android.util.Log.w("FocusPathAuth", "Local-mode fallback: $reason")
+    private fun authErrorMessage(e: Exception): String = when (e) {
+        is com.google.firebase.FirebaseNetworkException ->
+            t("İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene.", "No internet connection. Check your connection and try again.", "Sin conexión a internet. Revisa tu conexión e inténtalo de nuevo.")
+        is com.google.firebase.FirebaseTooManyRequestsException ->
+            t("Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.", "Too many attempts. Try again in a few minutes.", "Demasiados intentos. Inténtalo de nuevo en unos minutos.")
+        is com.google.firebase.auth.FirebaseAuthInvalidUserException ->
+            if (e.errorCode == "ERROR_USER_DISABLED") t("Bu hesap devre dışı bırakılmış.", "This account has been disabled.", "Esta cuenta ha sido deshabilitada.")
+            else t("Bu e-postayla kayıtlı hesap yok. 'Yeni Hesap' ile kaydolabilirsin.", "No account with this email. You can sign up with 'New Account'.", "No hay cuenta con este correo. Puedes registrarte con 'Nueva cuenta'.")
+        is com.google.firebase.auth.FirebaseAuthUserCollisionException ->
+            t("Bu e-posta zaten kayıtlı. Giriş yapmayı dene.", "This email is already registered. Try signing in.", "Este correo ya está registrado. Intenta iniciar sesión.")
+        is com.google.firebase.auth.FirebaseAuthWeakPasswordException ->
+            t("Şifre en az 6 karakter olmalı.", "Password must be at least 6 characters.", "La contraseña debe tener al menos 6 caracteres.")
+        is com.google.firebase.auth.FirebaseAuthInvalidCredentialsException ->
+            if (e.errorCode == "ERROR_INVALID_EMAIL") t("Geçersiz e-posta adresi.", "Invalid email address.", "Correo no válido.")
+            else t("E-posta veya şifre hatalı. Hesabın yoksa 'Yeni Hesap' ile kaydol.", "Wrong email or password. If you don't have an account, sign up with 'New Account'.", "Correo o contraseña incorrectos. Si no tienes cuenta, regístrate con 'Nueva cuenta'.")
+        is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException ->
+            t("Güvenlik için tekrar giriş yapman gerekiyor.", "For security, please sign in again.", "Por seguridad, vuelve a iniciar sesión.")
+        else -> t("Giriş yapılamadı. Lütfen tekrar dene.", "Sign in failed. Please try again.", "Error al iniciar sesión. Inténtalo de nuevo.")
     }
 
     private fun handleSuccessfulLogin(user: com.google.firebase.auth.FirebaseUser?, email: String, pass: String, saveCredentials: Boolean) {
@@ -3124,28 +3122,110 @@ class TaskViewModel @Inject constructor(
                 onError(t("E-posta boş olamaz.", "Email cannot be blank.", "El correo no puede estar en blanco."))
                 return@launch
             }
+            if (cleanPass.isBlank()) {
+                onError(t("Şifre boş olamaz.", "Password cannot be blank.", "La contraseña no puede estar en blanco."))
+                return@launch
+            }
             try { 
                 val result = firebaseAuth.createUserWithEmailAndPassword(cleanEmail, cleanPass).await() 
-                val user = result.user
-                isLoggedIn.value = true ; userEmail.value = user?.email?.lowercase() ?: cleanEmail ; userName.value = user?.email?.split("@")?.get(0) ?: cleanEmail.split("@").getOrNull(0) ?: "User"
-                prefs.edit().apply { putString("user_name", userName.value) ; putString("user_photo_url", userPhotoUrl.value) }.apply()
-                syncProfileToFirestore() ; syncXpToFirestore() ; fetchLeaderboard() ; startFriendRequestListener() ; startFriendsListener() ; startLiveFocusListener() ; startPresenceHeartbeat() ; onSuccess() 
-            } catch (e: com.google.firebase.FirebaseNetworkException) {
-                loginLocal(cleanEmail, cleanPass, true)
+                handleSuccessfulLogin(result.user, cleanEmail, cleanPass, saveCredentials = false)
                 onSuccess()
-            } catch (e: com.google.firebase.auth.FirebaseAuthUserCollisionException) {
-                onError(t("Bu e-posta zaten kayıtlı. Giriş yapmayı deneyin.", "This email is already registered. Try signing in.", "Este correo ya está registrado. Intenta iniciar sesión."))
-            } catch (e: com.google.firebase.auth.FirebaseAuthWeakPasswordException) {
-                onError(t("Şifre en az 6 karakter olmalı.", "Password must be at least 6 characters.", "La contraseña debe tener al menos 6 caracteres."))
-            } catch (e: com.google.firebase.auth.FirebaseAuthInvalidCredentialsException) {
-                onError(t("Geçersiz e-posta adresi.", "Invalid email address.", "Correo no válido."))
             } catch (e: Exception) {
-                onError(e.message?.ifBlank { null } ?: t("Kayıt yapılamadı.", "Sign up failed.", "Error al registrarse."))
+                android.util.Log.w("FocusPathAuth", "Email sign-up failed: ${e.message}")
+                onError(authErrorMessage(e))
             } 
         } 
     }
 
-    fun resetPassword(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) { viewModelScope.launch { try { firebaseAuth.sendPasswordResetEmail(email).await() ; onSuccess() } catch (e: Exception) { onError(e.localizedMessage ?: "Error") } } }
+    fun resetPassword(email: String, onSuccess: () -> Unit, onError: (String) -> Unit) { viewModelScope.launch { try { firebaseAuth.sendPasswordResetEmail(email.trim().lowercase()).await() ; onSuccess() } catch (e: Exception) { onError(authErrorMessage(e)) } } }
+
+    fun accountUsesPassword(): Boolean = firebaseAuth.currentUser?.providerData?.any { it.providerId == "password" } == true
+
+    fun deleteAccount(password: String?, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            val user = firebaseAuth.currentUser
+            val email = (user?.email ?: userEmail.value).trim().lowercase()
+            val uid = user?.uid
+
+            if (user != null && !user.isAnonymous && user.providerData.any { it.providerId == "password" } && !password.isNullOrBlank()) {
+                try {
+                    val cred = com.google.firebase.auth.EmailAuthProvider.getCredential(user.email!!, password)
+                    user.reauthenticate(cred).await()
+                } catch (e: Exception) {
+                    onError(authErrorMessage(e))
+                    return@launch
+                }
+            }
+
+            val ids = listOfNotNull(email.ifBlank { null }, uid).distinct()
+            for (id in ids) {
+                for (sub in listOf("tasks", "friends", "friend_requests", "incoming_tasks")) {
+                    try {
+                        firestore.collection("users").document(id).collection(sub).get().await().documents.forEach { it.reference.delete().await() }
+                    } catch (e: Exception) {
+                        android.util.Log.w("FocusPathAccount", "Delete $sub skipped: ${e.message}")
+                    }
+                }
+                try {
+                    firestore.collection("users").document(id).delete().await()
+                } catch (e: Exception) {
+                    android.util.Log.w("FocusPathAccount", "Delete user doc skipped: ${e.message}")
+                }
+                try {
+                    firestore.collection("live_focus").document(id).delete().await()
+                } catch (e: Exception) {
+                    android.util.Log.w("FocusPathAccount", "Delete live_focus skipped: ${e.message}")
+                }
+            }
+            if (uid != null) {
+                try {
+                    firestore.collection("leaderboard").document(uid).delete().await()
+                } catch (e: Exception) {
+                    android.util.Log.w("FocusPathAccount", "Delete leaderboard skipped: ${e.message}")
+                }
+            }
+
+            if (user != null) {
+                try {
+                    user.delete().await()
+                } catch (e: com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
+                    onError(t("Güvenlik için şifreni girip tekrar dene.", "For security, enter your password and try again.", "Por seguridad, introduce tu contraseña e inténtalo de nuevo."))
+                    return@launch
+                } catch (e: Exception) {
+                    onError(authErrorMessage(e))
+                    return@launch
+                }
+            }
+
+            firebaseAuth.signOut()
+            leaderboardCleanupDoneFor = null
+            isLoggedIn.value = false
+            userEmail.value = ""
+            userName.value = "ANONYMOUS"
+            userPhotoUrl.value = null
+            _localUserPhoto.value = null
+            _localUserName.value = "ANONYMOUS"
+            userXp.value = 0
+            _localUserXp.value = 0
+            userCoins.value = 0
+            lifetimeCoins.value = 0
+            prefs.edit().apply {
+                remove("user_name")
+                remove("user_photo_url")
+                remove("user_xp")
+                remove("user_coins")
+                remove("lifetime_coins")
+                remove("saved_email")
+                remove("saved_password")
+                remove("guest_email")
+                remove("local_mode_email")
+                putBoolean("remember_me", false)
+                putBoolean("is_local_mode", false)
+            }.apply()
+            fetchLeaderboardLocal()
+            onSuccess()
+        }
+    }
 
     fun sendFriendRequest(targetEmail: String, targetName: String, targetUid: String? = null, onSuccess: () -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {

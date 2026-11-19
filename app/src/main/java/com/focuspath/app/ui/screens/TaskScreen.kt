@@ -3101,6 +3101,7 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
                     }
                     if (vm.isLoggedIn.value) {
                         Button(onClick = { vm.logoutGoogle(context) }, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentRed.copy(alpha = 0.8f))) { Text(lang["logout"] ?: "", color = Color.White) }
+                        com.focuspath.app.ui.screens.task.DeleteAccountSection(vm)
                     }
                 } else {
                     Button(onClick = onLoginClick, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))) { Text(lang["login"] ?: "Giriş Yap / Kayıt Ol", color = Color.Black) }

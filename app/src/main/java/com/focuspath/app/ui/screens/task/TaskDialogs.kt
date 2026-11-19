@@ -753,16 +753,20 @@ fun AuthDialog(
     var infoMessage by remember { mutableStateOf("") }
 
     var isResetPassword by remember { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
+
+    val code = vm.languageCode.value
+    fun tx(tr: String, en: String, es: String) = com.focuspath.app.util.AppLanguage.pick(code, tr, en, es)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isResetPassword) "Şifre Sıfırla" else if (isRegister) "Yeni Hesap Oluştur" else "Hesabına Giriş Yap", color = MaterialTheme.colorScheme.primary) },
+        title = { Text(if (isResetPassword) tx("Şifre Sıfırla", "Reset Password", "Restablecer contraseña") else if (isRegister) tx("Yeni Hesap Oluştur", "Create New Account", "Crear cuenta nueva") else tx("Hesabına Giriş Yap", "Sign In to Your Account", "Inicia sesión en tu cuenta"), color = MaterialTheme.colorScheme.primary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = email, 
                     onValueChange = { email = it }, 
-                    label = { Text("E-posta Adresi") }, 
+                    label = { Text(tx("E-posta Adresi", "Email Address", "Correo electrónico")) }, 
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Email,
@@ -772,7 +776,7 @@ fun AuthDialog(
                 )
                 if (isResetPassword) {
                     Text(
-                        "Kayıtlı e-posta adresini gir, sıfırlama bağlantısı gönderelim.",
+                        tx("Kayıtlı e-posta adresini gir, sıfırlama bağlantısı gönderelim.", "Enter your registered email and we'll send a reset link.", "Introduce tu correo registrado y te enviaremos un enlace."),
                         fontSize = 11.sp,
                         color = Color.Gray
                     )
@@ -781,7 +785,7 @@ fun AuthDialog(
                     OutlinedTextField(
                         value = password, 
                         onValueChange = { password = it }, 
-                        label = { Text("Şifre") }, 
+                        label = { Text(tx("Şifre", "Password", "Contraseña")) }, 
                         modifier = Modifier.fillMaxWidth(), 
                         visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -801,7 +805,7 @@ fun AuthDialog(
                             modifier = Modifier.clickable { rememberMe = !rememberMe }.padding(vertical = 4.dp)
                         ) {
                             Checkbox(checked = rememberMe, onCheckedChange = { rememberMe = it })
-                            Text("Beni Hatırla", fontSize = 12.sp, color = Color.Gray)
+                            Text(tx("Beni Hatırla", "Remember Me", "Recordarme"), fontSize = 12.sp, color = Color.Gray)
                         }
                         if (!isRegister) {
                             TextButton(
@@ -814,7 +818,7 @@ fun AuthDialog(
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
                                 Text(
-                                    "Şifremi Unuttum",
+                                    tx("Şifremi Unuttum", "Forgot Password", "Olvidé mi contraseña"),
                                     fontSize = 12.sp,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.Bold
@@ -827,56 +831,61 @@ fun AuthDialog(
                 if (error.isNotEmpty()) { 
                     Column(modifier = Modifier.fillMaxWidth().background(Color.Red.copy(0.1f)).padding(8.dp)) {
                         Text(error, color = Color.Red, fontSize = 12.sp)
-                        if (error.contains("API key", ignoreCase = true) || error.contains("internal error", ignoreCase = true)) {
-                            TextButton(onClick = {
-                                vm.loginLocal(email, password, rememberMe)
-                                onDismiss()
-                            }) {
-                                Text("⚠️ Servis Hatası: Yerel Modda Devam Et", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                            }
-                        }
                     }
                 }
                 if (infoMessage.isNotEmpty()) { Text(infoMessage, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp) }
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { isRegister = !isRegister; isResetPassword = false; error = ""; infoMessage = "" }) { 
-                        Text(if (isRegister || isResetPassword) "Giriş Yap" else "Yeni Hesap", fontSize = 12.sp) 
+                        Text(if (isRegister || isResetPassword) tx("Giriş Yap", "Sign In", "Iniciar sesión") else tx("Yeni Hesap", "New Account", "Cuenta nueva"), fontSize = 12.sp) 
                     }
                     if (!isResetPassword && !isRegister) {
                         TextButton(onClick = {
                             val guestEmail = if (email.isNotBlank() && email.contains("@")) email.trim().lowercase() else "guest_${System.currentTimeMillis() % 10000}@focuspath.local"
                             vm.loginLocal(guestEmail, "", false)
                             onDismiss()
-                        }) { Text("Misafir Girişi", fontSize = 12.sp, color = Color.Gray) }
+                        }) { Text(tx("Misafir Girişi", "Guest Login", "Entrar como invitado"), fontSize = 12.sp, color = Color.Gray) }
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = {
-                if (email.isBlank()) {
-                    error = "Lütfen e-posta adresinizi girin."
-                    return@Button
-                }
-                if (isResetPassword) {
-                    vm.resetPassword(email, onSuccess = { 
-                        infoMessage = "Sıfırlama bağlantısı gönderildi. Lütfen e-postanızı (ve Spam/Gereksiz klasörünü) kontrol edin."; error = ""
-                    }, onError = { error = it })
-                } else {
-                    if (password.isBlank()) {
-                        error = "Lütfen şifrenizi girin."
+            Button(
+                onClick = {
+                    if (email.isBlank()) {
+                        error = tx("Lütfen e-posta adresinizi girin.", "Please enter your email address.", "Introduce tu correo electrónico.")
                         return@Button
                     }
-                    if (isRegister) {
-                        vm.registerEmail(email, password, onSuccess = { onDismiss() }, onError = { error = it })
+                    if (isResetPassword) {
+                        isLoading = true
+                        vm.resetPassword(email, onSuccess = { 
+                            isLoading = false
+                            infoMessage = tx("Sıfırlama bağlantısı gönderildi. Lütfen e-postanızı (ve Spam/Gereksiz klasörünü) kontrol edin.", "Reset link sent. Please check your email (and Spam folder).", "Enlace enviado. Revisa tu correo (y la carpeta de spam)."); error = ""
+                        }, onError = { isLoading = false; error = it })
                     } else {
-                        vm.loginEmail(email, password, saveCredentials = rememberMe, onSuccess = { onDismiss() }, onError = { error = it })
+                        if (password.isBlank()) {
+                            error = tx("Lütfen şifrenizi girin.", "Please enter your password.", "Introduce tu contraseña.")
+                            return@Button
+                        }
+                        if (isRegister) {
+                            isLoading = true
+                            vm.registerEmail(email, password, onSuccess = { isLoading = false; onDismiss() }, onError = { isLoading = false; error = it })
+                        } else {
+                            isLoading = true
+                            vm.loginEmail(email, password, saveCredentials = rememberMe, onSuccess = { isLoading = false; onDismiss() }, onError = { isLoading = false; error = it })
+                        }
                     }
+                },
+                enabled = !isLoading
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(if (isResetPassword) tx("Gönder", "Send", "Enviar") else if (isRegister) tx("Kayıt Ol", "Sign Up", "Registrarse") else tx("Giriş Yap", "Sign In", "Iniciar sesión"))
                 }
-            }) { Text(if (isResetPassword) "Gönder" else if (isRegister) "Kayıt Ol" else "Giriş Yap") }
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("İptal") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tx("İptal", "Cancel", "Cancelar")) } },
         containerColor = MaterialTheme.colorScheme.surface
     )
 }

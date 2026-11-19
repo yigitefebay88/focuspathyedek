@@ -471,3 +471,102 @@ fun RemindersDialog(onDismiss: () -> Unit) {
         )
     }
 }
+
+@Composable
+fun DeleteAccountSection(vm: TaskViewModel) {
+    val context = LocalContext.current
+    var showDeleteAccount by remember { mutableStateOf(false) }
+
+    OutlinedButton(
+        onClick = { showDeleteAccount = true },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentRed)
+    ) {
+        Text(
+            com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Hesabımı Sil", "Delete My Account", "Eliminar mi cuenta"),
+            color = AccentRed,
+            fontWeight = FontWeight.Bold
+        )
+    }
+
+    if (showDeleteAccount) {
+        var deletePassword by remember { mutableStateOf("") }
+        var deleteError by remember { mutableStateOf("") }
+        var deleteLoading by remember { mutableStateOf(false) }
+        val usesPassword = vm.accountUsesPassword()
+        AlertDialog(
+            onDismissRequest = { if (!deleteLoading) showDeleteAccount = false },
+            title = {
+                Text(
+                    com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Hesabı Sil", "Delete Account", "Eliminar cuenta"),
+                    color = AccentRed
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        com.focuspath.app.util.AppLanguage.pick(
+                            vm.languageCode.value,
+                            "Hesabın ve buluttaki tüm verilerin (görevler, arkadaşlar, liderlik tablosu kaydı) kalıcı olarak silinecek. Bu işlem geri alınamaz.",
+                            "Your account and all cloud data (tasks, friends, leaderboard entry) will be permanently deleted. This cannot be undone.",
+                            "Tu cuenta y todos los datos en la nube (tareas, amigos, clasificación) se eliminarán permanentemente. Esta acción no se puede deshacer."
+                        ),
+                        fontSize = 12.sp
+                    )
+                    if (usesPassword) {
+                        OutlinedTextField(
+                            value = deletePassword,
+                            onValueChange = { deletePassword = it },
+                            label = { Text(com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Şifre", "Password", "Contraseña")) },
+                            modifier = Modifier.fillMaxWidth(),
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            singleLine = true
+                        )
+                    }
+                    if (deleteError.isNotEmpty()) {
+                        Text(deleteError, color = AccentRed, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        deleteLoading = true
+                        deleteError = ""
+                        vm.deleteAccount(
+                            deletePassword.takeIf { it.isNotBlank() },
+                            onSuccess = {
+                                deleteLoading = false
+                                showDeleteAccount = false
+                                Toast.makeText(
+                                    context,
+                                    com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Hesabın silindi.", "Your account was deleted.", "Tu cuenta fue eliminada."),
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            },
+                            onError = { deleteError = it; deleteLoading = false }
+                        )
+                    },
+                    enabled = !deleteLoading && (!usesPassword || deletePassword.isNotBlank()),
+                    colors = ButtonDefaults.buttonColors(containerColor = AccentRed)
+                ) {
+                    if (deleteLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else {
+                        Text(
+                            com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Kalıcı Olarak Sil", "Delete Permanently", "Eliminar permanentemente"),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAccount = false }, enabled = !deleteLoading) {
+                    Text(com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Vazgeç", "Cancel", "Cancelar"))
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+}
