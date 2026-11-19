@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FocusPath — Odaklanma uygulaması</title>
+<meta name="description" content="Pomodoro, görev yönetimi ve sanal ofis. Odaklanmayı oyuna çeviren Türkçe odaklanma uygulaması.">
+<style>
+  :root { --bg:#0B1C2F; --bg2:#07120E; --fg:#E8EEF5; --dim:#93A4B8; --green:#00FF9C; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(180deg,var(--bg),var(--bg2)); color:var(--fg);
+         font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+         min-height:100vh; display:flex; align-items:center; }
+  .wrap { max-width:720px; margin:0 auto; padding:64px 24px; }
+  h1 { font-size:44px; line-height:1.15; margin:0 0 14px; color:var(--green); letter-spacing:-.03em; }
+  .lead { font-size:19px; color:var(--fg); margin:0 0 12px; }
+  .sub { color:var(--dim); margin:0 0 40px; }
+  .links { display:flex; flex-wrap:wrap; gap:12px; margin-top:32px; }
+  .links a { display:inline-block; padding:12px 22px; border-radius:10px; text-decoration:none;
+             border:1px solid rgba(0,255,156,.4); color:var(--green); font-weight:600; }
+  .links a.primary { background:var(--green); color:#04120C; border-color:var(--green); }
+  footer { margin-top:56px; padding-top:24px; border-top:1px solid rgba(255,255,255,.1);
+           color:var(--dim); font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>FocusPath</h1>
+<p class="lead">Odaklanmak artık bir oyun.</p>
+<p class="sub">
+  Pomodoro sayacı, görev yönetimi ve sanal ofis bir arada. Çalışırken XP ve jeton kazan,
+  seviye atla, ofisini büyüt ve arkadaşlarınla yarış.
+</p>
+
+<div class="links">
+  <a class="primary" href="/support.html">Destek</a>
+  <a href="/privacy.html">Gizlilik Politikası</a>
+</div>
+
+<footer>
+  FocusPath · <a href="mailto:yigitefe@focuspath.com" style="color:var(--green)">yigitefe@focuspath.com</a>
+</footer>
+
+</div>
+</body>
+</html>

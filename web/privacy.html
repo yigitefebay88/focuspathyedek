@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gizlilik Politikası — FocusPath</title>
+<style>
+  :root { --bg:#0B1C2F; --bg2:#07120E; --fg:#E8EEF5; --dim:#93A4B8; --green:#00FF9C; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(180deg,var(--bg),var(--bg2)); color:var(--fg);
+         font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:56px 24px 96px; }
+  h1 { font-size:32px; line-height:1.25; margin:0 0 8px; color:var(--green); letter-spacing:-.02em; }
+  .meta { color:var(--dim); font-size:14px; margin:0 0 40px; }
+  h2 { font-size:19px; margin:40px 0 10px; color:#fff; }
+  p, li { color:var(--fg); }
+  ul { padding-left:22px; }
+  li { margin:6px 0; }
+  a { color:var(--green); }
+  table { width:100%; border-collapse:collapse; margin:14px 0; font-size:15px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,.1); vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .box { background:rgba(255,255,255,.04); border:1px solid rgba(0,255,156,.25);
+         border-radius:12px; padding:18px 20px; margin:24px 0; }
+  footer { margin-top:56px; padding-top:24px; border-top:1px solid rgba(255,255,255,.1);
+           color:var(--dim); font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Gizlilik Politikası</h1>
+<p class="meta">FocusPath · Son güncelleme: 19 Kasım 2026</p>
+
+<div class="box">
+  <strong>Özet:</strong> FocusPath hesabınızı oluşturmak, görev ve alışkanlıklarınızı cihazlar arasında
+  eşitlemek için veri işler. Verilerinizi satmıyoruz. Hesabınızı uygulama içinden tek adımda
+  silebilirsiniz.
+</div>
+
+<h2>1. Veri sorumlusu</h2>
+<p>
+  FocusPath, Yiğit Efe tarafından geliştirilmektedir. Gizlilikle ilgili talepleriniz için:
+  <a href="mailto:yigitefe@focuspath.com">yigitefe@focuspath.com</a>
+</p>
+
+<h2>2. İşlediğimiz veriler</h2>
+<table>
+  <tr><th>Veri</th><th>Amaç</th><th>Hukuki temel</th></tr>
+  <tr>
+    <td>E-posta adresi, kullanıcı adı, parola özeti</td>
+    <td>Hesap oluşturma ve oturum açma</td>
+    <td>Sözleşmenin ifası</td>
+  </tr>
+  <tr>
+    <td>Görevler, alışkanlıklar, odak seansları, XP, jeton, seviye, ofis durumu</td>
+    <td>Uygulamanın temel işlevi ve cihazlar arası eşitleme</td>
+    <td>Sözleşmenin ifası</td>
+  </tr>
+  <tr>
+    <td>Liderlik tablosu adı, takım üyeliği, canlı odak oturumu durumu</td>
+    <td>Sosyal özellikler</td>
+    <td>Sözleşmenin ifası</td>
+  </tr>
+  <tr>
+    <td>Profil fotoğrafı</td>
+    <td>Profil görseli (yalnızca siz yüklerseniz)</td>
+    <td>Açık rıza</td>
+  </tr>
+  <tr>
+    <td>Su takibi, kitap dosyaları</td>
+    <td>Sağlık ve kütüphane özellikleri</td>
+    <td>Sözleşmenin ifası</td>
+  </tr>
+  <tr>
+    <td>AI sohbet ve araştırma sorguları</td>
+    <td>Yanıt üretmek için Google Gemini API'sine iletilir</td>
+    <td>Açık rıza</td>
+  </tr>
+  <tr>
+    <td>Reklam tanımlayıcısı, cihaz bilgisi</td>
+    <td>Google AdMob reklamları</td>
+    <td>Açık rıza</td>
+  </tr>
+</table>
+
+<h2>3. Üçüncü taraf hizmetler</h2>
+<ul>
+  <li><strong>Google Firebase</strong> (Authentication, Cloud Firestore, Cloud Storage) — hesap, veri
+      eşitleme ve dosya saklama. Sunucular ABD ve Avrupa Birliği'nde bulunabilir.</li>
+  <li><strong>Google AdMob</strong> — uygulama içi reklamlar. Reklam kişiselleştirmesini cihaz
+      ayarlarınızdan sınırlayabilirsiniz.</li>
+  <li><strong>Google Gemini API</strong> — yalnızca AI sohbet ve araştırma özelliğini kullandığınızda
+      yazdığınız metin iletilir.</li>
+</ul>
+<p>
+  Bu hizmetlerin kendi gizlilik politikaları geçerlidir:
+  <a href="https://firebase.google.com/support/privacy" rel="noopener">Firebase</a>,
+  <a href="https://policies.google.com/technologies/ads" rel="noopener">AdMob</a>,
+  <a href="https://policies.google.com/privacy" rel="noopener">Google</a>.
+</p>
+
+<h2>4. Saklama süresi</h2>
+<p>
+  Hesabınız aktif olduğu sürece verileriniz saklanır. Hesabınızı sildiğinizde profil, görev, alışkanlık
+  ve odak kayıtlarınız sunuculardan kaldırılır. Yedeklerde kalan kopyalar en geç 30 gün içinde silinir.
+</p>
+
+<h2>5. Hesap silme</h2>
+<p>
+  Uygulama içinden: <strong>Ayarlar → Hesabımı Sil</strong>. Onayladığınızda hesabınız ve ilişkili
+  verileriniz silinir. Uygulamaya erişemiyorsanız
+  <a href="mailto:yigitefe@focuspath.com">yigitefe@focuspath.com</a> adresine yazın, 30 gün içinde
+  yanıt veririz.
+</p>
+
+<h2>6. Haklarınız</h2>
+<p>KVKK ve GDPR kapsamında şu haklara sahipsiniz:</p>
+<ul>
+  <li>Verilerinize erişme ve kopyasını isteme</li>
+  <li>Yanlış verilerin düzeltilmesini isteme</li>
+  <li>Silme (unutulma) talep etme</li>
+  <li>İşlemeye itiraz etme ve kısıtlama talep etme</li>
+  <li>Rızayı geri çekme</li>
+</ul>
+<p>Talepleriniz için yukarıdaki e-posta adresini kullanabilirsiniz.</p>
+
+<h2>7. Çocukların verileri</h2>
+<p>
+  FocusPath 13 yaşın altındaki çocuklara yönelik değildir. 13 yaş altı bir kullanıcıdan veri
+  topladığımızı fark edersek hesabı sileriz.
+</p>
+
+<h2>8. Güvenlik</h2>
+<p>
+  Veriler aktarım sırasında TLS ile şifrelenir. Parolalar özetlenmiş biçimde saklanır, düz metin
+  olarak tutulmaz. Erişim, Firebase güvenlik kurallarıyla kullanıcı bazında sınırlandırılır.
+</p>
+
+<h2>9. Değişiklikler</h2>
+<p>
+  Bu politika güncellenirse sayfanın üstündeki tarih değişir. Önemli değişikliklerde uygulama içinde
+  bildirim yapılır.
+</p>
+
+<footer>
+  FocusPath · <a href="/support.html">Destek</a> ·
+  <a href="mailto:yigitefe@focuspath.com">yigitefe@focuspath.com</a>
+</footer>
+
+</div>
+</body>
+</html>
