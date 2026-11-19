@@ -2909,6 +2909,37 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
 }
 
 @Composable
+private fun LanguagePickerMenu(currentCode: String, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val accent = MaterialTheme.colorScheme.primary
+    Box {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(accent.copy(alpha = 0.12f))
+                .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(50))
+                .clickable { expanded = true }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(com.focuspath.app.util.AppLanguage.LANGUAGE_FLAGS[currentCode] ?: "")
+            Text(com.focuspath.app.util.AppLanguage.LANGUAGE_NAMES[currentCode] ?: currentCode, color = accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Icon(Icons.Default.KeyboardArrowDown, null, tint = accent, modifier = Modifier.size(16.dp))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            com.focuspath.app.util.AppLanguage.SUPPORTED.forEach { code ->
+                DropdownMenuItem(
+                    text = { Text("${com.focuspath.app.util.AppLanguage.LANGUAGE_FLAGS[code]} ${com.focuspath.app.util.AppLanguage.LANGUAGE_NAMES[code]}") },
+                    trailingIcon = { if (code == currentCode) Icon(Icons.Default.Check, null, tint = accent) },
+                    onClick = { expanded = false; onSelect(code) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEnglish: Boolean, onLoginClick: () -> Unit, onToggleLanguage: () -> Unit) {
     val context = LocalContext.current
     fun st(tr: String, en: String, es: String = en): String {
@@ -3003,7 +3034,7 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
             }
         }
         
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Text(lang["appearance"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["themeLabel"] ?: ""); Switch(checked = vm.isDarkMode.value, onCheckedChange = { vm.toggleTheme() }) }; if (vm.isPremium.value) { Spacer(Modifier.height(8.dp));                         Text(st("Terminal Renk Şeması (Premium)", "Terminal Color Scheme (Premium)", "Esquema de color de terminal (Premium)"), style = MaterialTheme.typography.labelSmall, color = Color.Gray); Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { listOf(0 to TerminalGreen, 1 to Color(0xFFFFB000), 2 to Color(0xFF00E5FF), 3 to Color(0xFFFF5252)).forEach { (idx, color) -> Box(modifier = Modifier.size(32.dp).background(color.copy(alpha = 0.8f), RoundedCornerShape(4.dp)).border(width = if (vm.themeColorIndex.value == idx) 2.dp else 0.dp, color = Color.White.copy(alpha = 0.5f), shape = RoundedCornerShape(4.dp)).clickable { vm.setThemeColor(idx) }) } } }; Spacer(Modifier.height(8.dp)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["langLabel"] ?: "Language"); Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) { com.focuspath.app.util.AppLanguage.SUPPORTED.forEach { code -> FilterChip(selected = vm.languageCode.value == code, onClick = { if (vm.languageCode.value != code) { vm.setLanguage(code); onToggleLanguage() } }, label = { Text("${com.focuspath.app.util.AppLanguage.LANGUAGE_FLAGS[code]} ${com.focuspath.app.util.AppLanguage.LANGUAGE_NAMES[code]}", maxLines = 1, softWrap = false) }) } } }; Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["vibe"] ?: "Haptic Feedback"); Switch(checked = vm.isHapticEnabled.value, onCheckedChange = { vm.setHapticEnabled(it) }) } } }
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Text(lang["appearance"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["themeLabel"] ?: ""); Switch(checked = vm.isDarkMode.value, onCheckedChange = { vm.toggleTheme() }) }; if (vm.isPremium.value) { Spacer(Modifier.height(8.dp));                         Text(st("Terminal Renk Şeması (Premium)", "Terminal Color Scheme (Premium)", "Esquema de color de terminal (Premium)"), style = MaterialTheme.typography.labelSmall, color = Color.Gray); Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { listOf(0 to TerminalGreen, 1 to Color(0xFFFFB000), 2 to Color(0xFF00E5FF), 3 to Color(0xFFFF5252)).forEach { (idx, color) -> Box(modifier = Modifier.size(32.dp).background(color.copy(alpha = 0.8f), RoundedCornerShape(4.dp)).border(width = if (vm.themeColorIndex.value == idx) 2.dp else 0.dp, color = Color.White.copy(alpha = 0.5f), shape = RoundedCornerShape(4.dp)).clickable { vm.setThemeColor(idx) }) } } }; Spacer(Modifier.height(8.dp)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["langLabel"] ?: "Language"); LanguagePickerMenu(vm.languageCode.value) { code -> if (vm.languageCode.value != code) { vm.setLanguage(code); onToggleLanguage() } } }; Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["vibe"] ?: "Haptic Feedback"); Switch(checked = vm.isHapticEnabled.value, onCheckedChange = { vm.setHapticEnabled(it) }) } } }
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(st("DEHB ARAÇLARI", "ADHD TOOLS", "HERRAMIENTAS TDAH"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
