@@ -2981,7 +2981,13 @@ class TaskViewModel @Inject constructor(
             else t("E-posta veya şifre hatalı. Hesabın yoksa 'Yeni Hesap' ile kaydol.", "Wrong email or password. If you don't have an account, sign up with 'New Account'.", "Correo o contraseña incorrectos. Si no tienes cuenta, regístrate con 'Nueva cuenta'.")
         is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException ->
             t("Güvenlik için tekrar giriş yapman gerekiyor.", "For security, please sign in again.", "Por seguridad, vuelve a iniciar sesión.")
-        else -> t("Giriş yapılamadı. Lütfen tekrar dene.", "Sign in failed. Please try again.", "Error al iniciar sesión. Inténtalo de nuevo.")
+        else -> t("Giriş yapılamadı. Lütfen tekrar dene.", "Sign in failed. Please try again.", "Error al iniciar sesión. Inténtalo de nuevo.") + authErrorDetail(e)
+    }
+
+    private fun authErrorDetail(e: Exception): String {
+        val code = (e as? com.google.firebase.auth.FirebaseAuthException)?.errorCode
+        val detail = code ?: e.message?.take(160) ?: e.javaClass.simpleName
+        return "\n($detail)"
     }
 
     private fun handleSuccessfulLogin(user: com.google.firebase.auth.FirebaseUser?, email: String, pass: String, saveCredentials: Boolean) {

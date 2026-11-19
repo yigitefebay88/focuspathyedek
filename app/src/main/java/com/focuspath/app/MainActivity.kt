@@ -245,6 +245,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
 
                 var showSplash by rememberSaveable { mutableStateOf(false) }
                 var showIntro by rememberSaveable { mutableStateOf(false) }
+                var showLaunchLogo by rememberSaveable { mutableStateOf(true) }
                 var showAuthDialog by remember { mutableStateOf(false) }
 
                 val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
@@ -271,15 +272,15 @@ class MainActivity : ComponentActivity(), BillingProvider {
                 val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
                     androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
                 ) { isGranted -> }
-                LaunchedEffect(Unit) {
+                LaunchedEffect(showLaunchLogo) {
                     val permission = android.Manifest.permission.POST_NOTIFICATIONS
-                    if (androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    if (!showLaunchLogo && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         launcher.launch(permission)
                     }
                 }
             }
 
-            if (vm.showReviewDialog.value) {
+            if (!showLaunchLogo && vm.showReviewDialog.value) {
                 com.focuspath.app.ui.screens.games.ReviewDialog(
                     onDismiss = { vm.showReviewDialog.value = false },
                     onRate = {
@@ -349,6 +350,12 @@ class MainActivity : ComponentActivity(), BillingProvider {
                             )
                         }
                     }
+                    if (showLaunchLogo) {
+                        com.focuspath.app.ui.screens.LaunchLogoScreen(
+                            glowColor = terminalColor,
+                            onFinished = { showLaunchLogo = false }
+                        )
+                    }
                 }
 
                 if (showAuthDialog) {
@@ -374,7 +381,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
                     }
                 }
 
-                if (showDailyRewardDialog.value && !claimedToday && !showSplash) {
+                if (!showLaunchLogo && showDailyRewardDialog.value && !claimedToday && !showSplash) {
                     AlertDialog(
                         onDismissRequest = { },
                         title = { Text(mainSt("🎁 Günlük Ödül!", "🎁 Daily Reward!", "¡🎁 Recompensa Diaria!")) },
