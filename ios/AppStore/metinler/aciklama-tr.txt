@@ -1,0 +1,41 @@
+Odaklanmak artık bir oyun.
+
+FocusPath; pomodoro sayacı, görev yönetimi ve sanal ofis mekaniğini bir araya getiren Türkçe odaklanma uygulaması. Çalışırken XP ve jeton kazan, seviye atla, ofisini büyüt ve arkadaşlarınla yarış.
+
+ODAK MODU
+- Pomodoro ve kronometre
+- Görev seçerek odak seansı başlatma
+- Brain Dump: aklına takılanı yaz, odaklanmaya geri dön
+- Lo-Fi odak müzikleri ve Zen modu
+- Odak geçmişi ve günlük odak süresi
+
+GÖREVLER VE ALIŞKANLIKLAR
+- Günlük görev listesi, öncelik ve hatırlatıcılar
+- Alışkanlık takibi ve seri (streak) sistemi
+- Günlük brifing ile günün özeti ve planı
+
+SANAL OFİS
+- Odaklandıkça ofisini yükselt, masa ve çalışan aç
+- Seviye, XP ve jetonla kalıcı ilerleme
+- Gizemli kutu ve günlük ödüller
+
+OYUNLAŞTIRMA VE SOSYAL
+- Liderlik tablosu: oyuncular ve takımlar
+- Arkadaş ekle, takım kur, canlı odak oturumlarına katıl
+- Satranç, sudoku, hafıza matrisi, kelime avcısı ve daha fazlası
+
+KÜTÜPHANE VE ARAŞTIRMA
+- Kendi kitaplarını içe aktar, okuyucuda kaldığın yerden devam et
+- AI araştırma ve görsel arama ile bilgiye hızlı erişim
+
+SAĞLIK
+- Su takibi ve günlük hedef
+- Her bardak su için jeton kazan
+
+AKILLI DESTEK
+- AI sohbet ile planlama, motivasyon ve sorularına yanıt
+
+Premium ile reklamları kaldır, kesintisiz odaklan.
+
+Hemen indir; ilk pomodoro seansını başlat ve kendi yolunu çiz.
+FocusPath - daha iyi odaklan, zihnini güçlendir, bilinçli yaşa.

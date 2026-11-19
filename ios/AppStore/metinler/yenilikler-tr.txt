@@ -1,0 +1,3 @@
+- Çökme sorunları giderildi, uygulama artık daha stabil.
+- Açılış ve sekme geçişleri hızlandırıldı.
+- Küçük hata düzeltmeleri ve performans iyileştirmeleri.
