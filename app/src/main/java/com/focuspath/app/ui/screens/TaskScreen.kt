@@ -3561,6 +3561,20 @@ fun PlantModel(level: Int, modifier: Modifier = Modifier) {
 private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
     var activeGame by remember { mutableStateOf<String?>(null) }
     val terminalColor = MaterialTheme.colorScheme.primary
+    val analyticsContext = LocalContext.current
+    val gamesPlayed = remember { mutableIntStateOf(0) }
+
+    DisposableEffect(Unit) {
+        com.focuspath.app.analytics.GameAnalytics.menuOpen(analyticsContext)
+        val sessionStart = System.currentTimeMillis()
+        onDispose {
+            com.focuspath.app.analytics.GameAnalytics.sessionEnd(
+                analyticsContext,
+                (System.currentTimeMillis() - sessionStart) / 1000,
+                gamesPlayed.intValue
+            )
+        }
+    }
 
     fun st(tr: String, en: String, es: String = en): String {
         com.focuspath.app.util.AppStrings.tByEn(currentLangCode, en)?.let { return it }
@@ -3601,9 +3615,27 @@ private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
             if (activeGame == null) {
                 com.focuspath.app.ui.screens.games.GameSelectionMenu(vm, langCode = currentLangCode) { activeGame = it }
             } else {
+                val currentGame = activeGame
                 var gameSession by remember(activeGame) { mutableStateOf(0) }
+                DisposableEffect(currentGame, gameSession) {
+                    if (currentGame == null) {
+                        onDispose { }
+                    } else {
+                        com.focuspath.app.analytics.GameAnalytics.gameStart(analyticsContext, currentGame)
+                        gamesPlayed.intValue++
+                        val startedAt = System.currentTimeMillis()
+                        onDispose {
+                            com.focuspath.app.analytics.GameAnalytics.gameEnd(
+                                analyticsContext,
+                                currentGame,
+                                (System.currentTimeMillis() - startedAt) / 1000
+                            )
+                        }
+                    }
+                }
                 CompositionLocalProvider(
-                    com.focuspath.app.ui.screens.games.LocalGameRetry provides { gameSession++ }
+                    com.focuspath.app.ui.screens.games.LocalGameRetry provides { gameSession++ },
+                    com.focuspath.app.ui.screens.games.LocalActiveGameKey provides currentGame
                 ) {
                 key(gameSession) {
                 when (activeGame) {

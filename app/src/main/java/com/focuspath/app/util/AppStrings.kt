@@ -514,6 +514,30 @@ object AppStrings {
             "hi" to "सत्र समाप्ति सूचना", "nl" to "Einde sessie melding", "pl" to "Powiadomienie o zakończeniu sesji"
         ),
 
+        "dailyReminder" to mapOf(
+            "tr" to "Günlük Hatırlatma", "en" to "Daily Reminder", "es" to "Recordatorio Diario",
+            "de" to "Tägliche Erinnerung", "fr" to "Rappel Quotidien", "it" to "Promemoria Giornaliero",
+            "pt" to "Lembrete Diário", "ru" to "Ежедневное напоминание", "ar" to "تذكير يومي",
+            "zh" to "每日提醒", "ja" to "毎日のリマインダー", "ko" to "매일 알림",
+            "hi" to "दैनिक अनुस्मारक", "nl" to "Dagelijkse herinnering", "pl" to "Codzienne przypomnienie"
+        ),
+
+        "dailyReminderDesc" to mapOf(
+            "tr" to "Her gün seçtiğin saatte seni uygulamaya davet ederiz", "en" to "We invite you back to the app every day at your chosen time", "es" to "Te invitamos a la app cada día a la hora que elijas",
+            "de" to "Wir laden dich jeden Tag zur gewählten Zeit in die App ein", "fr" to "Nous t'invitons chaque jour à l'heure choisie", "it" to "Ti invitiamo ogni giorno all'ora che scegli",
+            "pt" to "Convidamos você todos os dias no horário escolhido", "ru" to "Мы приглашаем вас в приложение каждый день в выбранное время", "ar" to "ندعوك إلى التطبيق كل يوم في الوقت الذي تختاره",
+            "zh" to "每天在你选择的时间邀请你回到应用", "ja" to "毎日選んだ時刻にアプリへお誘いします", "ko" to "매일 선택한 시간에 앱으로 초대합니다",
+            "hi" to "हर दिन आपके चुने समय पर ऐप में आमंत्रित करते हैं", "nl" to "We nodigen je elke dag uit op je gekozen tijd", "pl" to "Codziennie zapraszamy Cię do aplikacji o wybranej godzinie"
+        ),
+
+        "reminderTime" to mapOf(
+            "tr" to "Hatırlatma Saati", "en" to "Reminder Time", "es" to "Hora del Recordatorio",
+            "de" to "Erinnerungszeit", "fr" to "Heure du rappel", "it" to "Ora del promemoria",
+            "pt" to "Hora do lembrete", "ru" to "Время напоминания", "ar" to "وقت التذكير",
+            "zh" to "提醒时间", "ja" to "リマインダー時刻", "ko" to "알림 시간",
+            "hi" to "अनुस्मारक समय", "nl" to "Herinneringstijd", "pl" to "Godzina przypomnienia"
+        ),
+
         "autoDnd" to mapOf(
             "tr" to "Otomatik Rahatsız Etmeyin", "en" to "Auto Do Not Disturb", "es" to "No Molestar Automático",
             "de" to "Auto Nicht Stören", "fr" to "Ne Pas Déranger Auto", "it" to "Non Disturbare Auto",

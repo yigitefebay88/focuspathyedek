@@ -1880,6 +1880,8 @@ fun SlidingPuzzleGame(vm: TaskViewModel, onExit: () -> Unit) {
 
 val LocalGameRetry = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+val LocalActiveGameKey = staticCompositionLocalOf<String?> { null }
+
 enum class GameOutcome { AUTOMATIC, WIN, LOSE, DRAW }
 
 @Composable
@@ -1902,6 +1904,19 @@ fun GameResult(vm: TaskViewModel, score: Int, type: String, outcome: GameOutcome
         outcome
     }
     val won = resolved == GameOutcome.WIN
+
+    val resultContext = androidx.compose.ui.platform.LocalContext.current
+    val activeGameKey = LocalActiveGameKey.current
+    LaunchedEffect(Unit) {
+        if (activeGameKey != null) {
+            com.focuspath.app.analytics.GameAnalytics.gameResult(
+                resultContext,
+                activeGameKey,
+                score,
+                resolved.name
+            )
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (won) {

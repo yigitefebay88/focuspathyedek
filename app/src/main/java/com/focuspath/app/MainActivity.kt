@@ -252,6 +252,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
             val lastQuestDate = prefs.getString("LAST_QUEST_DATE", "") ?: ""
             val isNewDay = lastQuestDate != todayStr
             LaunchedEffect(todayStr) {
+                prefs.edit().putString("last_app_open_date", todayStr).apply()
                 if (isNewDay) {
                     prefs.edit()
                         .putString("LAST_QUEST_DATE", todayStr)

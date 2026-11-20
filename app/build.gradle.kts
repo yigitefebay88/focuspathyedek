@@ -117,6 +117,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation(libs.androidx.core.splashscreen)
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("nl.dionsegijn:konfetti-xml:2.0.4")
     // Network & Database
     implementation("com.squareup.retrofit2:retrofit:2.11.0")

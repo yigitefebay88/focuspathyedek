@@ -28,5 +28,10 @@ class FocusPathApp : Application() {
             val manager = getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)
         }
+        try {
+            com.focuspath.app.notification.EngagementReminder.schedule(this)
+        } catch (e: Exception) {
+            android.util.Log.e("FocusPathApp", "Engagement reminder schedule failed", e)
+        }
     }
 }

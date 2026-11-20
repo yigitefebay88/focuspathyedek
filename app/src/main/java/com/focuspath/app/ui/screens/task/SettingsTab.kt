@@ -146,6 +146,22 @@ fun SettingsTab(
                     Text(lang["endSessionNotif"] ?: "")
                     Switch(checked = vm.isNotificationEnabled.value, onCheckedChange = { vm.setNotificationEnabled(it) })
                 }
+
+                Spacer(Modifier.height(8.dp))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(lang["dailyReminder"] ?: "")
+                        Text(lang["dailyReminderDesc"] ?: "", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                    }
+                    Switch(checked = vm.isDailyReminderEnabled.value, onCheckedChange = { vm.setDailyReminderEnabled(context, it) })
+                }
+
+                if (vm.isDailyReminderEnabled.value) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(text = (lang["reminderTime"] ?: "") + " " + String.format("%02d:00", vm.dailyReminderHour.intValue), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                    Slider(value = vm.dailyReminderHour.intValue.toFloat(), onValueChange = { vm.setDailyReminderHour(context, it.toInt()) }, valueRange = 6f..23f, steps = 16)
+                }
                 
                 Spacer(Modifier.height(8.dp))
                 

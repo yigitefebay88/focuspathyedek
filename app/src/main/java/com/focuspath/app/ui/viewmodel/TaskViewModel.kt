@@ -506,6 +506,8 @@ class TaskViewModel @Inject constructor(
     val alarmSound = mutableStateOf(prefs.getString("alarm_sound", "default") ?: "default")
     val alarmVolume = mutableFloatStateOf(prefs.getFloat("alarm_volume", 0.5f))
     val isAutoDndEnabled = mutableStateOf(prefs.getBoolean("is_auto_dnd_enabled", false))
+    val isDailyReminderEnabled = mutableStateOf(prefs.getBoolean("is_daily_reminder_enabled", true))
+    val dailyReminderHour = mutableIntStateOf(prefs.getInt("daily_reminder_hour", 19))
     
     val currentLayoutName = mutableStateOf(prefs.getString("active_layout_name", "Standart Ofis") ?: "Standart Ofis")
 
@@ -3385,6 +3387,8 @@ class TaskViewModel @Inject constructor(
     fun setAlarmVolume(volume: Float) { alarmVolume.floatValue = volume ; prefs.edit().putFloat("alarm_volume", volume).apply() }
     fun setWaterReminder(enabled: Boolean, interval: Int, context: Context) { isWaterReminderEnabled.value = enabled ; waterReminderInterval.intValue = interval ; prefs.edit().putBoolean("is_water_reminder_enabled", enabled).putInt("water_reminder_interval", interval).apply() ; if (enabled) ReminderUtil.scheduleWaterReminder(context, interval) else ReminderUtil.cancelWaterReminder(context) }
     fun setAutoDndEnabled(context: Context, enabled: Boolean) { isAutoDndEnabled.value = enabled ; prefs.edit().putBoolean("is_auto_dnd_enabled", enabled).apply() }
+    fun setDailyReminderEnabled(context: Context, enabled: Boolean) { isDailyReminderEnabled.value = enabled ; prefs.edit().putBoolean("is_daily_reminder_enabled", enabled).apply() ; if (enabled) com.focuspath.app.notification.EngagementReminder.schedule(context, replace = true) else com.focuspath.app.notification.EngagementReminder.cancel(context) }
+    fun setDailyReminderHour(context: Context, hour: Int) { dailyReminderHour.intValue = hour ; prefs.edit().putInt("daily_reminder_hour", hour).apply() ; com.focuspath.app.notification.EngagementReminder.schedule(context, replace = true) }
 
     fun getInstalledApps(): List<AppInfo> {
         val pm = application.packageManager
