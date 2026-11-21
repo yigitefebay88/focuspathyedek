@@ -15,13 +15,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.focuspath.app.BuildConfig
+import com.focuspath.app.analytics.AdAnalytics
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import kotlinx.coroutines.delay
 
+private const val RELEASE_BANNER_AD_UNIT_ID = "ca-app-pub-7737712979922293/2783652330"
+private const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
+
+private val bannerAdUnitId: String
+    get() = if (BuildConfig.DEBUG) TEST_BANNER_AD_UNIT_ID else RELEASE_BANNER_AD_UNIT_ID
+
 @Composable
-fun AdMobBanner(modifier: Modifier = Modifier) {
+fun AdMobBanner(
+    modifier: Modifier = Modifier,
+    placement: String = "bottom_bar",
+    screenName: String = "unknown"
+) {
     var ready by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!ready) {
@@ -32,28 +45,35 @@ fun AdMobBanner(modifier: Modifier = Modifier) {
 
     Box(modifier = modifier.fillMaxWidth().height(50.dp)) {
         if (ready) {
-            BannerAdView()
+            BannerAdView(placement = placement, screenName = screenName)
         }
     }
 }
 
 @Composable
-private fun BannerAdView() {
+private fun BannerAdView(placement: String, screenName: String) {
     val context = LocalContext.current
     val adView = remember {
         AdView(context).apply {
             setAdSize(AdSize.BANNER)
-            adUnitId = "ca-app-pub-7737712979922293/2783652330"
+            adUnitId = bannerAdUnitId
         }
     }
 
     LaunchedEffect(adView) {
+        adView.adListener = object : AdListener() {
+            override fun onAdImpression() {
+                AdAnalytics.bannerImpression(context, placement, screenName, bannerAdUnitId)
+            }
+        }
         runCatching { adView.loadAd(AdRequest.Builder().build()) }
     }
 
     DisposableEffect(adView) {
         onDispose {
-            runCatching { adView.destroy() }
+            runCatching {
+                adView.destroy()
+            }
         }
     }
 

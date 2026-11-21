@@ -772,6 +772,7 @@ class TaskViewModel @Inject constructor(
         setFocusActive(false)
 
         if (completed) {
+            com.focuspath.app.analytics.AdAnalytics.focusSessionCompleted(application, (pomodoroTotalMillis.longValue / 60000).toInt(), isPomodoroMode.value)
             if (isRecoverMode.value) {
                 recoverSession()
                 return
@@ -2776,6 +2777,7 @@ class TaskViewModel @Inject constructor(
 
     fun setFocusActive(active: Boolean, timerEnd: Long = 0L) {
         isFocusActive.value = active ; prefs.edit().putBoolean("is_focus_active", active).apply() 
+        if (active) com.focuspath.app.analytics.AdAnalytics.focusSessionStarted(application, (pomodoroTotalMillis.longValue / 60000).toInt(), isPomodoroMode.value)
         syncXpToFirestore(isFocusing = active) ; updateLiveFocusStatus(active)
         if (active && timerEnd > 0) firebaseAuth.currentUser?.let { firestore.collection("users").document(it.uid).update("timer_target_end", timerEnd) }
         startPresenceHeartbeat() ; updateAmbientSounds()
@@ -2822,8 +2824,8 @@ class TaskViewModel @Inject constructor(
                 
                 isLoggedIn.value = true
                 userEmail.value = user.email?.lowercase() ?: ""
-                userName.value = user.displayName ?: "ANONYMOUS"
-                userPhotoUrl.value = user.photoUrl?.toString()
+                userName.value = user.displayName ?: prefs.getString("user_name", null) ?: "ANONYMOUS"
+                userPhotoUrl.value = user.photoUrl?.toString() ?: prefs.getString("user_photo_url", null)
                 
                 // Sync internal states
                 _localUserName.value = userName.value
@@ -2891,9 +2893,7 @@ class TaskViewModel @Inject constructor(
                 
                 prefs.edit().apply {
                     putBoolean("is_local_mode", false)
-                    remove("user_name")
-                    remove("user_photo_url")
-                    // Kritik verileri saklamaya devam et, silme!
+                    // Kimlik bilgileri korunur: çıkış/giriş arasında isim ve avatar kaybolmasın.
                     putInt("user_xp", savedXpBeforeLogout)
                     putInt("user_coins", savedCoinsBeforeLogout)
                     putInt("lifetime_coins", savedLifetimeCoinsBeforeLogout)
@@ -2918,21 +2918,16 @@ class TaskViewModel @Inject constructor(
                 val savedPassword = prefs.getString("saved_password", "")
                 
                 prefs.edit().apply {
-                    remove("user_name")
-                    remove("user_photo_url")
                     remove("user_xp")
                     remove("user_coins")
                     remove("lifetime_coins")
                     putBoolean("is_local_mode", false)
+                    // Kimlik bilgileri korunur: çıkış/giriş arasında isim ve avatar kaybolmasın.
+                    putString("saved_email", savedEmailBeforeLogout)
                     
                     if (wasRememberMe && !savedEmail.isNullOrBlank() && !savedPassword.isNullOrBlank()) {
-                        putString("saved_email", savedEmail)
                         putString("saved_password", savedPassword)
                         putBoolean("remember_me", true)
-                    } else {
-                        remove("saved_email")
-                        remove("saved_password")
-                        putBoolean("remember_me", false)
                     }
                 }.apply()
             }
@@ -3004,7 +2999,7 @@ class TaskViewModel @Inject constructor(
         isLoggedIn.value = true
         userEmail.value = email.lowercase()
         userName.value = user?.displayName ?: email.split("@").get(0)
-        userPhotoUrl.value = user?.photoUrl?.toString() ?: localProfilePhotoFor(user?.uid)
+        userPhotoUrl.value = user?.photoUrl?.toString() ?: localProfilePhotoFor(user?.uid) ?: prefs.getString("user_photo_url", null)
         
         // Update local states for flows/combine
         _localUserName.value = userName.value
@@ -3041,6 +3036,14 @@ class TaskViewModel @Inject constructor(
         if (name.isNullOrBlank()) return true
         val n = name.trim()
         return n == "ANONYMOUS" || n == "User" || n.startsWith("Misafir-") || n.startsWith("guest_")
+    }
+
+    fun loginGuest() {
+        val existing = prefs.getString("guest_email", null)
+        val email = existing ?: ("misafir_" + java.util.UUID.randomUUID().toString().substring(0, 8) + "@focuspath.app").also {
+            prefs.edit().putString("guest_email", it).apply()
+        }
+        loginLocal(email, "", false)
     }
 
     fun loginLocal(email: String, pass: String, saveCredentials: Boolean) {

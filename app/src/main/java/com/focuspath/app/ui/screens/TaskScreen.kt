@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.focuspath.app.ui.components.AdMobBanner
+import com.focuspath.app.ui.components.AdMobNativeCard
 
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -43,6 +44,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -148,12 +150,6 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { 7 })
     val coroutineScope = rememberCoroutineScope()
     val selectedTab = pagerState.currentPage
-    val adContext = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }.drop(1).distinctUntilChanged().collect {
-            (adContext as? android.app.Activity)?.let { act -> com.focuspath.app.ui.components.AdMobInterstitialManager.onTabSwitched(act, vm.isPremium.value, vm.isFocusActive.value) }
-        }
-    }
     var showCertificate by remember { mutableStateOf(false) }
     var taskInput by rememberSaveable { mutableStateOf("") }
     var taskNotes by rememberSaveable { mutableStateOf("") }
@@ -566,8 +562,20 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
 
         bottomBar = {
             Column {
-                if (!vm.isPremium.value) {
-                    AdMobBanner()
+                val bannerScreen = when (selectedTab) {
+                    0 -> "home"
+                    1 -> "tasks"
+                    2 -> "games"
+                    3 -> "timer"
+                    4 -> "office"
+                    5 -> "water"
+                    else -> "settings"
+                }
+                val bannerAllowed = !vm.isPremium.value &&
+                    selectedTab != 6 &&
+                    !(selectedTab == 3 && vm.isFocusActive.value)
+                if (bannerAllowed) {
+                    AdMobBanner(placement = "bottom_bar", screenName = bannerScreen)
                 }
                 NavigationBar {
                     val tabs = listOf(
@@ -2319,7 +2327,7 @@ private fun TaskTabFull(
             }
         }
 
-        items(taskList, key = { it.id }, contentType = { "task" }) { task ->
+        itemsIndexed(taskList, key = { _, task -> task.id }, contentType = { _, _ -> "task" }) { index, task ->
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2391,6 +2399,14 @@ private fun TaskTabFull(
                         IconButton(onClick = { onShowDeleteConfirm(task) }) { Icon(Icons.Default.Delete, null, tint = AccentRed, modifier = Modifier.size(18.dp)) }
                     }
                 }
+            }
+            if ((index + 1) % 8 == 0) {
+                AdMobNativeCard(
+                    placement = "task_list",
+                    screenName = "tasks",
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    cardIndex = index
+                )
             }
         }
         item(key = "task_list_spacer", contentType = "spacer") { Spacer(Modifier.height(80.dp)) } // Bottom bar için boşluk
@@ -3630,6 +3646,17 @@ private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
                                 currentGame,
                                 (System.currentTimeMillis() - startedAt) / 1000
                             )
+                            (analyticsContext as? android.app.Activity)?.let { act ->
+                                act.runOnUiThread {
+                                    com.focuspath.app.ui.components.AdMobInterstitialManager.maybeShow(
+                                        act,
+                                        "game_exit",
+                                        vm.isPremium.value,
+                                        vm.isFocusActive.value,
+                                        "games"
+                                    )
+                                }
+                            }
                         }
                     }
                 }

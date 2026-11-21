@@ -251,7 +251,7 @@ fun GameSelectionMenu(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        games.forEach { (name, _, icon) ->
+        games.forEachIndexed { index, (name, _, icon) ->
             val displayName = getGameDisplayName(name, langCode)
             val displayDesc = getGameDescription(name, langCode)
 
@@ -281,6 +281,15 @@ fun GameSelectionMenu(
                         Text(displayDesc, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     }
                 }
+            }
+
+            if ((index + 1) % 6 == 0 && index != games.lastIndex) {
+                com.focuspath.app.ui.components.AdMobNativeCard(
+                    placement = "game_menu",
+                    screenName = "games",
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    cardIndex = index
+                )
             }
         }
     }

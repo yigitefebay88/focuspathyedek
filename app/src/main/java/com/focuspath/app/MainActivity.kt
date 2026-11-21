@@ -197,7 +197,13 @@ class MainActivity : ComponentActivity(), BillingProvider {
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                 vm.interstitialRequests.collect { placement ->
-                    com.focuspath.app.ui.components.AdMobInterstitialManager.maybeShow(this@MainActivity, placement, vm.isPremium.value, vm.isFocusActive.value)
+                    com.focuspath.app.ui.components.AdMobInterstitialManager.maybeShow(
+                        this@MainActivity,
+                        placement,
+                        vm.isPremium.value,
+                        vm.isFocusActive.value,
+                        screenName = "session_flow"
+                    )
                 }
             }
         }
@@ -354,7 +360,9 @@ class MainActivity : ComponentActivity(), BillingProvider {
                     if (showLaunchLogo) {
                         com.focuspath.app.ui.screens.LaunchLogoScreen(
                             glowColor = terminalColor,
-                            onFinished = { showLaunchLogo = false }
+                            onFinished = {
+                                showLaunchLogo = false
+                            }
                         )
                     }
                 }

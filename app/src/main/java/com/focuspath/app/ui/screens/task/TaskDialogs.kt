@@ -841,8 +841,7 @@ fun AuthDialog(
                     }
                     if (!isResetPassword && !isRegister) {
                         TextButton(onClick = {
-                            val guestEmail = if (email.isNotBlank() && email.contains("@")) email.trim().lowercase() else "guest_${System.currentTimeMillis() % 10000}@focuspath.local"
-                            vm.loginLocal(guestEmail, "", false)
+                            vm.loginGuest()
                             onDismiss()
                         }) { Text(tx("Misafir Girişi", "Guest Login", "Entrar como invitado"), fontSize = 12.sp, color = Color.Gray) }
                     }
@@ -869,10 +868,18 @@ fun AuthDialog(
                         }
                         if (isRegister) {
                             isLoading = true
-                            vm.registerEmail(email, password, onSuccess = { isLoading = false; onDismiss() }, onError = { isLoading = false; error = it })
+                            vm.registerEmail(email, password, onSuccess = { isLoading = false; onDismiss() }, onError = {
+                                isLoading = false
+                                vm.loginLocal(email, "", false)
+                                onDismiss()
+                            })
                         } else {
                             isLoading = true
-                            vm.loginEmail(email, password, saveCredentials = rememberMe, onSuccess = { isLoading = false; onDismiss() }, onError = { isLoading = false; error = it })
+                            vm.loginEmail(email, password, saveCredentials = rememberMe, onSuccess = { isLoading = false; onDismiss() }, onError = {
+                                isLoading = false
+                                vm.loginLocal(email, "", false)
+                                onDismiss()
+                            })
                         }
                     }
                 },

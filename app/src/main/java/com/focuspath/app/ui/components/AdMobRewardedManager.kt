@@ -3,57 +3,91 @@ package com.focuspath.app.ui.components
 import android.app.Activity
 import android.content.Context
 import android.widget.Toast
+import com.focuspath.app.BuildConfig
+import com.focuspath.app.analytics.AdAnalytics
+import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 
 object AdMobRewardedManager {
+    private const val RELEASE_AD_UNIT_ID = "ca-app-pub-7737712979922293/9538874785"
+    private const val TEST_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+
+    private val adUnitId: String
+        get() = if (BuildConfig.DEBUG) TEST_AD_UNIT_ID else RELEASE_AD_UNIT_ID
+
     private var rewardedAd: RewardedAd? = null
     private var isLoading = false
-
-    private const val AD_UNIT_ID = "ca-app-pub-7737712979922293/9538874785"
+    private var isShowing = false
 
     fun loadAd(context: Context) {
-        if (rewardedAd != null) {
-            android.util.Log.d("FocusPathAds", "Rewarded ad is already loaded, skipping reload.")
-            return
-        }
-        if (isLoading) {
-            android.util.Log.d("FocusPathAds", "Rewarded ad is currently loading, please wait...")
-            return
-        }
-        
+        if (rewardedAd != null || isLoading) return
         isLoading = true
-        android.util.Log.d("FocusPathAds", "Starting to load Rewarded Ad... Unit ID: $AD_UNIT_ID")
+        RewardedAd.load(
+            context.applicationContext,
+            adUnitId,
+            AdRequest.Builder().build(),
+            object : RewardedAdLoadCallback() {
+                override fun onAdFailedToLoad(adError: LoadAdError) {
+                    android.util.Log.e("FocusPathAds", "Rewarded failed to load: ${adError.code} ${adError.message}")
+                    rewardedAd = null
+                    isLoading = false
+                }
 
-        val adRequest = AdRequest.Builder().build()
-        RewardedAd.load(context, AD_UNIT_ID, adRequest, object : RewardedAdLoadCallback() {
-            override fun onAdFailedToLoad(adError: LoadAdError) {
-                android.util.Log.e("FocusPathAds", "Rewarded Ad Failed to Load! Error Code: ${adError.code}, Message: ${adError.message}")
-                rewardedAd = null
-                isLoading = false
-                
+                override fun onAdLoaded(ad: RewardedAd) {
+                    rewardedAd = ad
+                    isLoading = false
+                }
             }
-
-            override fun onAdLoaded(ad: RewardedAd) {
-                android.util.Log.d("FocusPathAds", "Rewarded Ad Successfully Loaded and Ready to Show!")
-                rewardedAd = ad
-                isLoading = false
-            }
-        })
+        )
     }
 
-    fun showAd(activity: Activity, onRewardEarned: () -> Unit) {
-        rewardedAd?.let { ad ->
-            ad.show(activity) { _ ->
-                onRewardEarned()
+    fun showAd(
+        activity: Activity,
+        placement: String = "rewarded",
+        screenName: String = "unknown",
+        onRewardEarned: () -> Unit
+    ) {
+        if (isShowing) return
+        val ad = rewardedAd
+        if (ad == null) {
+            Toast.makeText(activity, "Ödüllü video hazırlanıyor, lütfen birkaç saniye sonra tekrar deneyin.", Toast.LENGTH_SHORT).show()
+            AdAnalytics.rewardedFailed(activity, placement, "not_loaded")
+            loadAd(activity)
+            return
+        }
+
+        var rewardGranted = false
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                isShowing = false
                 rewardedAd = null
                 loadAd(activity)
             }
-        } ?: run {
-            Toast.makeText(activity, "Ödüllü video hazırlanıyor, lütfen birkaç saniye sonra tekrar deneyin.", Toast.LENGTH_SHORT).show()
-            loadAd(activity)
+
+            override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                isShowing = false
+                rewardedAd = null
+                loadAd(activity)
+                AdAnalytics.rewardedFailed(activity, placement, "show_failed_${error.code}")
+                Toast.makeText(activity, "Reklam gösterilemedi, lütfen tekrar deneyin.", Toast.LENGTH_SHORT).show()
+            }
+
+            override fun onAdImpression() {
+                AdAnalytics.rewardedShown(activity, placement, screenName, adUnitId)
+            }
+        }
+
+        isShowing = true
+        ad.show(activity) { _ ->
+            if (!rewardGranted) {
+                rewardGranted = true
+                AdAnalytics.rewardedCompleted(activity, placement, screenName, adUnitId)
+                onRewardEarned()
+            }
         }
     }
 }
