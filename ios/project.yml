@@ -56,12 +56,13 @@ targets:
         NSPhotoLibraryUsageDescription: "Kitap içe aktarımı ve profil fotoğrafı için fotoğraf galerisine erişim gerekiyor."
         NSDocumentsFolderUsageDescription: "Kitap dosyalarını okumak için erişim gerekiyor."
         NSUserNotificationsUsageDescription: "Görev hatırlatıcıları ve odak seansı bildirimleri için izin gerekiyor."
+        NSUserTrackingUsageDescription: "Reklamların ilgi alanlarına göre gösterilmesi için izin gerekiyor. İzin vermezsen reklamlar kişiselleştirilmez."
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
-        GADApplicationIdentifier: "ca-app-pub-3940256099942544~1458002511"
+        GADApplicationIdentifier: "ca-app-pub-7737712979922293~2914958394"
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
     postBuildScripts:
@@ -93,6 +94,8 @@ targets:
         product: Lottie
       - package: GoogleMobileAds
         product: GoogleMobileAds
+      - package: GoogleMobileAds
+        product: GoogleUserMessagingPlatform
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yigitefe.focuspath

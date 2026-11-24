@@ -22,6 +22,7 @@ SANAL OFİS
 OYUNLAŞTIRMA VE SOSYAL
 - Liderlik tablosu: oyuncular ve takımlar
 - Arkadaş ekle, takım kur, canlı odak oturumlarına katıl
+- Arkadaşlarınla birebir mesajlaş; istemediğin kullanıcıyı engelle veya şikayet et
 - Satranç, sudoku, hafıza matrisi, kelime avcısı ve daha fazlası
 
 KÜTÜPHANE VE ARAŞTIRMA
@@ -34,8 +35,13 @@ SAĞLIK
 
 AKILLI DESTEK
 - AI sohbet ile planlama, motivasyon ve sorularına yanıt
+- AI özellikleri için Ayarlar bölümünden kendi Google Gemini API anahtarını girmen gerekir
 
-Premium ile reklamları kaldır, kesintisiz odaklan.
+REKLAMLAR VE GİZLİLİK
+- Uygulama ücretsizdir ve Google AdMob reklamlarıyla desteklenir
+- Kişiselleştirilmiş reklam için izin istenir; izin vermezsen kişiselleştirilmemiş reklam gösterilir
+- Verilerini satmıyoruz; hesabını uygulama içinden tek adımda silebilirsin
+- Gizlilik politikası: focuspath.com/privacy
 
 Hemen indir; ilk pomodoro seansını başlat ve kendi yolunu çiz.
 FocusPath - daha iyi odaklan, zihnini güçlendir, bilinçli yaşa.

@@ -12,6 +12,7 @@ enum FirestorePaths {
         static let incomingTasks = "incoming_tasks"
         static let friends = "friends"
         static let friendRequests = "friend_requests"
+        static let reports = "reports"
     }
 
     enum Document {
@@ -34,6 +35,16 @@ enum FirestorePaths {
         static let totalFocusMinutes = "total_focus_minutes"
         static let teamId = "teamId"
         static let timerTargetEnd = "timer_target_end"
+        static let blockedEmails = "blocked_emails"
+    }
+
+    enum ReportField {
+        static let reporterEmail = "reporter_email"
+        static let reportedEmail = "reported_email"
+        static let reportedName = "reported_name"
+        static let reason = "reason"
+        static let detail = "detail"
+        static let createdAt = "created_at"
     }
 
     enum LeaderboardField {

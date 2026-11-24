@@ -23,6 +23,7 @@ struct SettingsView: View {
                         aiSection
                         gamificationSection
                         accountSection
+                        blockedSection
                         aboutSection
                         Spacer().frame(height: 30)
                     }
@@ -329,6 +330,34 @@ struct SettingsView: View {
                 .presentationDetents([.large])
                 .presentationBackground(Color.darkBackground)
         }
+    }
+
+    private var blockedSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader(L.tt("Engellenenler", "Blocked Users"))
+            if appVM.blockedEmails.isEmpty {
+                Text(L.tt("Engellenen kullanıcı yok.", "No blocked users."))
+                    .font(.system(size: 13))
+                    .foregroundColor(.dimText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ForEach(appVM.blockedEmails.sorted(), id: \.self) { email in
+                    HStack {
+                        Text(email)
+                            .font(.system(size: 13))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                        Spacer()
+                        Button(L.tt("Engeli Kaldır", "Unblock")) {
+                            appVM.unblockUser(email: email)
+                        }
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(Color.terminalGreen)
+                    }
+                }
+            }
+        }
+        .settingsCard()
     }
 
     private var aboutSection: some View {

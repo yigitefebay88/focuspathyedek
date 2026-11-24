@@ -2,40 +2,58 @@
 
 ## Hazır dosyalar
 
-| Dosya | Boyut | Ekran | Mod |
-|---|---|---|---|
-| `AppStore-6.9-1320x2868.png` | 1320 × 2868 | 6.9" (iPhone 17 Pro Max) | RGB, alfa yok |
-| `AppStore-6.5-1242x2688.png` | 1242 × 2688 | 6.5" (iPhone 11 Pro Max) | RGB, alfa yok |
+### iPhone 6.9" (1320 × 2868)
 
-İkisi de Top Bulmacası oyun ekranını gösteriyor.
+| Dosya | Ekran |
+|---|---|
+| `AppStore-6.9-01-home.png` | Ana Sayfa — XP, jeton, seri, liderlik tablosu |
+| `AppStore-6.9-02-tasks.png` | Görevler — görev listesi |
+| `AppStore-6.9-03-games.png` | Oyunlar — mini oyun kataloğu |
+| `AppStore-6.9-04-timer.png` | Takvim ve Zamanlayıcı |
+| `AppStore-6.9-05-office.png` | Sanal Ofis |
+| `AppStore-6.9-06-water.png` | Su Hatırlatıcı |
+
+### iPhone 6.5" (1242 × 2688)
+
+Aynı altı ekran, `AppStore-6.5-*.png` adıyla.
+
+### iPad 13" (2064 × 2752)
+
+| Dosya | Ekran |
+|---|---|
+| `AppStore-13-iPad-01-home.png` | Ana Sayfa |
+| `AppStore-13-iPad-02-tasks.png` | Görevler |
+| `AppStore-13-iPad-03-games.png` | Oyunlar |
+| `AppStore-13-iPad-04-timer.png` | Takvim ve Zamanlayıcı |
+| `AppStore-13-iPad-05-office.png` | Sanal Ofis |
+| `AppStore-13-iPad-06-water.png` | Su Hatırlatıcı |
 
 ## Nasıl üretildi
 
-Kaynak: `.abacusai/temp/Ekran Resmi 2026-11-18 21.59.56.png` (630 × 1328, alfa kanallı).
+Ekran görüntüleri gerçek uygulamadan, iOS Simulator'da alındı — mockup değil.
 
 ```bash
-python3 ios/AppStore/screens/make_balls_shot.py
+# 1. Simülatör derlemesi
+cd ios
+xcodebuild -project FocusPath.xcodeproj -scheme FocusPath \
+  -configuration Debug -sdk iphonesimulator \
+  -destination 'platform=iOS Simulator,id=482E84EA-F13B-4CC1-95E9-3E3680B983D7' build
+
+# 2. Kur, çalıştır, ekranları gez ve kaydet (device MCP araçları)
+
+# 3. Boyutlandır
+python3 ios/AppStore/screens/make_screens.py
 ```
 
-Script üç iş yapıyor:
+`make_screens.py` kaynak PNG'leri (`/tmp/fp_shots/`) hedef genişliğe LANCZOS ile
+ölçekleyip, eksik yüksekliği uygulamanın zemin rengiyle (`#07120E`) doldurur.
 
-1. **Alt kenar kırpma** — kaynağın son 16 px'i simülatör penceresinin yuvarlatılmış
-   kenarı, atılıyor.
-2. **Köşe temizliği** — y ≈ 1200'in altında kalan siyah/gri köşe pikselleri ekranın
-   kendi zemin rengine (`#07120E`) boyanıyor. Böylece büyütmede siyah şerit kalmıyor.
-3. **Ölçekleme + dolgu** — hedef genişliğe LANCZOS ile büyütülüp, eksik yükseklik
-   aynı zemin rengiyle dolduruluyor. Dikiş yeri görünmüyor (doğrulandı: seam
-   altında zemin dışı koyu piksel sayısı 0).
+iPad görüntüsü simülatörden doğrudan 2064 × 2752 olarak geldiği için yeniden
+boyutlandırma gerekmedi.
 
 ## App Store kuralları
 
-- 6.9" için 1320 × 2868 veya 1290 × 2796 kabul edilir.
-- 6.5" için 1242 × 2688 veya 1284 × 2778 kabul edilir.
-- Alfa kanalı olamaz — dosyalar 3 kanal RGB.
-- En az 1, en fazla 10 ekran görüntüsü.
-
-## Not
-
-Kaynak 630 px genişliğinde olduğu için 1320 px'e büyütmede yazılar bir miktar
-yumuşuyor. Daha keskin bir görsel gerekirse simülatörden doğal çözünürlükte
-(1206 × 2622) ekran görüntüsü alınıp aynı script ile ölçeklenebilir.
+- Alfa kanalı yok (RGB).
+- 6.9" ve 6.5" iPhone ile 13" iPad boyutları Apple'ın istediği piksel ölçülerinde.
+- Görseller uygulamanın gerçek arayüzünü gösteriyor; hiçbiri tek bir oyun ekranına indirgenmiş değil.
+- Durum çubuğu tam pil ve saat gösteriyor; kişisel veri yok.

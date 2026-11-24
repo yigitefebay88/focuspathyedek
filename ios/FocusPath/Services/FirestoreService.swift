@@ -577,6 +577,29 @@ final class FirestoreService {
         return [incomingListener, outgoingListener]
     }
 
+    // MARK: - Moderasyon (şikayet / engelleme)
+
+    func reportUser(reporterEmail: String, reportedEmail: String, reportedName: String, reason: String, detail: String) async throws {
+        guard isConfigured else { throw FirestoreServiceError.notConfigured }
+        let data: [String: Any] = [
+            FirestorePaths.ReportField.reporterEmail: cleanEmail(reporterEmail),
+            FirestorePaths.ReportField.reportedEmail: cleanEmail(reportedEmail),
+            FirestorePaths.ReportField.reportedName: reportedName,
+            FirestorePaths.ReportField.reason: reason,
+            FirestorePaths.ReportField.detail: detail,
+            FirestorePaths.ReportField.createdAt: FieldValue.serverTimestamp()
+        ]
+        try await db.collection(FirestorePaths.Collection.reports).addDocument(data: data)
+    }
+
+    func setBlockedEmails(email: String, blocked: [String]) async {
+        guard isConfigured else { return }
+        let emailId = cleanEmail(email)
+        guard !emailId.isEmpty else { return }
+        try? await db.collection(FirestorePaths.Collection.users).document(emailId)
+            .setData([FirestorePaths.UserField.blockedEmails: blocked.map { cleanEmail($0) }], merge: true)
+    }
+
     // MARK: - Teams
 
     func createTeam(_ t: Team) async throws {

@@ -24,7 +24,10 @@ object AdMobInterstitialManager {
     @Volatile var cooldownMs = 120_000L
     @Volatile var startupGraceMs = 60_000L
 
+    private const val MAX_AD_AGE_MS = 55 * 60 * 1000L
+
     private var lastShownAt = 0L
+    private var loadedAt = 0L
     private val processStart = System.currentTimeMillis()
     private var interstitialAd: InterstitialAd? = null
     private var isLoading = false
@@ -46,6 +49,7 @@ object AdMobInterstitialManager {
 
                 override fun onAdLoaded(ad: InterstitialAd) {
                     interstitialAd = ad
+                    loadedAt = System.currentTimeMillis()
                     isLoading = false
                 }
             }
@@ -87,7 +91,9 @@ object AdMobInterstitialManager {
         }
 
         val ad = interstitialAd
-        if (ad == null) {
+        if (ad == null || System.currentTimeMillis() - loadedAt >= MAX_AD_AGE_MS) {
+            interstitialAd = null
+            loadedAt = 0L
             loadAd(activity)
             onDone()
             return
@@ -97,6 +103,7 @@ object AdMobInterstitialManager {
             override fun onAdDismissedFullScreenContent() {
                 isShowing = false
                 interstitialAd = null
+                loadedAt = 0L
                 loadAd(activity)
                 onDone()
             }
@@ -105,6 +112,7 @@ object AdMobInterstitialManager {
                 android.util.Log.e("FocusPathAds", "Interstitial failed to show: ${adError.code} ${adError.message}")
                 isShowing = false
                 interstitialAd = null
+                loadedAt = 0L
                 loadAd(activity)
                 onDone()
             }

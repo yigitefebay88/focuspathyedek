@@ -45,3 +45,6 @@ app/release/
 focuspathios/
 .secrets/
 keystore.properties
+
+# iOS dağıtım çıktıları
+ios/AppStore/build/

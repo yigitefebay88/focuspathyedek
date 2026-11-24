@@ -1,6 +1,8 @@
 import Foundation
 import UIKit
 import GoogleMobileAds
+import UserMessagingPlatform
+import AppTrackingTransparency
 import FirebaseFirestore
 
 @MainActor
@@ -19,6 +21,8 @@ final class AdsManager: NSObject, ObservableObject {
     }
 
     private(set) var enabled = true
+    /// UMP rıza durumu. false ise reklam isteği gönderilmez.
+    private(set) var canRequestAds = true
     private(set) var cooldown: TimeInterval = 180
     private(set) var tabSwitchEvery = 6
     private(set) var startupGrace: TimeInterval = 60
@@ -37,12 +41,62 @@ final class AdsManager: NSObject, ObservableObject {
     }
 
     func start() {
-        MobileAds.shared.start { _ in
-            Task { @MainActor in
-                AdsManager.shared.loadAd()
+        loadConfig()
+        requestConsent { [weak self] in
+            self?.requestTrackingAuthorization {
+                MobileAds.shared.start { _ in
+                    Task { @MainActor in
+                        AdsManager.shared.loadAd()
+                    }
+                }
             }
         }
-        loadConfig()
+    }
+
+    // MARK: - Gizlilik akışı (UMP rıza formu + ATT)
+
+    /// Google UMP ile GDPR/AB rızasını toplar, gerekiyorsa formu gösterir.
+    private func requestConsent(completion: @escaping () -> Void) {
+        let parameters = RequestParameters()
+        parameters.isTaggedForUnderAgeOfConsent = false
+
+        ConsentInformation.shared.requestConsentInfoUpdate(with: parameters) { [weak self] error in
+            guard error == nil else {
+                // Bilgi güncellenemezse reklam isteğine devam etme, kişiselleştirilmemiş olarak sürdür.
+                Task { @MainActor in self?.canRequestAds = false }
+                completion()
+                return
+            }
+
+            Task { @MainActor in
+                self?.canRequestAds = ConsentInformation.shared.canRequestAds
+            }
+
+            ConsentForm.loadAndPresentIfRequired(from: Self.topViewController()) { _ in
+                Task { @MainActor in
+                    self?.canRequestAds = ConsentInformation.shared.canRequestAds
+                }
+                completion()
+            }
+        }
+    }
+
+    /// iOS 14+ için IDFA iznini ister. Sistem izni zaten verildiyse tekrar sorulmaz.
+    private func requestTrackingAuthorization(completion: @escaping () -> Void) {
+        guard #available(iOS 14, *) else {
+            completion()
+            return
+        }
+        guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else {
+            completion()
+            return
+        }
+        // ATT istemi uygulama ön planda ve aktifken gösterilebilir.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            ATTrackingManager.requestTrackingAuthorization { _ in
+                DispatchQueue.main.async { completion() }
+            }
+        }
     }
 
     func loadConfig() {
@@ -67,7 +121,7 @@ final class AdsManager: NSObject, ObservableObject {
     }
 
     func loadAd() {
-        guard interstitial == nil, !isLoading else { return }
+        guard canRequestAds, interstitial == nil, !isLoading else { return }
         isLoading = true
         InterstitialAd.load(with: adUnitID, request: Request()) { [weak self] ad, _ in
             Task { @MainActor in

@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import com.focuspath.app.ui.components.AdMobBanner
 import com.focuspath.app.ui.components.AdMobNativeCard
+import com.focuspath.app.ui.screens.task.FocusRobot
+import com.focuspath.app.ui.screens.task.SessionSprout
 
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -574,9 +576,11 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                 val bannerAllowed = !vm.isPremium.value &&
                     selectedTab != 6 &&
                     !(selectedTab == 3 && vm.isFocusActive.value)
-                if (bannerAllowed) {
-                    AdMobBanner(placement = "bottom_bar", screenName = bannerScreen)
-                }
+                AdMobBanner(
+                    placement = "bottom_bar",
+                    screenName = bannerScreen,
+                    visible = bannerAllowed
+                )
                 NavigationBar {
                     val tabs = listOf(
                         Triple(0, Icons.Default.Home, lang["home"] ?: ""),
@@ -2405,7 +2409,7 @@ private fun TaskTabFull(
                     placement = "task_list",
                     screenName = "tasks",
                     accentColor = MaterialTheme.colorScheme.primary,
-                    cardIndex = index
+                    cardIndex = index / 8
                 )
             }
         }
@@ -2798,6 +2802,88 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
                     }
                 }
             };
+
+            val growthProgress = if (isPomodoroMode) {
+                if (pomodoroTotalMillis > 0L) (1f - timeLeft.toFloat() / pomodoroTotalMillis.toFloat()).coerceIn(0f, 1f) else 0f
+            } else {
+                ((timeElapsed % 3600000L).toFloat() / 3600000f).coerceIn(0f, 1f)
+            }
+            var prevRunning by remember { mutableStateOf(timerRunning) }
+            var celebrating by remember { mutableStateOf(false) }
+            var lastProgress by remember { mutableStateOf(0f) }
+            val wiltAnim = remember { Animatable(0f) }
+
+            LaunchedEffect(growthProgress) { lastProgress = growthProgress }
+            LaunchedEffect(timerRunning) {
+                if (prevRunning && !timerRunning) {
+                    if (lastProgress > 0.98f) {
+                        celebrating = true
+                        wiltAnim.snapTo(0f)
+                        delay(2600)
+                        celebrating = false
+                    } else {
+                        wiltAnim.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+                        delay(450)
+                        wiltAnim.animateTo(0f, tween(500, easing = FastOutSlowInEasing))
+                    }
+                }
+                prevRunning = timerRunning
+            }
+
+            val sessionMins = (pomodoroTotalMillis / 60000L).toInt()
+            val rewardUnits = (sessionMins / 5).coerceAtLeast(2)
+            val rewardXp = rewardUnits * 2
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    SessionSprout(
+                        progress = growthProgress,
+                        running = timerRunning,
+                        accent = MaterialTheme.colorScheme.primary,
+                        size = 88.dp,
+                        wilt = wiltAnim.value
+                    )
+                    Text(
+                        text = com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Odak Filizi", "Focus Sprout"),
+                        fontSize = 9.sp,
+                        color = Color.Gray,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    FocusRobot(
+                        running = timerRunning,
+                        progress = growthProgress,
+                        accent = MaterialTheme.colorScheme.primary,
+                        size = 76.dp,
+                        celebrating = celebrating
+                    )
+                    Text(
+                        text = "Path Bot",
+                        fontSize = 9.sp,
+                        color = Color.Gray,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (isPomodoroMode && sessionMins > 0) {
+                Text(
+                    text = com.focuspath.app.util.AppLanguage.tt(
+                        vm.languageCode.value,
+                        "$sessionMins dk → +$rewardXp XP • +$rewardXp 🪙",
+                        "$sessionMins min → +$rewardXp XP • +$rewardXp 🪙"
+                    ),
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
 
@@ -4143,7 +4229,36 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                                     Text(emoji, fontSize = 24.sp)
                                 }
                             } else if (id == "plant_1") {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) { Box(modifier = Modifier.size(24.dp, 8.dp).background(Color.Black.copy(alpha = 0.2f), CircleShape)); Text(emoji, fontSize = 24.sp, modifier = Modifier.offset(y = (-20).dp)) }
+                                val watered = vm.plantWateredPulse.value
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (watered) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(46.dp)
+                                                    .background(
+                                                        Brush.radialGradient(
+                                                            listOf(
+                                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                                                                Color.Transparent
+                                                            )
+                                                        ),
+                                                        CircleShape
+                                                    )
+                                            )
+                                        }
+                                        Box(modifier = Modifier.size(24.dp, 8.dp).background(Color.Black.copy(alpha = 0.2f), CircleShape))
+                                        Text(emoji, fontSize = 24.sp, modifier = Modifier.offset(y = (-20).dp))
+                                    }
+                                    if (watered) {
+                                        Text(
+                                            text = com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Sulandı 💧", "Watered 💧"),
+                                            fontSize = 8.sp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             } else {
                                 // Diğer eşyalar için yer gölgesi
                                 Box(modifier = Modifier.size(24.dp, 8.dp).offset(y = 12.dp).background(Color.Black.copy(0.2f), CircleShape))

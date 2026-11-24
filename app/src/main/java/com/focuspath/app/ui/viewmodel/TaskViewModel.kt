@@ -161,6 +161,7 @@ class TaskViewModel @Inject constructor(
     val userCoins = mutableStateOf(prefs.getInt("user_coins", 0))
     val lifetimeCoins = mutableStateOf(prefs.getInt("lifetime_coins", 0))
     val officeLevel = mutableStateOf(prefs.getInt("office_level", 1))
+    val plantWateredPulse = mutableStateOf(false)
     val dailyFocusMinutes = mutableIntStateOf(prefs.getInt("DAILY_FOCUS_CURRENT", 0))
     val totalFocusMinutesCloud = mutableIntStateOf(prefs.getInt("total_focus_minutes_cloud", 0))
     val isFocusActive = mutableStateOf(false)
@@ -789,11 +790,13 @@ class TaskViewModel @Inject constructor(
             updateTodayHistory(sessionsComp = 1)
             
             if (isPomodoroMode.value) {
-                addXp(10)
-                addCoins(10)
-                completeOnboardingTask("first_focus")
-
                 val totalMins = (pomodoroTotalMillis.longValue / 60000).toInt()
+                val rewardUnits = (totalMins / 5).coerceAtLeast(2)
+                addXp(rewardUnits * 2)
+                addCoins(rewardUnits * 2)
+                completeOnboardingTask("first_focus")
+                pulsePlantWatered()
+
                 if (totalMins >= 20 || (0..100).random() < totalMins * 4) {
                     generateMysteryBox()
                 } else {
@@ -2805,6 +2808,14 @@ class TaskViewModel @Inject constructor(
     fun setPriorityFilter(priority: Int) { _priorityFilter.value = priority }
     fun clearCompletedTasks() { viewModelScope.launch(Dispatchers.IO) { val completed = taskDao.getAllTasksOnce().filter { it.isCompleted } ; taskDao.deleteCompletedTasks() ; completed.forEach { deleteTaskFromFirestore(it.id) } ; deleteTasksFromBackend(completed.map { it.id }) } }
     fun addCoins(amount: Int) { userCoins.value += amount ; if (amount > 0) { lifetimeCoins.value += amount ; prefs.edit().putInt("lifetime_coins", lifetimeCoins.value).apply() } ; prefs.edit().putInt("user_coins", userCoins.value).apply() ; syncProfileToFirestore() }
+    fun pulsePlantWatered() {
+        viewModelScope.launch(Dispatchers.Main) {
+            plantWateredPulse.value = true
+            delay(3200)
+            plantWateredPulse.value = false
+        }
+    }
+
     fun upgradeOffice() { val cost = officeLevel.value * 500 ; if (userCoins.value >= cost) { addCoins(-cost) ; officeLevel.value += 1 ; prefs.edit().putInt("office_level", officeLevel.value).apply() ; syncProfileToFirestore() ; initializeWorkers() } }
     fun setHapticEnabled(enabled: Boolean) { isHapticEnabled.value = enabled ; prefs.edit().putBoolean("is_haptic_enabled", enabled).apply() }
     fun setThemeColor(index: Int) { themeColorIndex.value = index ; prefs.edit().putInt("theme_color_index", index).apply() }

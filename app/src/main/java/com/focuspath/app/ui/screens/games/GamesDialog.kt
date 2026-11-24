@@ -288,7 +288,7 @@ fun GameSelectionMenu(
                     placement = "game_menu",
                     screenName = "games",
                     accentColor = MaterialTheme.colorScheme.primary,
-                    cardIndex = index
+                    cardIndex = index / 6
                 )
             }
         }

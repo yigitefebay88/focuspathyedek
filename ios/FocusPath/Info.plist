@@ -17,11 +17,11 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.2.5</string>
 	<key>CFBundleVersion</key>
-	<string>401</string>
+	<string>403</string>
 	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
 	<false/>
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-7737712979922293~2914958394</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
@@ -34,6 +34,8 @@
 	<string>Kitap içe aktarımı ve profil fotoğrafı için fotoğraf galerisine erişim gerekiyor.</string>
 	<key>NSUserNotificationsUsageDescription</key>
 	<string>Görev hatırlatıcıları ve odak seansı bildirimleri için izin gerekiyor.</string>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Reklamların ilgi alanlarına göre gösterilmesi için izin gerekiyor. İzin vermezsen reklamlar kişiselleştirilmez.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

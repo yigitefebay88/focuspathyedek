@@ -230,7 +230,7 @@ struct FriendsView: View {
     private var friendsList: some View {
         ScrollView {
             LazyVStack(spacing: 8) {
-                ForEach(appVM.friendsList) { friend in
+                ForEach(appVM.friendsList.filter { !appVM.isBlocked($0.email) }) { friend in
                     friendRow(friend)
                 }
             }
@@ -350,6 +350,19 @@ struct DirectChatView: View {
     @Environment(\.dismiss) var dismiss
     let friend: LeaderboardUser
     @State private var chatInput = ""
+    @State private var showReportSheet = false
+    @State private var showBlockAlert = false
+    @State private var reportReason = "Taciz veya zorbalık"
+    @State private var reportDetail = ""
+    @State private var toast = ""
+
+    private let reportReasons = [
+        "Taciz veya zorbalık",
+        "Spam veya istenmeyen mesaj",
+        "Nefret söylemi",
+        "Uygunsuz içerik",
+        "Diğer"
+    ]
 
     private var messages: [DirectMessage] {
         let myEmail = appVM.userEmail.lowercased()
@@ -373,6 +386,23 @@ struct DirectChatView: View {
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(Color.terminalGreen)
                     Spacer()
+                    Menu {
+                        Button {
+                            showReportSheet = true
+                        } label: {
+                            Label("Şikayet Et", systemImage: "exclamationmark.bubble")
+                        }
+                        Button(role: .destructive) {
+                            showBlockAlert = true
+                        } label: {
+                            Label("Engelle", systemImage: "hand.raised.slash")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(.gray)
+                            .frame(width: 32, height: 32)
+                    }
                     Button {
                         dismiss()
                     } label: {
@@ -425,6 +455,81 @@ struct DirectChatView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if !toast.isEmpty {
+                Text(toast)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Color.terminalGreen)
+                    .cornerRadius(12)
+                    .padding(.bottom, 90)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: toast)
+        .sheet(isPresented: $showReportSheet) {
+            reportSheet
+        }
+        .alert("\(friend.name) engellensin mi?", isPresented: $showBlockAlert) {
+            Button("İptal", role: .cancel) {}
+            Button("Engelle", role: .destructive) {
+                appVM.blockUser(email: friend.email)
+                dismiss()
+            }
+        } message: {
+            Text("Engellediğin kullanıcı sana mesaj gönderemez ve mesajları sana gösterilmez. Engeli Ayarlar > Engellenenler bölümünden kaldırabilirsin.")
+        }
+    }
+
+    private var reportSheet: some View {
+        NavigationStack {
+            Form {
+                Section("Şikayet nedeni") {
+                    Picker("Neden", selection: $reportReason) {
+                        ForEach(reportReasons, id: \.self) { reason in
+                            Text(reason).tag(reason)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                }
+                Section("Ayrıntı (isteğe bağlı)") {
+                    TextField("Ne olduğunu kısaca yaz", text: $reportDetail, axis: .vertical)
+                        .lineLimit(3...6)
+                }
+                Section {
+                    Text("Şikayetin moderasyon ekibine iletilir. Şikayet edilen kullanıcı bilgilendirilmez.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .navigationTitle("Şikayet Et")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("İptal") { showReportSheet = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Gönder") {
+                        appVM.reportUser(
+                            email: friend.email,
+                            name: friend.name,
+                            reason: reportReason,
+                            detail: reportDetail.trimmingCharacters(in: .whitespacesAndNewlines)
+                        )
+                        showReportSheet = false
+                        reportDetail = ""
+                        toast = "Şikayetin iletildi"
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .seconds(2))
+                            if toast == "Şikayetin iletildi" { toast = "" }
+                        }
+                    }
+                }
             }
         }
     }

@@ -28,6 +28,9 @@ final class AppViewModel: ObservableObject {
     @Published var userTeam: Team? = nil
     @Published var teamMembers: [LeaderboardUser] = []
     @Published var directMessages: [DirectMessage] = []
+    @Published var blockedEmails: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "blocked_emails") ?? []) {
+        didSet { UserDefaults.standard.set(Array(blockedEmails), forKey: "blocked_emails") }
+    }
     @Published var friendsList: [LeaderboardUser] = []
     @Published var cloudFriendRequests: [LeaderboardUser] = []
     @Published var friendSearchStatus: String = ""

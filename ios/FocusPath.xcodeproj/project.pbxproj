@@ -12,6 +12,7 @@
 		0550996CA4879D1EDE943B24 /* AppViewModel+Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59BBD2BA52091A39781ECF20 /* AppViewModel+Library.swift */; };
 		06E14A82ABF8DEB361E90F5C /* AppStrings.json in Resources */ = {isa = PBXBuildFile; fileRef = 19133EC3D6102024402EDD3C /* AppStrings.json */; };
 		AA11BB22CC33DD44EE55FF66 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE55FF67 /* PrivacyInfo.xcprivacy */; };
+		CC11DD22EE33FF44AA55BB66 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = CC11DD22EE33FF44AA55BB67 /* GoogleUserMessagingPlatform */; };
 		BB11CC22DD33EE44FF55AA66 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB11CC22DD33EE44FF55AA67 /* GoogleService-Info.plist */; };
 		0704EA62251863F6CBA3B4B2 /* AdsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D12A7B87BAD9C35A63A7F13 /* AdsManager.swift */; };
 		098872FAC46B6320E026B36C /* LanguagePickerMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FC836D6A771343E5CDFBBED /* LanguagePickerMenu.swift */; };
@@ -201,6 +202,7 @@
 				4E118CA89FBDFED197547C59 /* SwiftSoup in Frameworks */,
 				538801FAFBBB1B6318776790 /* Lottie in Frameworks */,
 				844FF3BD7B62E7DC628A37ED /* GoogleMobileAds in Frameworks */,
+				CC11DD22EE33FF44AA55BB66 /* GoogleUserMessagingPlatform in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -484,6 +486,7 @@
 				1C9C131BDBDB5C84E103EA8D /* SwiftSoup */,
 				3F5EFBB3069950C4422CA1B2 /* Lottie */,
 				4D51C2C69108E06138841930 /* GoogleMobileAds */,
+				CC11DD22EE33FF44AA55BB67 /* GoogleUserMessagingPlatform */,
 			);
 			productName = FocusPath;
 			productReference = C1F949C598C7CA65CFDF7146 /* FocusPath.app */;
@@ -921,6 +924,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = EFE47D415BF7858B34A8C4A9 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
 			productName = GoogleMobileAds;
+		};
+		CC11DD22EE33FF44AA55BB67 /* GoogleUserMessagingPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EFE47D415BF7858B34A8C4A9 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleUserMessagingPlatform;
 		};
 		6CEB6420E2CE488FB7E9E7DF /* FirebaseFirestore */ = {
 			isa = XCSwiftPackageProductDependency;

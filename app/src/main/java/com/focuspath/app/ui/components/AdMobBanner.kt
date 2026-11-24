@@ -33,7 +33,8 @@ private val bannerAdUnitId: String
 fun AdMobBanner(
     modifier: Modifier = Modifier,
     placement: String = "bottom_bar",
-    screenName: String = "unknown"
+    screenName: String = "unknown",
+    visible: Boolean = true
 ) {
     var ready by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -43,7 +44,7 @@ fun AdMobBanner(
         }
     }
 
-    Box(modifier = modifier.fillMaxWidth().height(50.dp)) {
+    Box(modifier = modifier.fillMaxWidth().height(if (visible) 50.dp else 0.dp)) {
         if (ready) {
             BannerAdView(placement = placement, screenName = screenName)
         }

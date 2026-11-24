@@ -195,8 +195,38 @@ extension AppViewModel {
         Task { try? await firestoreService.sendMessage(message) }
     }
 
-    func startSocialListeners() {
-        loadLocalFriends()
+    // MARK: - Engelleme ve şikayet
+
+    func isBlocked(_ email: String) -> Bool {
+        blockedEmails.contains(email.lowercased())
+    }
+
+    func blockUser(email: String) {
+        let key = email.lowercased()
+        guard !key.isEmpty else { return }
+        blockedEmails.insert(key)
+        directMessages.removeAll { $0.from.lowercased() == key || $0.to.lowercased() == key }
+        Task { await firestoreService.setBlockedEmails(email: userEmail, blocked: Array(blockedEmails)) }
+    }
+
+    func unblockUser(email: String) {
+        blockedEmails.remove(email.lowercased())
+        Task { await firestoreService.setBlockedEmails(email: userEmail, blocked: Array(blockedEmails)) }
+    }
+
+    func reportUser(email: String, name: String, reason: String, detail: String) {
+        Task {
+            try? await firestoreService.reportUser(
+                reporterEmail: userEmail,
+                reportedEmail: email,
+                reportedName: name,
+                reason: reason,
+                detail: detail
+            )
+        }
+    }
+
+    func startSocialListeners() {        loadLocalFriends()
 
         listeners["social_friends"]?.remove()
         listeners["social_requests"]?.remove()
@@ -237,9 +267,13 @@ extension AppViewModel {
     }
 
     private func handleIncomingMessages(_ messages: [DirectMessage]) {
-        directMessages = messages
         let myEmail = userEmail.lowercased()
-        for message in messages where message.to.lowercased() == myEmail {
+        let visible = messages.filter { message in
+            let other = message.from.lowercased() == myEmail ? message.to.lowercased() : message.from.lowercased()
+            return !blockedEmails.contains(other)
+        }
+        directMessages = visible
+        for message in visible where message.to.lowercased() == myEmail {
             if socialSeenMessageIds.contains(message.id) { continue }
             socialSeenMessageIds.insert(message.id)
             if nowMs() - message.timestamp < 10000 {
