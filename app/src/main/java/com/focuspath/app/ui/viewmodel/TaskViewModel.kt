@@ -2405,11 +2405,27 @@ class TaskViewModel @Inject constructor(
             if (team != null) {
                 completeOnboardingTask("join_team")
                 teamMembersListener?.remove()
-                if (team.memberEmails.isNotEmpty()) {
-                    teamMembersListener = firestore.collection("leaderboard").whereIn("email", team.memberEmails).addSnapshotListener { lbSnapshot, _ ->
-                        val members = lbSnapshot?.documents?.mapNotNull { doc -> doc.toObject(LeaderboardUser::class.java)?.copy(uid = doc.id) } ?: emptyList()
-                        teamMembers.clear() ; teamMembers.addAll(members)
+                val emails = team.memberEmails.map { it.trim().lowercase() }.distinct()
+                if (emails.isNotEmpty()) {
+                    val chunks = emails.chunked(30)
+                    val chunkResults = arrayOfNulls<List<LeaderboardUser>>(chunks.size)
+                    val registrations = chunks.mapIndexed { idx, chunk ->
+                        firestore.collection("leaderboard").whereIn("email", chunk).addSnapshotListener { lbSnapshot, err ->
+                            if (err != null) android.util.Log.w("FocusPathTeam", "Team members query failed: ${err.message}")
+                            if (lbSnapshot != null) {
+                                chunkResults[idx] = lbSnapshot.documents.mapNotNull { doc -> doc.toObject(LeaderboardUser::class.java)?.copy(uid = doc.id) }
+                            }
+                            val found = chunkResults.filterNotNull().flatten()
+                                .groupBy { it.email.lowercase() }
+                                .map { (_, list) -> list.maxByOrNull { it.timestamp }!! }
+                            val foundEmails = found.map { it.email.lowercase() }.toSet()
+                            val missing = emails.filter { it !in foundEmails }.map { mail ->
+                                LeaderboardUser(uid = mail, name = mail.substringBefore("@"), email = mail)
+                            }
+                            teamMembers.clear() ; teamMembers.addAll(found + missing)
+                        }
                     }
+                    teamMembersListener = com.google.firebase.firestore.ListenerRegistration { registrations.forEach { it.remove() } }
                 }
             }
         }
