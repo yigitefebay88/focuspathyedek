@@ -1090,7 +1090,10 @@ fun TeamManagementDialog(
                                             if (teamNameInput.isNotBlank()) {
                                                 vm.createTeam(
                                                     teamNameInput,
-                                                    onSuccess = { Toast.makeText(context, "Takım başarıyla oluşturuldu!", Toast.LENGTH_SHORT).show() },
+                                                    onSuccess = {
+                                                        teamNameInput = ""
+                                                        Toast.makeText(context, "Takım başarıyla oluşturuldu!", Toast.LENGTH_SHORT).show()
+                                                    },
                                                     onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                                                 )
                                             }
@@ -1123,7 +1126,7 @@ fun TeamManagementDialog(
                                     Spacer(Modifier.height(12.dp))
                                     OutlinedTextField(
                                         value = joinCodeInput,
-                                        onValueChange = { if (it.length <= 6) joinCodeInput = it.uppercase() },
+                                        onValueChange = { joinCodeInput = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(6) },
                                         placeholder = { Text("######", color = Color.Gray) },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
@@ -1139,12 +1142,22 @@ fun TeamManagementDialog(
                                     Spacer(Modifier.height(12.dp))
                                     Button(
                                         onClick = {
-                                            if (joinCodeInput.length == 6) {
+                                            val cleanCode = joinCodeInput.trim().uppercase()
+                                            if (cleanCode.length == 6) {
                                                 vm.joinTeam(
-                                                    joinCodeInput,
-                                                    onSuccess = { Toast.makeText(context, "Takıma katıldınız!", Toast.LENGTH_SHORT).show() },
+                                                    cleanCode,
+                                                    onSuccess = {
+                                                        joinCodeInput = ""
+                                                        Toast.makeText(context, "Takıma katıldınız!", Toast.LENGTH_SHORT).show()
+                                                    },
                                                     onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                                                 )
+                                            } else {
+                                                Toast.makeText(
+                                                    context,
+                                                    if (isEnglish) "Enter the 6-character team code." else "Lütfen 6 haneli takım kodunu girin.",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
                                             }
                                         },
                                         modifier = Modifier.fillMaxWidth(),
@@ -1272,8 +1285,8 @@ fun TeamManagementDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    items(teamMembers) { member ->
-                                        val isMvp = teamMembers.maxByOrNull { it.score }?.email == member.email && member.score > 0
+                                    items(teamMembers, key = { "${it.email.lowercase()}_${it.uid}" }) { member ->
+                                        val isMvp = teamMembers.maxByOrNull { it.score }?.email?.equals(member.email, ignoreCase = true) == true && member.score > 0
                                         Surface(
                                             color = Color.White.copy(alpha = 0.05f),
                                             shape = RoundedCornerShape(12.dp),

@@ -13,6 +13,8 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialResponse
 import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.focuspath.app.data.model.Team
+import com.focuspath.shared.model.LeaderboardUser
 import com.google.firebase.auth.AuthResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -160,5 +162,37 @@ class TaskViewModelTest {
         viewModel.toggleTheme()
         
         assertEquals(!initialMode, viewModel.isDarkMode.value)
+    }
+
+    @Test
+    fun `logoutGoogle clears team state`() {
+        viewModel.userTeam.value = Team(id = "team-1", name = "Alpha", inviteCode = "ABC123", memberEmails = listOf("a@test.com", "b@test.com"))
+        viewModel.teamMembers.addAll(
+            listOf(
+                LeaderboardUser(uid = "1", name = "A", email = "a@test.com", score = 100),
+                LeaderboardUser(uid = "2", name = "B", email = "b@test.com", score = 200)
+            )
+        )
+
+        viewModel.logoutGoogle(context)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(null, viewModel.userTeam.value)
+        assertTrue(viewModel.teamMembers.isEmpty())
+    }
+
+    @Test
+    fun `isTeamSynergyActive matches emails case-insensitively`() {
+        viewModel.userTeam.value = Team(id = "team-1", name = "Alpha", inviteCode = "ABC123", memberEmails = listOf("Me@Test.com", "Peer@Test.com"))
+        viewModel.userEmail.value = "me@test.com"
+        viewModel.isFocusActive.value = true
+        viewModel.teamMembers.addAll(
+            listOf(
+                LeaderboardUser(uid = "1", name = "Me", email = "Me@Test.com", isFocusing = true),
+                LeaderboardUser(uid = "2", name = "Peer", email = "Peer@Test.com", isFocusing = true)
+            )
+        )
+
+        assertTrue(viewModel.isTeamSynergyActive.value)
     }
 }

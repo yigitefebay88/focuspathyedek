@@ -252,6 +252,7 @@ class TaskViewModel @Inject constructor(
     val isTeamOfisMode = mutableStateOf(prefs.getBoolean("is_team_office_mode", false))
     private var teamListener: com.google.firebase.firestore.ListenerRegistration? = null
     private var teamMembersListener: com.google.firebase.firestore.ListenerRegistration? = null
+    private var lastSubscribedTeamEmails: List<String> = emptyList()
 
     val showMysteryBox = mutableStateOf(false)
     val mysteryBoxReward = mutableStateOf<MysteryBoxReward?>(null)
@@ -560,8 +561,9 @@ class TaskViewModel @Inject constructor(
     
     val isTeamSynergyActive = derivedStateOf {
         val myTeamId = userTeam.value?.id
+        val myEmail = userEmail.value.trim().lowercase()
         if (myTeamId == null || !isFocusActive.value) false
-        else teamMembers.any { it.email != userEmail.value && it.isFocusing }
+        else teamMembers.any { it.email.trim().lowercase() != myEmail && it.isFocusing }
     }
 
     val isBreakingTask = mutableStateOf(false)
@@ -1684,9 +1686,21 @@ class TaskViewModel @Inject constructor(
         val activeFriends = leaderboard.value.filter { it.email != currentEmail && it.email != buddyEmail && it.isFocusing }
         val isTeamMode = isTeamOfisMode.value
         val myTeamId = userTeam.value?.id
+        val teamMemberEmails = buildSet {
+            userTeam.value?.memberEmails?.forEach { add(it.trim().lowercase()) }
+            teamMembers.forEach { add(it.email.trim().lowercase()) }
+        }.filter { it.isNotBlank() }.toSet()
+        fun isInMyTeam(email: String?, teamId: String?): Boolean {
+            if (!isTeamMode) return true
+            val clean = email?.trim()?.lowercase().orEmpty()
+            return (myTeamId != null && teamId == myTeamId) || (clean.isNotBlank() && clean in teamMemberEmails)
+        }
 
         val availableLivePeers = if (isTeamMode && myTeamId != null) {
-            livePeers.filter { lp -> !lp.isMe && lp.email != buddyEmail && leaderboard.value.find { it.email == lp.email }?.teamId == myTeamId }
+            livePeers.filter { lp ->
+                !lp.isMe && lp.email != buddyEmail &&
+                    isInMyTeam(lp.email, leaderboard.value.find { it.email.equals(lp.email, ignoreCase = true) }?.teamId)
+            }
         } else if (isTeamMode) {
             emptyList()
         } else {
@@ -1697,7 +1711,7 @@ class TaskViewModel @Inject constructor(
         if (me != null) priorityList.add(me)
         
         if (buddyUser != null) {
-            val showBuddy = !isTeamMode || buddyUser.teamId == myTeamId
+            val showBuddy = !isTeamMode || isInMyTeam(buddyUser.email, buddyUser.teamId)
             if (showBuddy) {
                 val liveBuddy = livePeers.find { it.email == buddyUser.email }
                 priorityList.add(WorkerInfo(
@@ -1721,7 +1735,7 @@ class TaskViewModel @Inject constructor(
         }
 
         activeFriends.forEach { f ->
-            if (!isTeamMode || f.teamId == myTeamId) {
+            if (!isTeamMode || isInMyTeam(f.email, f.teamId)) {
                 val liveData = livePeers.find { it.email == f.email }
                 priorityList.add(WorkerInfo(id = "friend_${f.email}", name = f.name, photoUrl = liveData?.photoUrl ?: f.photoUrl, email = f.email, deskId = "", isFocusing = true, currentAction = WorkerAction.WORKING, isFriend = true, isLiveUser = true, latestEmoji = liveData?.latestEmoji ?: f.latestEmoji, emojiTime = if (liveData != null) liveData.emojiTime else f.emojiTime))
             }
@@ -2289,21 +2303,49 @@ class TaskViewModel @Inject constructor(
 
     fun toggleTeamOfficeMode(enabled: Boolean) { isTeamOfisMode.value = enabled ; prefs.edit().putBoolean("is_team_office_mode", enabled).apply() ; updateWorkersWithLivePeers(workers.toList()) }
 
+    private suspend fun ensureFirebaseUserForTeam(): com.google.firebase.auth.FirebaseUser? {
+        firebaseAuth.currentUser?.let { return it }
+        return try {
+            firebaseAuth.signInAnonymously().await().user
+        } catch (e: Exception) {
+            android.util.Log.w("FocusPathTeam", "Anonymous auth for team failed: ${e.message}")
+            null
+        }
+    }
+
+    private fun resolveTeamMemberEmail(user: com.google.firebase.auth.FirebaseUser?): String {
+        return user?.email?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+            ?: userEmail.value.trim().lowercase().takeIf { it.isNotBlank() }
+            ?: user?.uid?.let { "guest_${it.take(8)}@focuspath.app" }
+            ?: "local_user@focuspath.local"
+    }
+
+    private fun clearTeamState() {
+        teamListener?.remove()
+        teamListener = null
+        teamMembersListener?.remove()
+        teamMembersListener = null
+        lastSubscribedTeamEmails = emptyList()
+        userTeam.value = null
+        teamMembers.clear()
+    }
+
     fun createTeam(teamName: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
-        val user = firebaseAuth.currentUser
-        val email = user?.email?.lowercase() ?: "local_user@focuspath.local"
+        val cleanName = teamName.trim()
+        if (cleanName.isBlank()) return
         isTeamLoading.value = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                val user = ensureFirebaseUserForTeam()
+                val email = resolveTeamMemberEmail(user)
                 val teamId = UUID.randomUUID().toString()
                 val inviteCode = (1..6).map { (('A'..'Z') + ('0'..'9')).random() }.joinToString("")
-                val newTeam = Team(id = teamId, name = teamName, inviteCode = inviteCode, creatorUid = user?.uid ?: "local_uid", memberEmails = listOf(email))
+                val newTeam = Team(id = teamId, name = cleanName, inviteCode = inviteCode, creatorUid = user?.uid ?: "local_uid", memberEmails = listOf(email))
                 
                 if (user != null) {
                     firestore.collection("teams").document(teamId).set(newTeam).await()
-                    val updateMap = mapOf("teamId" to teamId)
-                    firestore.collection("users").document(user.uid).set(updateMap, com.google.firebase.firestore.SetOptions.merge()).await()
-                    if (user.email != null) firestore.collection("users").document(user.email!!.lowercase()).set(updateMap, com.google.firebase.firestore.SetOptions.merge()).await()
+                    firestore.collection("users").document(user.uid).set(mapOf("teamId" to teamId, "uid" to user.uid), com.google.firebase.firestore.SetOptions.merge()).await()
+                    if (user.email != null) firestore.collection("users").document(user.email!!.lowercase()).set(mapOf("teamId" to teamId), com.google.firebase.firestore.SetOptions.merge()).await()
                 } else {
                     val teamJson = Gson().toJson(newTeam)
                     prefs.edit().putString("local_team_data", teamJson).putString("local_team_id", teamId).apply()
@@ -2311,7 +2353,11 @@ class TaskViewModel @Inject constructor(
 
                 withContext(Dispatchers.Main) { 
                     isTeamLoading.value = false 
-                    if (user != null) fetchUserTeam() else {
+                    if (user != null) {
+                        userTeam.value = newTeam
+                        listenToTeam(teamId)
+                        syncXpToFirestore()
+                    } else {
                         userTeam.value = newTeam
                         teamMembers.clear()
                         teamMembers.add(LeaderboardUser(uid = "me", name = userName.value, email = email, score = userXp.value.toLong()))
@@ -2324,36 +2370,39 @@ class TaskViewModel @Inject constructor(
     }
 
     fun joinTeam(inviteCode: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
-        val user = firebaseAuth.currentUser
-        val email = user?.email?.lowercase() ?: "local_user@focuspath.local"
+        val cleanCode = inviteCode.trim().uppercase()
         isTeamLoading.value = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                if (user != null) {
-                    val teamSnapshot = firestore.collection("teams").whereEqualTo("inviteCode", inviteCode.trim().uppercase()).get().await()
-                    if (teamSnapshot.isEmpty) throw Exception("Invalid code")
-                    val teamDoc = teamSnapshot.documents[0]
-                    val team = teamDoc.toObject(Team::class.java) ?: throw Exception("Error")
-                    if (team.memberEmails.contains(email)) throw Exception("Already in team")
-                    val updatedMembers = team.memberEmails.toMutableList().apply { add(email) }
-                    firestore.collection("teams").document(team.id).update("memberEmails", updatedMembers).await()
-                    val updateMap = mapOf("teamId" to team.id)
-                    firestore.collection("users").document(user.uid).set(updateMap, com.google.firebase.firestore.SetOptions.merge()).await()
-                    if (user.email != null) firestore.collection("users").document(user.email!!.lowercase()).set(updateMap, com.google.firebase.firestore.SetOptions.merge()).await()
-                    withContext(Dispatchers.Main) { isTeamLoading.value = false ; fetchUserTeam() ; onSuccess() ; completeOnboardingTask("join_team") }
-                } else {
-                    // Local Mode: Just simulate joining if the code is correct-looking
-                    if (inviteCode.length != 6) throw Exception("Invalid code")
-                    val simulatedTeam = Team(id = "local_join", name = "Local HQ", inviteCode = inviteCode, memberEmails = listOf(email))
-                    prefs.edit().putString("local_team_data", Gson().toJson(simulatedTeam)).apply()
-                    withContext(Dispatchers.Main) {
-                        isTeamLoading.value = false
-                        userTeam.value = simulatedTeam
-                        teamMembers.clear()
-                        teamMembers.add(LeaderboardUser(uid = "me", name = userName.value, email = email, score = userXp.value.toLong()))
-                        onSuccess()
-                        completeOnboardingTask("join_team")
-                    }
+                if (cleanCode.length != 6) throw Exception(t("Geçersiz takım kodu.", "Invalid code", "Código inválido"))
+                val user = ensureFirebaseUserForTeam()
+                    ?: throw Exception(t("Takıma katılmak için internet bağlantısı veya giriş gerekiyor.", "Internet connection or sign-in required to join a team.", "Se requiere conexión o inicio de sesión."))
+                val email = resolveTeamMemberEmail(user)
+                val teamSnapshot = firestore.collection("teams").whereEqualTo("inviteCode", cleanCode).get().await()
+                if (teamSnapshot.isEmpty) throw Exception(t("Bu koda ait takım bulunamadı.", "Invalid code", "Código inválido"))
+                val teamDoc = teamSnapshot.documents[0]
+                val team = teamDoc.toObject(Team::class.java) ?: throw Exception("Error")
+                val resolvedTeamId = team.id.ifBlank { teamDoc.id }
+                val normalizedMembers = team.memberEmails.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
+                val alreadyMember = email in normalizedMembers
+                if (alreadyMember && userTeam.value?.id == resolvedTeamId) {
+                    throw Exception(t("Zaten bu takımdasın.", "Already in team", "Ya estás en este equipo"))
+                }
+                if (!alreadyMember) {
+                    firestore.collection("teams").document(resolvedTeamId)
+                        .update("memberEmails", com.google.firebase.firestore.FieldValue.arrayUnion(email))
+                        .await()
+                }
+                firestore.collection("users").document(user.uid).set(mapOf("teamId" to resolvedTeamId, "uid" to user.uid), com.google.firebase.firestore.SetOptions.merge()).await()
+                if (user.email != null) firestore.collection("users").document(user.email!!.lowercase()).set(mapOf("teamId" to resolvedTeamId), com.google.firebase.firestore.SetOptions.merge()).await()
+                val joinedTeam = team.copy(id = resolvedTeamId, memberEmails = (normalizedMembers + email).distinct())
+                withContext(Dispatchers.Main) {
+                    isTeamLoading.value = false
+                    userTeam.value = joinedTeam
+                    listenToTeam(resolvedTeamId)
+                    syncXpToFirestore()
+                    onSuccess()
+                    completeOnboardingTask("join_team")
                 }
             } catch (e: Exception) { withContext(Dispatchers.Main) { isTeamLoading.value = false ; onError(e.localizedMessage ?: "Error") } }
         }
@@ -2361,7 +2410,7 @@ class TaskViewModel @Inject constructor(
 
     fun leaveTeam(onSuccess: () -> Unit) {
         val user = firebaseAuth.currentUser
-        val email = user?.email?.lowercase() ?: "local_user@focuspath.local"
+        val email = resolveTeamMemberEmail(user)
         val currentTeamId = userTeam.value?.id ?: return
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -2370,22 +2419,22 @@ class TaskViewModel @Inject constructor(
                     if (teamDoc.exists()) {
                         val team = teamDoc.toObject(Team::class.java)
                         if (team != null) {
-                            val updatedMembers = team.memberEmails.filter { it.lowercase() != email }
+                            val updatedMembers = team.memberEmails.filter { it.trim().lowercase() != email }
                             firestore.collection("teams").document(currentTeamId).update("memberEmails", updatedMembers).await()
                         }
                     }
-                    teamListener?.remove() ; teamMembersListener?.remove()
                     val updateMap = mapOf<String, Any?>("teamId" to null)
                     firestore.collection("users").document(user.uid).set(updateMap, com.google.firebase.firestore.SetOptions.merge()).await()
                     if (user.email != null) firestore.collection("users").document(user.email!!.lowercase()).set(updateMap, com.google.firebase.firestore.SetOptions.merge()).await()
+                    firestore.collection("leaderboard").document(user.uid).set(updateMap, com.google.firebase.firestore.SetOptions.merge())
                 } else {
                     prefs.edit().remove("local_team_data").remove("local_team_id").apply()
                 }
-                withContext(Dispatchers.Main) { userTeam.value = null ; teamMembers.clear() ; onSuccess() }
+                withContext(Dispatchers.Main) { clearTeamState() ; onSuccess() }
             } catch (e: Exception) {
                 if (user == null) {
                     prefs.edit().remove("local_team_data").remove("local_team_id").apply()
-                    withContext(Dispatchers.Main) { userTeam.value = null ; teamMembers.clear() ; onSuccess() }
+                    withContext(Dispatchers.Main) { clearTeamState() ; onSuccess() }
                 }
             }
         }
@@ -2393,20 +2442,77 @@ class TaskViewModel @Inject constructor(
 
     fun fetchUserTeam() {
         val user = firebaseAuth.currentUser ?: return
-        firestore.collection("users").document(user.uid).get().addOnSuccessListener { doc -> doc.getString("teamId")?.let { listenToTeam(it) } }
+        val email = resolveTeamMemberEmail(user)
+        firestore.collection("users").document(user.uid).get().addOnSuccessListener { doc ->
+            val teamId = doc.getString("teamId")?.takeIf { it.isNotBlank() }
+            if (teamId != null) {
+                listenToTeam(teamId)
+            } else if (email.isNotBlank()) {
+                firestore.collection("users").document(email).get().addOnSuccessListener { emailDoc ->
+                    val emailTeamId = emailDoc.getString("teamId")?.takeIf { it.isNotBlank() }
+                    if (emailTeamId != null) {
+                        firestore.collection("users").document(user.uid).set(mapOf("teamId" to emailTeamId, "uid" to user.uid), com.google.firebase.firestore.SetOptions.merge())
+                        listenToTeam(emailTeamId)
+                    } else {
+                        firestore.collection("teams").whereArrayContains("memberEmails", email).limit(1).get().addOnSuccessListener { teamSnap ->
+                            val foundId = teamSnap.documents.firstOrNull()?.id?.takeIf { it.isNotBlank() }
+                            if (foundId != null) {
+                                firestore.collection("users").document(user.uid).set(mapOf("teamId" to foundId, "uid" to user.uid), com.google.firebase.firestore.SetOptions.merge())
+                                listenToTeam(foundId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun buildTeamMemberFallback(mail: String, myEmail: String): LeaderboardUser {
+        val fromLb = _leaderboard.value.find { it.email.trim().lowercase() == mail }
+        if (fromLb != null) return fromLb
+        if (mail == myEmail && myEmail.isNotBlank()) {
+            val display = if (userName.value.isNotBlank() && userName.value != "ANONYMOUS") userName.value else mail.substringBefore("@")
+            return LeaderboardUser(
+                uid = firebaseAuth.currentUser?.uid ?: mail,
+                name = display,
+                email = mail,
+                score = userXp.value.toLong(),
+                photoUrl = userPhotoUrl.value,
+                level = userLevel.value,
+                isFocusing = isFocusActive.value,
+                teamId = userTeam.value?.id
+            )
+        }
+        return LeaderboardUser(uid = mail, name = mail.substringBefore("@"), email = mail)
     }
 
     private fun listenToTeam(teamId: String) {
+        if (teamId.isBlank()) return
         teamListener?.remove()
         teamListener = firestore.collection("teams").document(teamId).addSnapshotListener { snapshot, e ->
             if (e != null) return@addSnapshotListener
-            val team = snapshot?.toObject(Team::class.java)
+            if (snapshot == null || !snapshot.exists()) {
+                clearTeamState()
+                return@addSnapshotListener
+            }
+            val parsed = snapshot.toObject(Team::class.java)
+            val team = parsed?.let { if (it.id.isBlank()) it.copy(id = teamId) else it }
             userTeam.value = team
             if (team != null) {
                 completeOnboardingTask("join_team")
-                teamMembersListener?.remove()
-                val emails = team.memberEmails.map { it.trim().lowercase() }.distinct()
-                if (emails.isNotEmpty()) {
+                val emails = team.memberEmails.map { it.trim().lowercase() }.filter { it.isNotBlank() }.distinct()
+                if (emails.isEmpty()) {
+                    teamMembersListener?.remove()
+                    teamMembersListener = null
+                    lastSubscribedTeamEmails = emptyList()
+                    teamMembers.clear()
+                } else if (emails != lastSubscribedTeamEmails || teamMembersListener == null) {
+                    lastSubscribedTeamEmails = emails
+                    teamMembersListener?.remove()
+                    val myEmail = resolveTeamMemberEmail(firebaseAuth.currentUser)
+                    teamMembers.clear()
+                    teamMembers.addAll(emails.map { buildTeamMemberFallback(it, myEmail) })
+
                     val chunks = emails.chunked(30)
                     val chunkResults = arrayOfNulls<List<LeaderboardUser>>(chunks.size)
                     val registrations = chunks.mapIndexed { idx, chunk ->
@@ -2416,13 +2522,17 @@ class TaskViewModel @Inject constructor(
                                 chunkResults[idx] = lbSnapshot.documents.mapNotNull { doc -> doc.toObject(LeaderboardUser::class.java)?.copy(uid = doc.id) }
                             }
                             val found = chunkResults.filterNotNull().flatten()
-                                .groupBy { it.email.lowercase() }
+                                .groupBy { it.email.trim().lowercase() }
                                 .map { (_, list) -> list.maxByOrNull { it.timestamp }!! }
-                            val foundEmails = found.map { it.email.lowercase() }.toSet()
+                            val foundEmails = found.map { it.email.trim().lowercase() }.toSet()
                             val missing = emails.filter { it !in foundEmails }.map { mail ->
-                                LeaderboardUser(uid = mail, name = mail.substringBefore("@"), email = mail)
+                                buildTeamMemberFallback(mail, myEmail)
                             }
-                            teamMembers.clear() ; teamMembers.addAll(found + missing)
+                            teamMembers.clear()
+                            teamMembers.addAll(found + missing)
+                            if (isTeamOfisMode.value) {
+                                updateWorkersWithLivePeers(workers.toList())
+                            }
                         }
                     }
                     teamMembersListener = com.google.firebase.firestore.ListenerRegistration { registrations.forEach { it.remove() } }
@@ -2577,6 +2687,7 @@ class TaskViewModel @Inject constructor(
                     "focusing" to isFocusing,
                     "currentTaskTitle" to (if (isFocusing) activeTask?.title ?: "" else "")
                 )
+                userTeam.value?.id?.takeIf { it.isNotBlank() }?.let { updateMap["teamId"] = it }
                 
                 firestore.collection("leaderboard").document(myUid).set(updateMap, com.google.firebase.firestore.SetOptions.merge()).await()
 
@@ -2868,6 +2979,7 @@ class TaskViewModel @Inject constructor(
                 fetchUserDataFromFirestore { loadSucceeded ->
                     if (loadSucceeded != null) syncProfileToFirestore()
                 }
+                fetchUserTeam()
                 syncXpToFirestore()
                 fetchLeaderboard()
                 startFriendRequestListener()
@@ -2901,6 +3013,7 @@ class TaskViewModel @Inject constructor(
                 }
             }
             leaderboardCleanupDoneFor = null
+            clearTeamState()
             isLoggedIn.value = false
             userEmail.value = ""
             userName.value = "ANONYMOUS"
@@ -3042,6 +3155,7 @@ class TaskViewModel @Inject constructor(
         fetchUserDataFromFirestore { loadSucceeded ->
             if (loadSucceeded != null) syncProfileToFirestore()
         }
+        fetchUserTeam()
         syncXpToFirestore()
         fetchLeaderboard()
         startFriendRequestListener()
@@ -3138,6 +3252,7 @@ class TaskViewModel @Inject constructor(
                 writeLibraryPresence()
                 fetchLeaderboard()
                 fetchUserDataFromFirestore()
+                fetchUserTeam()
             }
         }
 
@@ -3237,6 +3352,7 @@ class TaskViewModel @Inject constructor(
 
             firebaseAuth.signOut()
             leaderboardCleanupDoneFor = null
+            clearTeamState()
             isLoggedIn.value = false
             userEmail.value = ""
             userName.value = "ANONYMOUS"
@@ -3257,6 +3373,8 @@ class TaskViewModel @Inject constructor(
                 remove("saved_password")
                 remove("guest_email")
                 remove("local_mode_email")
+                remove("local_team_data")
+                remove("local_team_id")
                 putBoolean("remember_me", false)
                 putBoolean("is_local_mode", false)
             }.apply()
