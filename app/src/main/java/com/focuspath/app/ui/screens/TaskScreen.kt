@@ -3847,22 +3847,6 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                     }
                 }
 
-                // TAKIM MODU SWITCH
-                if (vm.userTeam.value != null) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 4.dp)) {
-                        Text(com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "TAKIM", "TEAM"), fontSize = 7.sp, color = if(vm.isTeamOfisMode.value) MaterialTheme.colorScheme.primary else Color.Gray)
-                        Switch(
-                            checked = vm.isTeamOfisMode.value,
-                            onCheckedChange = { vm.toggleTeamOfficeMode(it) },
-                            modifier = Modifier.scale(0.6f).height(20.dp)
-                        )
-                    }
-                }
-                
-                IconButton(onClick = { showTeamDialog = true }) {
-                    Icon(Icons.Default.Groups, null, tint = if(vm.userTeam.value != null) MaterialTheme.colorScheme.primary else Color.Gray)
-                }
-
                 IconButton(onClick = { vm.resetOfficePositions() }) {
                     Icon(Icons.Default.RestartAlt, null, tint = AccentRed)
                 }
@@ -5235,9 +5219,6 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
                         Row {
                             TextButton(onClick = { lbTabState = 0 }) {
                                 Text(st("OYUNCULAR", "PLAYERS", "JUGADORES"), fontSize = 10.sp, color = if(lbTabState == 0) MaterialTheme.colorScheme.primary else Color.Gray)
-                            }
-                            TextButton(onClick = { lbTabState = 1 }) {
-                                Text(st("TAKIMLAR", "TEAMS", "EQUIPOS"), fontSize = 10.sp, color = if(lbTabState == 1) MaterialTheme.colorScheme.primary else Color.Gray)
                             }
                         }
                     }

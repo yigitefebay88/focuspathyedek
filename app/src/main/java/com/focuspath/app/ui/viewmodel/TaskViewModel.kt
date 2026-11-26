@@ -1254,8 +1254,7 @@ class TaskViewModel @Inject constructor(
         val tasks = listOf(
             OnboardingTask("profile_pic", "Profil fotoğrafı yükle", "Upload profile picture", 20, 50),
             OnboardingTask("first_focus", "İlk 5 dakikalık odaklanmanı yap", "Complete first 5-min focus", 30, 100),
-            OnboardingTask("add_friend", "Bir arkadaş ekle", "Add a friend", 25, 75),
-            OnboardingTask("join_team", "Bir takıma katıl veya oluştur", "Join or create a team", 50, 150)
+            OnboardingTask("add_friend", "Bir arkadaş ekle", "Add a friend", 25, 75)
         )
         
         tasks.forEach { task ->
@@ -2319,6 +2318,7 @@ class TaskViewModel @Inject constructor(
     }
 
     private var teamAuthError: String? = null
+    private val TEAMS_ENABLED = false
 
     private fun isNetworkAvailable(): Boolean {
         val cm = application.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return true
@@ -2457,6 +2457,7 @@ class TaskViewModel @Inject constructor(
     }
 
     fun fetchUserTeam() {
+        if (!TEAMS_ENABLED) return
         val current = firebaseAuth.currentUser
         if (current == null) {
             viewModelScope.launch(Dispatchers.IO) {
