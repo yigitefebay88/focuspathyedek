@@ -79,12 +79,22 @@ object ReminderScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val triggerTime = if (reminder.timeMillis > System.currentTimeMillis()) {
+        val dayMs = 24 * 3600 * 1000L
+        val now = System.currentTimeMillis()
+        val triggerTime = if (reminder.timeMillis > now) {
             reminder.timeMillis
         } else if (reminder.isRepeating) {
-            reminder.timeMillis + 24 * 3600 * 1000L
+            val daysBehind = ((now - reminder.timeMillis) / dayMs) + 1
+            reminder.timeMillis + daysBehind * dayMs
         } else {
             return
+        }
+
+        if (triggerTime != reminder.timeMillis) {
+            val updatedList = all(context).map {
+                if (it.id == reminder.id) it.copy(timeMillis = triggerTime) else it
+            }
+            saveAll(context, updatedList)
         }
 
         try {

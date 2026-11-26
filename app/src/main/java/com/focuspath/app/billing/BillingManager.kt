@@ -6,7 +6,8 @@ import com.android.billingclient.api.*
 
 class BillingManager(
     private val activity: Activity,
-    private val onPremiumPurchased: () -> Unit
+    private val onPremiumPurchased: () -> Unit,
+    private val onPremiumRevoked: () -> Unit = {}
 ) : PurchasesUpdatedListener {
 
     private val billingClient: BillingClient = BillingClient.newBuilder(activity)
@@ -39,9 +40,12 @@ class BillingManager(
                 .build()
         ) { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                for (purchase in purchases) {
-                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
-                        onPremiumPurchased()
+                val purchasedItems = purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                if (purchasedItems.isEmpty()) {
+                    activity.runOnUiThread { onPremiumRevoked() }
+                } else {
+                    for (purchase in purchasedItems) {
+                        handlePurchase(purchase)
                     }
                 }
             }
@@ -104,11 +108,11 @@ class BillingManager(
                     .build()
                 billingClient.acknowledgePurchase(acknowledgePurchaseParams) { billingResult ->
                     if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                        onPremiumPurchased()
+                        activity.runOnUiThread { onPremiumPurchased() }
                     }
                 }
             } else {
-                onPremiumPurchased()
+                activity.runOnUiThread { onPremiumPurchased() }
             }
         }
     }

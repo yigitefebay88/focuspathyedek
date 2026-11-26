@@ -33,6 +33,7 @@ class FocusService : Service() {
         
         const val EXTRA_IS_POMODORO = "EXTRA_IS_POMODORO"
         const val EXTRA_DURATION = "EXTRA_DURATION"
+        const val EXTRA_ELAPSED = "EXTRA_ELAPSED"
         
         var isRunning = false
         var currentTime = 0L
@@ -58,72 +59,120 @@ class FocusService : Service() {
             ACTION_START -> {
                 isPomodoro = intent.getBooleanExtra(EXTRA_IS_POMODORO, true)
                 val duration = intent.getLongExtra(EXTRA_DURATION, 25 * 60 * 1000L)
-                
-                val targetEndTime = System.currentTimeMillis() + duration
-                prefs.edit()
-                    .putLong("TIMER_TARGET_END", targetEndTime)
-                    .putBoolean("TIMER_IS_POMODORO", isPomodoro)
-                    .putLong("TIMER_INITIAL_DURATION", duration)
-                    .apply()
+
+                if (isPomodoro) {
+                    val targetEndTime = System.currentTimeMillis() + duration
+                    prefs.edit()
+                        .putLong("TIMER_TARGET_END", targetEndTime)
+                        .putBoolean("TIMER_IS_POMODORO", true)
+                        .putLong("TIMER_INITIAL_DURATION", duration)
+                        .remove("TIMER_START_ELAPSED")
+                        .remove("TIMER_ELAPSED_BASE")
+                        .apply()
+                } else {
+                    prefs.edit()
+                        .remove("TIMER_TARGET_END")
+                        .putBoolean("TIMER_IS_POMODORO", false)
+                        .putLong("TIMER_START_ELAPSED", System.currentTimeMillis())
+                        .putLong("TIMER_ELAPSED_BASE", 0L)
+                        .apply()
+                }
 
                 toggleDnd(true)
-                startFocus(duration)
+                startFocus(duration, initialElapsed = 0L)
             }
             ACTION_STOP -> {
-                prefs.edit().remove("TIMER_TARGET_END").apply() 
+                prefs.edit()
+                    .remove("TIMER_TARGET_END")
+                    .remove("TIMER_START_ELAPSED")
+                    .remove("TIMER_ELAPSED_BASE")
+                    .apply()
                 toggleDnd(false)
                 completionPlayer?.let { try { if(it.isPlaying) it.stop(); it.release() } catch(e: Exception) {} }
                 completionPlayer = null
                 stopFocus()
             }
             ACTION_PAUSE -> {
-                prefs.edit().remove("TIMER_TARGET_END").apply()
+                val editor = prefs.edit()
+                    .remove("TIMER_TARGET_END")
+                    .remove("TIMER_START_ELAPSED")
+                if (!isPomodoro) {
+                    editor.putLong("TIMER_ELAPSED_BASE", timeElapsedMillis)
+                }
+                editor.apply()
                 isRunning = false
                 timerJob?.cancel()
+                toggleDnd(false)
                 updateNotification(AppLanguage.pick(AppLanguage.current(this), "DURAKLATILDI - ", "PAUSED - ", "EN PAUSA - ") + formatTime(currentTime))
             }
             ACTION_RESUME -> {
-                val duration = intent.getLongExtra(EXTRA_DURATION, timeLeftMillis)
-                val targetEndTime = System.currentTimeMillis() + duration
-                prefs.edit()
-                    .putLong("TIMER_TARGET_END", targetEndTime)
-                    .apply()
-                startFocus(duration)
+                isPomodoro = intent.getBooleanExtra(EXTRA_IS_POMODORO, isPomodoro)
+                toggleDnd(true)
+                if (isPomodoro) {
+                    val duration = intent.getLongExtra(EXTRA_DURATION, timeLeftMillis)
+                    val targetEndTime = System.currentTimeMillis() + duration
+                    prefs.edit()
+                        .putLong("TIMER_TARGET_END", targetEndTime)
+                        .putBoolean("TIMER_IS_POMODORO", true)
+                        .apply()
+                    startFocus(duration, initialElapsed = 0L)
+                } else {
+                    val elapsed = intent.getLongExtra(EXTRA_ELAPSED, timeElapsedMillis)
+                    prefs.edit()
+                        .putBoolean("TIMER_IS_POMODORO", false)
+                        .putLong("TIMER_START_ELAPSED", System.currentTimeMillis())
+                        .putLong("TIMER_ELAPSED_BASE", elapsed)
+                        .apply()
+                    startFocus(0L, initialElapsed = elapsed)
+                }
             }
             null -> {
-                val targetEnd = prefs.getLong("TIMER_TARGET_END", 0L)
-                if (targetEnd > System.currentTimeMillis()) {
-                    isPomodoro = prefs.getBoolean("TIMER_IS_POMODORO", true)
-                    val remaining = targetEnd - System.currentTimeMillis()
-                    startFocus(remaining)
+                isPomodoro = prefs.getBoolean("TIMER_IS_POMODORO", true)
+                if (isPomodoro) {
+                    val targetEnd = prefs.getLong("TIMER_TARGET_END", 0L)
+                    if (targetEnd > System.currentTimeMillis()) {
+                        val remaining = targetEnd - System.currentTimeMillis()
+                        startFocus(remaining, initialElapsed = 0L)
+                    } else {
+                        stopFocus()
+                    }
                 } else {
-                    stopFocus()
+                    val startElapsed = prefs.getLong("TIMER_START_ELAPSED", 0L)
+                    if (startElapsed > 0L) {
+                        val base = prefs.getLong("TIMER_ELAPSED_BASE", 0L)
+                        val elapsed = base + (System.currentTimeMillis() - startElapsed).coerceAtLeast(0L)
+                        startFocus(0L, initialElapsed = elapsed)
+                    } else {
+                        stopFocus()
+                    }
                 }
             }
         }
         return START_STICKY
     }
 
-    private fun startFocus(duration: Long) {
+    private fun startFocus(duration: Long, initialElapsed: Long = 0L) {
         timerJob?.cancel() 
         isRunning = true
         timeLeftMillis = duration
-        timeElapsedMillis = 0L
-        currentTime = if (isPomodoro) timeLeftMillis else 0L
+        timeElapsedMillis = initialElapsed
+        currentTime = if (isPomodoro) timeLeftMillis else timeElapsedMillis
         
         timerJob = serviceScope.launch {
-            var lastRecordedMinute = if (isPomodoro) (timeLeftMillis / 60000) else 0L
+            var pomodoroElapsedMillis = 0L
+            var lastRecordedMinute = if (isPomodoro) 0L else (initialElapsed / 60000)
             
             while (isRunning) {
                 delay(1000)
                 if (isPomodoro) {
-                    timeLeftMillis -= 1000
+                    timeLeftMillis = (timeLeftMillis - 1000).coerceAtLeast(0L)
+                    pomodoroElapsedMillis += 1000
                     currentTime = timeLeftMillis
                     
-                    val currentMinute = timeLeftMillis / 60000
-                    if (currentMinute < lastRecordedMinute) {
+                    val elapsedMinutes = pomodoroElapsedMillis / 60000
+                    if (elapsedMinutes > lastRecordedMinute) {
                         sendUpdateBroadcast(1)
-                        lastRecordedMinute = currentMinute
+                        lastRecordedMinute = elapsedMinutes
                     }
 
                     if (timeLeftMillis <= 0) {
@@ -134,6 +183,10 @@ class FocusService : Service() {
                         sendCompletionBroadcast()
                         showFinalNotification()
                         toggleDnd(false)
+                        stopForeground(true)
+                        if (completionPlayer == null) {
+                            stopSelf()
+                        }
                         break
                     }
                 } else {
@@ -250,6 +303,7 @@ class FocusService : Service() {
             completionPlayer?.setOnCompletionListener { 
                 try { it.release() } catch(e: Exception) {}
                 if (completionPlayer == it) completionPlayer = null
+                if (!isRunning) stopSelf()
             }
             
             serviceScope.launch {
@@ -261,6 +315,7 @@ class FocusService : Service() {
                     } catch(e: Exception) {}
                     completionPlayer = null
                 }
+                if (!isRunning) stopSelf()
             }
         } catch (e: Exception) {}
     }

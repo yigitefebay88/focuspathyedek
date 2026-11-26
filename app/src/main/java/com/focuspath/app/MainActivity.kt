@@ -208,15 +208,25 @@ class MainActivity : ComponentActivity(), BillingProvider {
             }
         }
         
-        billingManager = BillingManager(this) {
-            val p = getSharedPreferences("focuspath_prefs", MODE_PRIVATE)
-            val wasPremium = p.getBoolean("is_premium", false)
-            vm.isPremium.value = true
-            if (!wasPremium) {
-                vm.addXp(500)
+        billingManager = BillingManager(
+            activity = this,
+            onPremiumPurchased = {
+                val p = getSharedPreferences("focuspath_prefs", MODE_PRIVATE)
+                val wasPremium = p.getBoolean("is_premium", false)
+                vm.isPremium.value = true
+                if (!wasPremium) {
+                    vm.addXp(500)
+                }
+                p.edit().putBoolean("is_premium", true).apply()
+            },
+            onPremiumRevoked = {
+                val p = getSharedPreferences("focuspath_prefs", MODE_PRIVATE)
+                if (p.getBoolean("is_premium", false)) {
+                    vm.isPremium.value = false
+                    p.edit().putBoolean("is_premium", false).apply()
+                }
             }
-            p.edit().putBoolean("is_premium", true).apply()
-        }
+        )
         
         enableEdgeToEdge()
         

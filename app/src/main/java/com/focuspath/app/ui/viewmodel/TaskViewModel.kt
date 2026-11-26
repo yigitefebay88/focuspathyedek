@@ -157,12 +157,17 @@ class TaskViewModel @Inject constructor(
     private val _localUserXp = MutableStateFlow(prefs.getInt("user_xp", 0).toLong())
     private val _localUserPhoto = MutableStateFlow(prefs.getString("user_photo_url", null))
     private val _localUserName = MutableStateFlow(prefs.getString("user_name", "ANONYMOUS") ?: "ANONYMOUS")
-    val userStreak = mutableStateOf(5)
+    private val xpLock = Any()
+    val userStreak = mutableStateOf(prefs.getInt("LOGIN_STREAK", 1))
     val userCoins = mutableStateOf(prefs.getInt("user_coins", 0))
     val lifetimeCoins = mutableStateOf(prefs.getInt("lifetime_coins", 0))
     val officeLevel = mutableStateOf(prefs.getInt("office_level", 1))
     val plantWateredPulse = mutableStateOf(false)
-    val dailyFocusMinutes = mutableIntStateOf(prefs.getInt("DAILY_FOCUS_CURRENT", 0))
+    val dailyFocusMinutes = mutableIntStateOf(
+        if (prefs.getString("LAST_QUEST_DATE", "") == SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()))
+            prefs.getInt("DAILY_FOCUS_CURRENT", 0)
+        else 0
+    )
     val totalFocusMinutesCloud = mutableIntStateOf(prefs.getInt("total_focus_minutes_cloud", 0))
     val isFocusActive = mutableStateOf(false)
     
@@ -420,6 +425,7 @@ class TaskViewModel @Inject constructor(
                 val newXp = sharedPrefs.getInt("user_xp", userXp.value)
                 if (userXp.value != newXp) {
                     userXp.value = newXp
+                    _localUserXp.value = newXp.toLong()
                     android.util.Log.d("FocusPathStats", "XP Synced from Prefs: $newXp")
                 }
             }
@@ -429,6 +435,12 @@ class TaskViewModel @Inject constructor(
                     userCoins.value = newCoins
                     android.util.Log.d("FocusPathStats", "Coins Synced from Prefs: $newCoins")
                 }
+            }
+            "LOGIN_STREAK" -> {
+                userStreak.value = sharedPrefs.getInt("LOGIN_STREAK", userStreak.value)
+            }
+            "DAILY_FOCUS_CURRENT" -> {
+                dailyFocusMinutes.intValue = sharedPrefs.getInt("DAILY_FOCUS_CURRENT", 0)
             }
             "last_water_reminder_time" -> {
                 val lastTime = sharedPrefs.getLong("last_water_reminder_time", 0L)
@@ -819,8 +831,6 @@ class TaskViewModel @Inject constructor(
 
             if (activeMonotask != null && !activeMonotask.isCompleted) {
                 toggleTask(activeMonotask)
-            } else {
-                updateTodayHistory(tasksDone = 1)
             }
         } else {
             updateTodayHistory(sessionsInt = 1)
@@ -1047,7 +1057,6 @@ class TaskViewModel @Inject constructor(
 
         viewModelScope.launch {
             fetchUserTeam()
-            syncXpToFirestore()
             startFriendRequestListener()
             startFriendsListener()
             startLiveFocusListener()
@@ -1381,16 +1390,26 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun syncTimerWithService() {
+        val isPomodoro = prefs.getBoolean("TIMER_IS_POMODORO", true)
         val targetEnd = prefs.getLong("TIMER_TARGET_END", 0L)
+        val startElapsed = prefs.getLong("TIMER_START_ELAPSED", 0L)
         val isServiceRunning = FocusService.isRunning
-        val hasActiveSession = targetEnd > System.currentTimeMillis() && isServiceRunning
+        val hasActiveSession = isServiceRunning && if (isPomodoro) {
+            targetEnd > System.currentTimeMillis()
+        } else {
+            startElapsed > 0L
+        }
         
         if (hasActiveSession) {
             timerRunning.value = true
             isFocusActive.value = true
-            isPomodoroMode.value = prefs.getBoolean("TIMER_IS_POMODORO", true)
+            isPomodoroMode.value = isPomodoro
             pomodoroTotalMillis.longValue = prefs.getLong("TIMER_INITIAL_DURATION", 25 * 60 * 1000L)
-            timeLeft.longValue = if (isPomodoroMode.value) (targetEnd - System.currentTimeMillis()) else FocusService.currentTime
+            if (isPomodoroMode.value) {
+                timeLeft.longValue = (targetEnd - System.currentTimeMillis()).coerceAtLeast(0L)
+            } else {
+                timeElapsed.longValue = FocusService.currentTime
+            }
             updateAmbientSounds()
         } else {
             isFocusActive.value = false
@@ -1412,6 +1431,11 @@ class TaskViewModel @Inject constructor(
                         }
                     } else {
                         timeElapsed.longValue = FocusService.currentTime
+                        if (!FocusService.isRunning) {
+                            timerRunning.value = false
+                            isFocusActive.value = false
+                            updateAmbientSounds()
+                        }
                     }
                 }
             }
@@ -1427,7 +1451,11 @@ class TaskViewModel @Inject constructor(
             val intent = Intent(context, FocusService::class.java).apply {
                 action = if (isResume) FocusService.ACTION_RESUME else FocusService.ACTION_START
                 putExtra(FocusService.EXTRA_IS_POMODORO, isPomodoroMode.value)
-                putExtra(FocusService.EXTRA_DURATION, if (isResume) timeLeft.longValue else pomodoroTotalMillis.longValue)
+                if (isPomodoroMode.value) {
+                    putExtra(FocusService.EXTRA_DURATION, if (isResume) timeLeft.longValue else pomodoroTotalMillis.longValue)
+                } else {
+                    putExtra(FocusService.EXTRA_ELAPSED, if (isResume) timeElapsed.longValue else 0L)
+                }
             }
             
             try {
@@ -1440,7 +1468,10 @@ class TaskViewModel @Inject constructor(
                 android.util.Log.e("FocusPathTimer", "Odak servisi başlatılamadı", e)
             }
             
-            setFocusActive(true, if(isResume) System.currentTimeMillis() + timeLeft.longValue else System.currentTimeMillis() + pomodoroTotalMillis.longValue)
+            val targetEnd = if (isPomodoroMode.value) {
+                System.currentTimeMillis() + if (isResume) timeLeft.longValue else pomodoroTotalMillis.longValue
+            } else 0L
+            setFocusActive(true, targetEnd)
         } else {
             timerRunning.value = false
             isTimerPaused.value = true
@@ -1466,9 +1497,14 @@ class TaskViewModel @Inject constructor(
         timerRunning.value = false
         isTimerPaused.value = false
         timeLeft.longValue = pomodoroTotalMillis.longValue
+        timeElapsed.longValue = 0L
         
         val intent = Intent(context, FocusService::class.java).apply { action = FocusService.ACTION_STOP }
-        context.stopService(intent)
+        try {
+            context.startService(intent)
+        } catch (e: Exception) {
+            context.stopService(intent)
+        }
         setFocusActive(false)
     }
 
@@ -2187,7 +2223,17 @@ class TaskViewModel @Inject constructor(
     }
 
     private fun processTaskSnapshot(snapshot: com.google.firebase.firestore.QuerySnapshot) {
-        viewModelScope.launch(Dispatchers.IO) { snapshot.documents.forEach { doc -> val task = doc.toObject(TaskEntity::class.java) ; if (task != null) taskDao.insertTask(if (task.id == 0L) task.copy(id = doc.id.toLongOrNull() ?: System.currentTimeMillis()) else task) } }
+        viewModelScope.launch(Dispatchers.IO) {
+            snapshot.documents.forEach { doc ->
+                val task = doc.toObject(TaskEntity::class.java)
+                if (task != null) {
+                    val resolvedId = if (task.id == 0L) {
+                        doc.id.toLongOrNull() ?: (doc.id.hashCode().toLong() and 0x7FFFFFFFL).coerceAtLeast(1L)
+                    } else task.id
+                    taskDao.insertTask(task.copy(id = resolvedId))
+                }
+            }
+        }
     }
 
     private fun fetchUserDataFromFirestore(onComplete: (Boolean?) -> Unit = {}) {
@@ -2233,8 +2279,8 @@ class TaskViewModel @Inject constructor(
         doc.getLong("user_xp")?.toInt()?.let { if (it > userXp.value) { userXp.value = it ; _localUserXp.value = it.toLong() ; prefs.edit().putInt("user_xp", it).apply() } }
         doc.getLong("user_coins")?.toInt()?.let { userCoins.value = it ; prefs.edit().putInt("user_coins", it).apply() }
         doc.getLong("lifetime_coins")?.toInt()?.let { lifetimeCoins.value = it ; prefs.edit().putInt("lifetime_coins", it).apply() }
-        doc.getLong("office_level")?.toInt()?.let { if (it > officeLevel.value) officeLevel.value = it }
-        doc.getBoolean("is_premium")?.let { if (it) isPremium.value = true }
+        doc.getLong("office_level")?.toInt()?.let { if (it > officeLevel.value) { officeLevel.value = it ; prefs.edit().putInt("office_level", it).apply() } }
+        doc.getBoolean("is_premium")?.let { if (it) { isPremium.value = true ; prefs.edit().putBoolean("is_premium", true).apply() } }
         (doc.get("unlocked_items") as? List<String>)?.forEach { if (!unlockedItems.contains(it)) unlockedItems.add(it) }
         doc.getLong("total_focus_minutes")?.toInt()?.let { if (it > 0) totalFocusMinutesCloud.intValue = it }
         doc.getString("photoUrl")?.let { cloudPhoto ->
@@ -2638,9 +2684,12 @@ class TaskViewModel @Inject constructor(
 
     fun sendEmojiReaction(targetEmail: String, emoji: String) {
         if (targetEmail.isBlank()) return
-        val cleanTargetEmail = targetEmail.trim().lowercase() ; val now = System.currentTimeMillis()
-        firestore.collection("live_focus").document(cleanTargetEmail).set(mapOf("latestEmoji" to emoji, "emojiTime" to now), com.google.firebase.firestore.SetOptions.merge())
-        val workerIdx = workers.indexOfFirst { it.email?.lowercase() == cleanTargetEmail }
+        val trimmedTarget = targetEmail.trim()
+        val cleanTargetEmail = trimmedTarget.lowercase()
+        val docId = if (trimmedTarget.contains("@")) cleanTargetEmail else trimmedTarget
+        val now = System.currentTimeMillis()
+        firestore.collection("live_focus").document(docId).set(mapOf("latestEmoji" to emoji, "emojiTime" to now), com.google.firebase.firestore.SetOptions.merge())
+        val workerIdx = workers.indexOfFirst { it.email?.equals(trimmedTarget, ignoreCase = true) == true }
         if (workerIdx != -1) workers[workerIdx] = workers[workerIdx].copy(latestEmoji = emoji, emojiTime = now)
         sendDirectMessage(cleanTargetEmail, "Arkadaş", "Sana bir tepki gönderdi: $emoji")
     }
@@ -2655,15 +2704,23 @@ class TaskViewModel @Inject constructor(
 
     private fun syncTaskToFirestore(task: TaskEntity) {
         val email = userEmail.value.lowercase()
-        if (!isLoggedIn.value || email.isBlank()) return
-        firestore.collection("users").document(email).collection("tasks").document(task.id.toString()).set(task)
+        val uid = firebaseAuth.currentUser?.uid
+        if (!isLoggedIn.value || (email.isBlank() && uid.isNullOrBlank())) return
+        val docKey = email.ifBlank { uid!! }
+        firestore.collection("users").document(docKey).collection("tasks").document(task.id.toString()).set(task)
         syncWithBackend()
     }
 
     private fun deleteTaskFromFirestore(taskId: Long) {
         val email = userEmail.value.lowercase()
-        if (!isLoggedIn.value || email.isBlank()) return
-        firestore.collection("users").document(email).collection("tasks").document(taskId.toString()).delete()
+        val uid = firebaseAuth.currentUser?.uid
+        if (!isLoggedIn.value || (email.isBlank() && uid.isNullOrBlank())) return
+        if (email.isNotBlank()) {
+            firestore.collection("users").document(email).collection("tasks").document(taskId.toString()).delete()
+        }
+        if (!uid.isNullOrBlank() && uid != email) {
+            firestore.collection("users").document(uid).collection("tasks").document(taskId.toString()).delete()
+        }
     }
 
     private suspend fun deleteTasksFromBackend(ids: List<Long>) {
@@ -2902,7 +2959,12 @@ class TaskViewModel @Inject constructor(
     fun addXp(amount: Int) { 
         val bonus = if (isTeamSynergyActive.value) 0.2f else 0f
         val finalAmount = (amount * (1f + bonus)).toInt()
-        userXp.value += finalAmount ; _localUserXp.value = userXp.value.toLong() ; prefs.edit().putInt("user_xp", userXp.value).apply() 
+        synchronized(xpLock) {
+            val updatedXp = userXp.value + finalAmount
+            userXp.value = updatedXp
+            _localUserXp.value = updatedXp.toLong()
+            prefs.edit().putInt("user_xp", updatedXp).apply()
+        }
         syncXpToFirestore() ; syncProfileToFirestore() ; updateTeamXp(finalAmount)
     }
 
@@ -2928,8 +2990,20 @@ class TaskViewModel @Inject constructor(
     }
 
     fun recordFocusSession(minutes: Int) {
-        dailyFocusMinutes.intValue += minutes ; growPlant(minutes)
-        val newFocus = prefs.getInt("DAILY_FOCUS_CURRENT", 0) + minutes ; prefs.edit().putInt("DAILY_FOCUS_CURRENT", newFocus).apply()
+        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        val isNewDay = prefs.getString("LAST_QUEST_DATE", "") != todayStr
+        if (isNewDay) {
+            prefs.edit()
+                .putString("LAST_QUEST_DATE", todayStr)
+                .putInt("DAILY_FOCUS_CURRENT", 0)
+                .putBoolean("DAILY_FOCUS_DONE", false)
+                .apply()
+            dailyFocusMinutes.intValue = 0
+        }
+        growPlant(minutes)
+        val newFocus = prefs.getInt("DAILY_FOCUS_CURRENT", 0) + minutes
+        dailyFocusMinutes.intValue = newFocus
+        prefs.edit().putInt("DAILY_FOCUS_CURRENT", newFocus).apply()
         if (newFocus >= 30 && !prefs.getBoolean("DAILY_FOCUS_DONE", false)) { prefs.edit().putBoolean("DAILY_FOCUS_DONE", true).apply() ; addCoins(50) }
         updateTodayHistory(focusMins = minutes)
     }
@@ -3011,7 +3085,6 @@ class TaskViewModel @Inject constructor(
                     if (loadSucceeded != null) syncProfileToFirestore()
                 }
                 fetchUserTeam()
-                syncXpToFirestore()
                 fetchLeaderboard()
                 startFriendRequestListener()
                 startFriendsListener()
@@ -3044,6 +3117,20 @@ class TaskViewModel @Inject constructor(
                 }
             }
             leaderboardCleanupDoneFor = null
+            presenceHeartbeatJob?.cancel()
+            presenceHeartbeatJob = null
+            liveFocusRegistration?.remove()
+            liveFocusRegistration = null
+            friendsRegistration?.remove()
+            friendsRegistration = null
+            friendRequestRegistration?.remove()
+            friendRequestRegistration = null
+            messageIncomingRegistration?.remove()
+            messageIncomingRegistration = null
+            messageOutgoingRegistration?.remove()
+            messageOutgoingRegistration = null
+            leaderboardRegistration?.remove()
+            leaderboardRegistration = null
             clearTeamState()
             isLoggedIn.value = false
             userEmail.value = ""
@@ -3083,6 +3170,9 @@ class TaskViewModel @Inject constructor(
                 _localUserXp.value = 0
                 userCoins.value = 0
                 lifetimeCoins.value = 0
+                isPremium.value = false
+                officeLevel.value = 1
+                unlockedItems.clear()
                 
                 val wasRememberMe = prefs.getBoolean("remember_me", false)
                 val savedEmail = prefs.getString("saved_email", "")
@@ -3092,6 +3182,8 @@ class TaskViewModel @Inject constructor(
                     remove("user_xp")
                     remove("user_coins")
                     remove("lifetime_coins")
+                    remove("is_premium")
+                    remove("office_level")
                     putBoolean("is_local_mode", false)
                     // Kimlik bilgileri korunur: çıkış/giriş arasında isim ve avatar kaybolmasın.
                     putString("saved_email", savedEmailBeforeLogout)
@@ -3187,7 +3279,6 @@ class TaskViewModel @Inject constructor(
             if (loadSucceeded != null) syncProfileToFirestore()
         }
         fetchUserTeam()
-        syncXpToFirestore()
         fetchLeaderboard()
         startFriendRequestListener()
         startFriendsListener()
@@ -3278,11 +3369,16 @@ class TaskViewModel @Inject constructor(
             } catch (e: Exception) {
                 android.util.Log.w("FocusPathAuth", "Anonymous login skipped: ${e.message}")
             } finally {
-                syncProfileToFirestore()
-                syncXpToFirestore()
+                if (isGuestEmail(cleanEmail)) {
+                    syncProfileToFirestore()
+                    syncXpToFirestore()
+                } else {
+                    fetchUserDataFromFirestore { loadSucceeded ->
+                        if (loadSucceeded != null) syncProfileToFirestore()
+                    }
+                }
                 writeLibraryPresence()
                 fetchLeaderboard()
-                fetchUserDataFromFirestore()
                 fetchUserTeam()
             }
         }
@@ -3383,6 +3479,20 @@ class TaskViewModel @Inject constructor(
 
             firebaseAuth.signOut()
             leaderboardCleanupDoneFor = null
+            presenceHeartbeatJob?.cancel()
+            presenceHeartbeatJob = null
+            liveFocusRegistration?.remove()
+            liveFocusRegistration = null
+            friendsRegistration?.remove()
+            friendsRegistration = null
+            friendRequestRegistration?.remove()
+            friendRequestRegistration = null
+            messageIncomingRegistration?.remove()
+            messageIncomingRegistration = null
+            messageOutgoingRegistration?.remove()
+            messageOutgoingRegistration = null
+            leaderboardRegistration?.remove()
+            leaderboardRegistration = null
             clearTeamState()
             isLoggedIn.value = false
             userEmail.value = ""
