@@ -448,7 +448,16 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                                 }
                             }
                         }
-                        Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                        Column {
+                            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                            Text(
+                                text = if (vm.isLoggedIn.value) vm.userEmail.value else (lang["offlineMode"] ?: "OFFLINE MODE"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     },
                     actions = {
                         IconButton(onClick = {
@@ -509,7 +518,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 2.dp),
+                            .padding(vertical = 6.dp, horizontal = 4.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -531,14 +540,16 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                             TextButton(
                                 onClick = navActions[index],
                                 contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
-                                modifier = Modifier.weight(1f)
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.textButtonColors(containerColor = terminalColor.copy(alpha = 0.14f)),
+                                modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
                             ) {
                                 Text(
                                     text = label,
-                                    color = terminalColor,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Black,
-                                        fontSize = 9.sp
+                                        fontSize = 10.sp
                                     ),
                                     maxLines = 1,
                                     softWrap = false,
@@ -549,16 +560,6 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                     }
                 }
 
-                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = if (vm.isLoggedIn.value) "${lang["signedInAs"]}${vm.userEmail.value}" else (lang["offlineMode"] ?: "OFFLINE MODE"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         },
 
@@ -2104,7 +2105,7 @@ private fun TaskTabFull(
         }
 
         item(key = "greeting_card", contentType = "greeting") {
-            Card(modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(0.3f))) {
+            Card(modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(text = greeting, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2342,7 +2343,9 @@ private fun TaskTabFull(
                     .pointerInput(task.id) {
                         detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onShowEditDialog(task) })
                     },
-                border = BorderStroke(1.dp, if (task.isCompleted) Color.Gray.copy(alpha = 0.2f) else if(task.priority == 2) AccentRed.copy(0.5f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, if (task.isCompleted) Color.Gray.copy(alpha = 0.2f) else if(task.priority == 2) AccentRed.copy(0.5f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
             ) {
                 Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -2669,7 +2672,7 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
         vm.fetchLeaderboard()
     }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
             Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = currentMonthName.uppercase(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(16.dp))
@@ -2700,7 +2703,7 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
                 }
             }
         };
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))) { Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             // ADHD FEATURE: Brain Dump Button
             if (timerRunning) {
                 Button(
@@ -2714,7 +2717,38 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Column { Text("FOCUS TIMER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary); if (completedPomodorosToday > 0) Text("${com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Bugün:", "Today:")} $completedPomodorosToday", fontSize = 10.sp, color = AccentYellow) }; Row { listOf("rain" to "🌧️", "fireplace" to "🔥").forEach { (s, i) -> IconButton({ onSoundSelect(s) }, modifier = Modifier.size(32.dp)) { Text(i, modifier = Modifier.alpha(if(selectedFocusSound == s) 1f else 0.3f)) } }; Spacer(Modifier.width(8.dp)); listOf(25, 45, 60, 90, 120).forEach { m -> TextButton({ onTimerSet(m * 60000L) }) { Text("${m}m", fontSize = 10.sp) } } } }; Spacer(Modifier.height(10.dp));
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("FOCUS TIMER", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    if (completedPomodorosToday > 0) Text("${com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Bugün:", "Today:")} $completedPomodorosToday", fontSize = 10.sp, color = AccentYellow)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("rain" to "🌧️", "fireplace" to "🔥").forEach { (snd, ico) ->
+                        val sel = selectedFocusSound == snd
+                        Surface(
+                            onClick = { onSoundSelect(snd) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (sel) 0.8f else 0.25f)),
+                            modifier = Modifier.size(36.dp)
+                        ) { Box(contentAlignment = Alignment.Center) { Text(ico, fontSize = 16.sp, modifier = Modifier.alpha(if (sel) 1f else 0.7f)) } }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(25, 45, 60, 90, 120).forEach { m ->
+                    val sel = pomodoroTotalMillis == m * 60000L
+                    Surface(
+                        onClick = { onTimerSet(m * 60000L) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (sel) 0.8f else 0.25f)),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("${m}m", fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(vertical = 8.dp)) }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             var customMinutes by remember(pomodoroTotalMillis) { mutableFloatStateOf((pomodoroTotalMillis / 60000).toFloat()) }
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -2723,11 +2757,9 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
                 }
                 Slider(
                     value = customMinutes,
-                    onValueChange = { customMinutes = it ; onTimerSet(it.toLong() * 60000L) },
+                    onValueChange = { customMinutes = it.toInt().toFloat() ; onTimerSet(it.toInt() * 60000L) },
                     valueRange = 1f..180f,
-                    steps = 179,
-                    colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.height(24.dp)
+                    colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary, inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
                 )
             }
             Spacer(Modifier.height(10.dp)); val displayTime = if (isPomodoroMode) { val mins = (timeLeft / 1000) / 60; val secs = (timeLeft / 1000) % 60; String.format(Locale.getDefault(), "%02d:%02d", mins, secs) } else { val h = (timeElapsed / 3600000); val m = (timeElapsed % 3600000) / 60000; val s = (timeElapsed % 60000) / 1000; String.format(Locale.getDefault(), "%02d:%02d:%02d", h, m, s) };
@@ -2951,7 +2983,7 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
             } 
         } 
     };
- Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))) { Column(modifier = Modifier.padding(16.dp)) { Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(text = lang["leaderboard"] ?: "LEADERBOARD", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), fontWeight = FontWeight.Bold); IconButton(onClick = { vm.fetchLeaderboard() }) { Icon(Icons.Default.Refresh, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) } }; Spacer(Modifier.height(12.dp)); Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("#", modifier = Modifier.width(28.dp), color = Color.Gray, fontSize = 10.sp, textAlign = TextAlign.Center); Text("USER", modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 10.sp); Text("RANK", modifier = Modifier.width(70.dp), color = Color.Gray, fontSize = 10.sp, textAlign = TextAlign.Center); Text("XP", modifier = Modifier.width(45.dp), color = Color.Gray, fontSize = 10.sp, textAlign = TextAlign.End) }; HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)); if (lbUsers.isEmpty()) { Text("FETCHING DATA...", modifier = Modifier.padding(16.dp).fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray, fontSize = 11.sp) } else { lbUsers.forEachIndexed { index, user -> val isMe = vm.userEmail.value.isNotBlank() && user.email.equals(vm.userEmail.value, ignoreCase = true) ; Row(modifier = Modifier.fillMaxWidth().background(if (isMe) MaterialTheme.colorScheme.primary.copy(alpha = 0.05f) else Color.Transparent).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("${index + 1}", modifier = Modifier.width(28.dp), color = if (index < 3) AccentYellow.copy(alpha = 0.9f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), fontWeight = FontWeight.Black, fontSize = 12.sp, textAlign = TextAlign.Center);                                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+ Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(text = lang["leaderboard"] ?: "LEADERBOARD", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), fontWeight = FontWeight.Bold); IconButton(onClick = { vm.fetchLeaderboard() }) { Icon(Icons.Default.Refresh, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) } }; Spacer(Modifier.height(12.dp)); Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) { Text("#", modifier = Modifier.width(28.dp), color = Color.Gray, fontSize = 10.sp, textAlign = TextAlign.Center); Text("USER", modifier = Modifier.weight(1f), color = Color.Gray, fontSize = 10.sp); Text("RANK", modifier = Modifier.width(70.dp), color = Color.Gray, fontSize = 10.sp, textAlign = TextAlign.Center); Text("XP", modifier = Modifier.width(45.dp), color = Color.Gray, fontSize = 10.sp, textAlign = TextAlign.End) }; HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)); if (lbUsers.isEmpty()) { Text("FETCHING DATA...", modifier = Modifier.padding(16.dp).fillMaxWidth(), textAlign = TextAlign.Center, color = Color.Gray, fontSize = 11.sp) } else { lbUsers.forEachIndexed { index, user -> val isMe = vm.userEmail.value.isNotBlank() && user.email.equals(vm.userEmail.value, ignoreCase = true) ; Row(modifier = Modifier.fillMaxWidth().background(if (isMe) MaterialTheme.colorScheme.primary.copy(alpha = 0.05f) else Color.Transparent).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("${index + 1}", modifier = Modifier.width(28.dp), color = if (index < 3) AccentYellow.copy(alpha = 0.9f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), fontWeight = FontWeight.Black, fontSize = 12.sp, textAlign = TextAlign.Center);                                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                     com.focuspath.app.ui.components.ProfileImage(
                                         photoUrl = if (isMe) vm.userPhotoUrl.value else user.photoUrl,
                                         name = user.name,
@@ -3069,8 +3101,7 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
     var newNameInput by remember { mutableStateOf(vm.userName.value) }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(text = lang["settings"] ?: "Settings", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.5.dp, if (vm.isPremium.value) TerminalGreen.copy(alpha = 0.5f) else AccentYellow.copy(alpha = 0.3f))) { Column(modifier = Modifier.padding(16.dp)) { Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(text = lang["premiumTitle"] ?: "", style = MaterialTheme.typography.titleMedium, color = if (vm.isPremium.value) TerminalGreen.copy(alpha = 0.8f) else AccentYellow.copy(alpha = 0.8f), fontWeight = FontWeight.Bold); Text(text = if (vm.isPremium.value) (lang["premiumActive"] ?: "") else (lang["premiumDesc"] ?: ""), style = MaterialTheme.typography.bodySmall, color = Color.Gray) }; if (!vm.isPremium.value) { Button(onClick = { vm.buyPremium() }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentYellow.copy(alpha = 0.8f))) { Text(lang["upgrade"] ?: "", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else { Icon(Icons.Default.Verified, null, tint = TerminalGreen.copy(alpha = 0.8f)) } } } };
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.5.dp, if (vm.isPremium.value) TerminalGreen.copy(alpha = 0.5f) else AccentYellow.copy(alpha = 0.3f))) { Column(modifier = Modifier.padding(16.dp)) { Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(text = lang["premiumTitle"] ?: "", style = MaterialTheme.typography.titleMedium, color = if (vm.isPremium.value) TerminalGreen.copy(alpha = 0.8f) else AccentYellow.copy(alpha = 0.8f), fontWeight = FontWeight.Bold); Text(text = if (vm.isPremium.value) (lang["premiumActive"] ?: "") else (lang["premiumDesc"] ?: ""), style = MaterialTheme.typography.bodySmall, color = Color.Gray) }; if (!vm.isPremium.value) { Button(onClick = { vm.buyPremium() }, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentYellow.copy(alpha = 0.8f))) { Text(lang["upgrade"] ?: "", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else { Icon(Icons.Default.Verified, null, tint = TerminalGreen.copy(alpha = 0.8f)) } } } };
         
         // Ödüllü Reklam Kartı
         if (!vm.isPremium.value) {
@@ -3080,9 +3111,9 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (hasWatchedToday) MaterialTheme.colorScheme.surface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    containerColor = MaterialTheme.colorScheme.surface
                 ),
                 border = BorderStroke(1.dp, if (hasWatchedToday) Color.Gray.copy(alpha = 0.2f) else AccentYellow.copy(alpha = 0.3f))
             ) {
@@ -3143,8 +3174,8 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
             }
         }
         
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Text(lang["appearance"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["themeLabel"] ?: ""); Switch(checked = vm.isDarkMode.value, onCheckedChange = { vm.toggleTheme() }) }; if (vm.isPremium.value) { Spacer(Modifier.height(8.dp));                         Text(st("Terminal Renk Şeması (Premium)", "Terminal Color Scheme (Premium)", "Esquema de color de terminal (Premium)"), style = MaterialTheme.typography.labelSmall, color = Color.Gray); Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { listOf(0 to TerminalGreen, 1 to Color(0xFFFFB000), 2 to Color(0xFF00E5FF), 3 to Color(0xFFFF5252)).forEach { (idx, color) -> Box(modifier = Modifier.size(32.dp).background(color.copy(alpha = 0.8f), RoundedCornerShape(4.dp)).border(width = if (vm.themeColorIndex.value == idx) 2.dp else 0.dp, color = Color.White.copy(alpha = 0.5f), shape = RoundedCornerShape(4.dp)).clickable { vm.setThemeColor(idx) }) } } }; Spacer(Modifier.height(8.dp)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["langLabel"] ?: "Language"); LanguagePickerMenu(vm.languageCode.value) { code -> if (vm.languageCode.value != code) { vm.setLanguage(code); onToggleLanguage() } } }; Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["vibe"] ?: "Haptic Feedback"); Switch(checked = vm.isHapticEnabled.value, onCheckedChange = { vm.setHapticEnabled(it) }) } } }
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Text(lang["appearance"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["themeLabel"] ?: ""); Switch(checked = vm.isDarkMode.value, onCheckedChange = { vm.toggleTheme() }) }; if (vm.isPremium.value) { Spacer(Modifier.height(8.dp));                         Text(st("Terminal Renk Şeması (Premium)", "Terminal Color Scheme (Premium)", "Esquema de color de terminal (Premium)"), style = MaterialTheme.typography.labelSmall, color = Color.Gray); Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { listOf(0 to TerminalGreen, 1 to Color(0xFFFFB000), 2 to Color(0xFF00E5FF), 3 to Color(0xFFFF5252)).forEach { (idx, color) -> Box(modifier = Modifier.size(32.dp).background(color.copy(alpha = 0.8f), RoundedCornerShape(4.dp)).border(width = if (vm.themeColorIndex.value == idx) 2.dp else 0.dp, color = Color.White.copy(alpha = 0.5f), shape = RoundedCornerShape(4.dp)).clickable { vm.setThemeColor(idx) }) } } }; Spacer(Modifier.height(8.dp)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["langLabel"] ?: "Language"); LanguagePickerMenu(vm.languageCode.value) { code -> if (vm.languageCode.value != code) { vm.setLanguage(code); onToggleLanguage() } } }; Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["vibe"] ?: "Haptic Feedback"); Switch(checked = vm.isHapticEnabled.value, onCheckedChange = { vm.setHapticEnabled(it) }) } } }
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(st("DEHB ARAÇLARI", "ADHD TOOLS", "HERRAMIENTAS TDAH"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
 
@@ -3169,7 +3200,7 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
                 }
             }
         }
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Text(st("BİLDİRİM VE SES", "NOTIFICATIONS & SOUND", "NOTIFICACIONES Y SONIDO"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(st("Seans Bitiş Bildirimi", "End Session Notification", "Notificación de fin de sesión")); Switch(checked = vm.isNotificationEnabled.value, onCheckedChange = { vm.setNotificationEnabled(it) }) }; Spacer(Modifier.height(8.dp)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(st("Otomatik Rahatsız Etmeyin", "Auto Do Not Disturb", "No molestar automático")); Text(st("Odaklanınca modu otomatik aç", "Enable DND when focus starts", "Activar MN al comenzar la concentración"), style = MaterialTheme.typography.labelSmall, color = Color.Gray) }; val contextInner = LocalContext.current ; Switch(checked = vm.isAutoDndEnabled.value, onCheckedChange = { vm.setAutoDndEnabled(contextInner, it) }) }; 
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Text(st("BİLDİRİM VE SES", "NOTIFICATIONS & SOUND", "NOTIFICACIONES Y SONIDO"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(st("Seans Bitiş Bildirimi", "End Session Notification", "Notificación de fin de sesión")); Switch(checked = vm.isNotificationEnabled.value, onCheckedChange = { vm.setNotificationEnabled(it) }) }; Spacer(Modifier.height(8.dp)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(st("Otomatik Rahatsız Etmeyin", "Auto Do Not Disturb", "No molestar automático")); Text(st("Odaklanınca modu otomatik aç", "Enable DND when focus starts", "Activar MN al comenzar la concentración"), style = MaterialTheme.typography.labelSmall, color = Color.Gray) }; val contextInner = LocalContext.current ; Switch(checked = vm.isAutoDndEnabled.value, onCheckedChange = { vm.setAutoDndEnabled(contextInner, it) }) }; 
             
             Spacer(Modifier.height(12.dp))
             Text(st("AMBİYANS SESLERİ (DÖNGÜ)", "AMBIENT SOUNDS (LOOP)", "SONIDOS AMBIENTALES (BUCLE)"), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
@@ -3215,7 +3246,7 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
                         }
                     }
                 }
-            } } };         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
+            } } };         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(lang["account"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
                 
@@ -5019,27 +5050,7 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
         flingBehavior = flingBehavior
     ) {
         item(key = "home_header", contentType = "header") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val showHomeProfile = vm.isLoggedIn.value || vm.userPhotoUrl.value != null
-                    if (showHomeProfile) {
-                        ProfileImage(
-                            photoUrl = vm.userPhotoUrl.value,
-                            name = vm.userName.value,
-                            email = vm.userEmail.value,
-                            size = 32.dp,
-                            border = if (!vm.isLoggedIn.value) BorderStroke(1.dp, Color.Gray.copy(alpha = 0.5f)) else null
-                        )
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Text(
-                        text = lang["home"] ?: st("Ana Sayfa", "Home", "Inicio"),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     color = TerminalGreen.copy(alpha = 0.1f),
                     shape = RoundedCornerShape(12.dp),
@@ -5139,7 +5150,8 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if(isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.05f))
+                                    .background(if(isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                                    .border(if (isSelected) 1.5.dp else 1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isSelected) 0.9f else 0.35f), RoundedCornerShape(8.dp))
                                     .clickable { vm.toggleRadio(station) },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -5149,7 +5161,7 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
                                     Text(
                                         text = station.icon, 
                                         fontSize = 18.sp, 
-                                        modifier = Modifier.alpha(if(isSelected) 1f else 0.6f)
+                                        modifier = Modifier.alpha(if(isSelected) 1f else 0.9f)
                                     )
                                 }
                             }
@@ -5244,7 +5256,8 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
             Card(
                 modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(0.3f))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     var lbTabState by remember { mutableIntStateOf(0) }
@@ -5370,23 +5383,24 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
             Card(
                 modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(0.3f))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(st("ÖDÜLLER VE İLERLEME", "REWARDS & PROGRESS", "RECOMPENSAS Y PROGRESO"), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                     Spacer(Modifier.height(12.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                             Text("🪙", fontSize = 24.sp)
                             Text("$totalCoins", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Text(st("Coin", "Coins", "Monedas"), fontSize = 10.sp, color = Color.Gray)
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                             Text("⭐", fontSize = 24.sp)
-                            Text("${com.focuspath.app.util.FocusRank.getTitle(totalXp.toLong(), currentLangCode)} / $totalXp", fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center)
-                            Text(st("Şirket Unvanı / Seviyesi", "Title / Level", "Título / Nivel"), fontSize = 10.sp, color = Color.Gray)
+                            Text("${com.focuspath.app.util.FocusRank.getTitle(totalXp.toLong(), currentLangCode)} / $totalXp", fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(st("Unvan / XP", "Title / XP", "Título / XP"), fontSize = 10.sp, color = Color.Gray)
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                             Text("🔥", fontSize = 24.sp)
                             Text("${vm.userStreak.value}", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                             Text(st("Seri", "Streak", "Racha"), fontSize = 10.sp, color = Color.Gray)
@@ -5400,7 +5414,8 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
             Card(
                 modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(0.3f))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(st("ODAKLANMA SEANSLARI (BUGÜN)", "FOCUS SESSIONS (TODAY)", "SESIONES DE ENFOQUE (HOY)"), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
@@ -5461,7 +5476,8 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
             Card(
                 modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(0.3f))
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
