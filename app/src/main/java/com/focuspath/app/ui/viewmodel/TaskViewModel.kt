@@ -3257,6 +3257,11 @@ class TaskViewModel @Inject constructor(
                 putString("saved_password", pass)
                 putBoolean("remember_me", true)
             }.apply()
+        } else {
+            prefs.edit().apply {
+                remove("saved_password")
+                putBoolean("remember_me", false)
+            }.apply()
         }
         
         isLoggedIn.value = true
@@ -3394,7 +3399,7 @@ class TaskViewModel @Inject constructor(
         }
     }
 
-    fun registerEmail(email: String, pass: String, onSuccess: () -> Unit, onError: (String) -> Unit) { 
+    fun registerEmail(email: String, pass: String, saveCredentials: Boolean = false, onSuccess: () -> Unit, onError: (String) -> Unit) { 
         viewModelScope.launch { 
             val cleanEmail = email.trim().lowercase()
             val cleanPass = pass.trim()
@@ -3408,7 +3413,7 @@ class TaskViewModel @Inject constructor(
             }
             try { 
                 val result = firebaseAuth.createUserWithEmailAndPassword(cleanEmail, cleanPass).await() 
-                handleSuccessfulLogin(result.user, cleanEmail, cleanPass, saveCredentials = false)
+                handleSuccessfulLogin(result.user, cleanEmail, cleanPass, saveCredentials = saveCredentials)
                 onSuccess()
             } catch (e: Exception) {
                 android.util.Log.w("FocusPathAuth", "Email sign-up failed: ${e.message}")

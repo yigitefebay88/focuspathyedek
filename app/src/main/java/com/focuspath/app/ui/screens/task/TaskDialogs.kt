@@ -868,16 +868,16 @@ fun AuthDialog(
                         }
                         if (isRegister) {
                             isLoading = true
-                            vm.registerEmail(email, password, onSuccess = { isLoading = false; onDismiss() }, onError = {
+                            vm.registerEmail(email, password, saveCredentials = rememberMe, onSuccess = { isLoading = false; onDismiss() }, onError = {
                                 isLoading = false
-                                vm.loginLocal(email, "", false)
+                                vm.loginLocal(email, password, rememberMe)
                                 onDismiss()
                             })
                         } else {
                             isLoading = true
                             vm.loginEmail(email, password, saveCredentials = rememberMe, onSuccess = { isLoading = false; onDismiss() }, onError = {
                                 isLoading = false
-                                vm.loginLocal(email, "", false)
+                                vm.loginLocal(email, password, rememberMe)
                                 onDismiss()
                             })
                         }
