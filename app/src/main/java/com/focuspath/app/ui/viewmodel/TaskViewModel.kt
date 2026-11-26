@@ -2305,12 +2305,25 @@ class TaskViewModel @Inject constructor(
 
     private suspend fun ensureFirebaseUserForTeam(): com.google.firebase.auth.FirebaseUser? {
         firebaseAuth.currentUser?.let { return it }
-        return try {
-            firebaseAuth.signInAnonymously().await().user
-        } catch (e: Exception) {
-            android.util.Log.w("FocusPathTeam", "Anonymous auth for team failed: ${e.message}")
-            null
+        teamAuthError = null
+        repeat(3) { attempt ->
+            try {
+                firebaseAuth.signInAnonymously().await().user?.let { return it }
+            } catch (e: Exception) {
+                teamAuthError = e.localizedMessage ?: e.javaClass.simpleName
+                android.util.Log.w("FocusPathTeam", "Anonymous auth for team failed (attempt ${attempt + 1}): ${e.message}")
+                if (attempt < 2) kotlinx.coroutines.delay(1500L * (attempt + 1))
+            }
         }
+        return null
+    }
+
+    private var teamAuthError: String? = null
+
+    private fun isNetworkAvailable(): Boolean {
+        val cm = application.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     private fun resolveTeamMemberEmail(user: com.google.firebase.auth.FirebaseUser?): String {
@@ -2376,7 +2389,10 @@ class TaskViewModel @Inject constructor(
             try {
                 if (cleanCode.length != 6) throw Exception(t("Geçersiz takım kodu.", "Invalid code", "Código inválido"))
                 val user = ensureFirebaseUserForTeam()
-                    ?: throw Exception(t("Takıma katılmak için internet bağlantısı veya giriş gerekiyor.", "Internet connection or sign-in required to join a team.", "Se requiere conexión o inicio de sesión."))
+                    ?: throw Exception(
+                        if (!isNetworkAvailable()) t("İnternet bağlantısı yok. Bağlantını kontrol edip tekrar dene.", "No internet connection. Check your connection and try again.", "Sin conexión a internet. Revisa tu conexión e inténtalo de nuevo.")
+                        else t("Takıma bağlanılamadı, birkaç saniye sonra tekrar dene.", "Could not connect to the team service, try again in a few seconds.", "No se pudo conectar, inténtalo de nuevo.") + (teamAuthError?.let { " ($it)" } ?: "")
+                    )
                 val email = resolveTeamMemberEmail(user)
                 val teamSnapshot = firestore.collection("teams").whereEqualTo("inviteCode", cleanCode).get().await()
                 if (teamSnapshot.isEmpty) throw Exception(t("Bu koda ait takım bulunamadı.", "Invalid code", "Código inválido"))
@@ -2441,7 +2457,14 @@ class TaskViewModel @Inject constructor(
     }
 
     fun fetchUserTeam() {
-        val user = firebaseAuth.currentUser ?: return
+        val current = firebaseAuth.currentUser
+        if (current == null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                if (ensureFirebaseUserForTeam() != null) withContext(Dispatchers.Main) { fetchUserTeam() }
+            }
+            return
+        }
+        val user = current
         val email = resolveTeamMemberEmail(user)
         firestore.collection("users").document(user.uid).get().addOnSuccessListener { doc ->
             val teamId = doc.getString("teamId")?.takeIf { it.isNotBlank() }
@@ -2648,7 +2671,9 @@ class TaskViewModel @Inject constructor(
     }
 
     fun syncXpToFirestore(sessionDuration: Int = 0, isFocusing: Boolean = false, forcedPhotoUrl: String? = null) {
-        val email = userEmail.value.lowercase()
+        val email = userEmail.value.lowercase().ifBlank {
+            if (userTeam.value != null && firebaseAuth.currentUser != null) resolveTeamMemberEmail(firebaseAuth.currentUser) else ""
+        }
         if (email.isBlank()) return
         
         viewModelScope.launch(Dispatchers.IO) {
@@ -3242,7 +3267,7 @@ class TaskViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 if (firebaseAuth.currentUser == null) {
-                    firebaseAuth.signInAnonymously().await()
+                    ensureFirebaseUserForTeam()
                 }
             } catch (e: Exception) {
                 android.util.Log.w("FocusPathAuth", "Anonymous login skipped: ${e.message}")
