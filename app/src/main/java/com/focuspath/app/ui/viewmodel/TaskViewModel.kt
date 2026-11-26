@@ -228,6 +228,11 @@ class TaskViewModel @Inject constructor(
     val isLeaderboardLoading = mutableStateOf(false)
     val onboardingTasks = mutableStateListOf<OnboardingTask>()
 
+    val treesGrown = mutableIntStateOf(prefs.getInt("trees_grown", 0))
+    fun addGrownTree() {
+        treesGrown.intValue += 1
+        prefs.edit().putInt("trees_grown", treesGrown.intValue).apply()
+    }
     val plantLevel = mutableIntStateOf(prefs.getInt("plant_level", 1))
     val plantGrowthXp = mutableIntStateOf(prefs.getInt("plant_growth_xp", 0))
     val lastPlantCheckTime = mutableLongStateOf(prefs.getLong("last_plant_check", System.currentTimeMillis()))

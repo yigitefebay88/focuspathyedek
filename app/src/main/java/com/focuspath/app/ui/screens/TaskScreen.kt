@@ -2812,11 +2812,15 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
             var celebrating by remember { mutableStateOf(false) }
             var lastProgress by remember { mutableStateOf(0f) }
             val wiltAnim = remember { Animatable(0f) }
+            var completedTree by remember { mutableStateOf(false) }
 
             LaunchedEffect(growthProgress) { lastProgress = growthProgress }
             LaunchedEffect(timerRunning) {
+                if (timerRunning) completedTree = false
                 if (prevRunning && !timerRunning) {
                     if (lastProgress > 0.98f) {
+                        completedTree = true
+                        vm.addGrownTree()
                         celebrating = true
                         wiltAnim.snapTo(0f)
                         delay(2600)
@@ -2841,14 +2845,14 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     SessionSprout(
-                        progress = growthProgress,
+                        progress = if (completedTree) 1f else growthProgress,
                         running = timerRunning,
                         accent = MaterialTheme.colorScheme.primary,
                         size = 88.dp,
                         wilt = wiltAnim.value
                     )
                     Text(
-                        text = com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Odak Filizi", "Focus Sprout"),
+                        text = if (completedTree) com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Odak Ağacı • 🌳 ${vm.treesGrown.intValue}", "Focus Tree • 🌳 ${vm.treesGrown.intValue}") else com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Odak Filizi", "Focus Sprout"),
                         fontSize = 9.sp,
                         color = Color.Gray,
                         fontWeight = FontWeight.Bold
