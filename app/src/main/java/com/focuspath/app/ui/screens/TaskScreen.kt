@@ -3188,7 +3188,34 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
                 Switch(checked = vm.isFireplaceEnabled.value, onCheckedChange = { vm.toggleFireplace() })
             }
 
-            Spacer(Modifier.height(12.dp)); Text(text = st("Alarm Ses Seviyesi: ", "Alarm Volume: ", "Volumen de alarma: ") + "${(vm.alarmVolume.floatValue * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = Color.Gray); Slider(value = vm.alarmVolume.floatValue, onValueChange = { vm.setAlarmVolume(it) }, valueRange = 0f..1f, colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), activeTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))); Spacer(Modifier.height(12.dp)); Text(st("Alarm Sesi", "Alarm Sound", "Sonido de alarma"), style = MaterialTheme.typography.labelSmall, color = Color.Gray); Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("default" to "🎶", "beep" to "🔔", "alarm" to "🚨").forEach { (id, icon) -> Surface(onClick = { vm.setAlarmSound(id) }, shape = RoundedCornerShape(12.dp), color = if (vm.alarmSound.value == id) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant.copy(0.3f), border = BorderStroke(1.dp, if (vm.alarmSound.value == id) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else Color.Gray.copy(0.2f)), modifier = Modifier.size(48.dp)) { Box(contentAlignment = Alignment.Center) { Text(icon, fontSize = 20.sp, modifier = Modifier.alpha(if(vm.alarmSound.value == id) 1f else 0.5f)) } } } } } };         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
+            Spacer(Modifier.height(16.dp))
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (vm.alarmVolume.floatValue <= 0.01f) "🔇" else if (vm.alarmVolume.floatValue < 0.5f) "🔉" else "🔊", fontSize = 20.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(st("Alarm Ses Seviyesi", "Alarm Volume", "Volumen de alarma"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)) {
+                            Text("${(vm.alarmVolume.floatValue * 100).toInt()}%", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
+                        }
+                    }
+                    Slider(value = vm.alarmVolume.floatValue, onValueChange = { vm.setAlarmVolume(it) }, valueRange = 0f..1f, colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary, inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(st("Alarm Sesi", "Alarm Sound", "Sonido de alarma"), fontWeight = FontWeight.SemiBold)
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(Triple("default", "🎶", st("Melodi", "Melody", "Melodía")), Triple("beep", "🔔", st("Zil", "Bell", "Campana")), Triple("alarm", "🚨", st("Alarm", "Alarm", "Alarma"))).forEach { (id, icon, label) ->
+                    val selected = vm.alarmSound.value == id
+                    Surface(onClick = { vm.setAlarmSound(id) }, shape = RoundedCornerShape(14.dp), color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant.copy(0.3f), border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Gray.copy(0.2f)), modifier = Modifier.weight(1f)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 10.dp)) {
+                            Text(icon, fontSize = 24.sp, modifier = Modifier.alpha(if (selected) 1f else 0.55f))
+                            Spacer(Modifier.height(4.dp))
+                            Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, color = if (selected) MaterialTheme.colorScheme.primary else Color.Gray)
+                        }
+                    }
+                }
+            } } };         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(lang["account"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
                 
