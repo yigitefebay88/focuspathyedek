@@ -5220,6 +5220,44 @@ private fun HomeTabFull(vm: TaskViewModel, allTasks: List<TaskEntity>, lang: Map
             }
         }
 
+        if (!vm.isPremium.value) {
+            item(key = "home_rewarded", contentType = "rewarded") {
+                val rewardContext = LocalContext.current
+                val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                val prefsAd = rewardContext.getSharedPreferences("focuspath_prefs", Context.MODE_PRIVATE)
+                var watched by remember { mutableStateOf(prefsAd.getString("LAST_REWARDED_WATCH_DATE", "") == todayStr) }
+                if (!watched) {
+                    Card(
+                        onClick = {
+                            (rewardContext as? android.app.Activity)?.let { act ->
+                                com.focuspath.app.ui.components.AdMobRewardedManager.showAd(act, placement = "home_reward", screenName = "home") {
+                                    vm.addXp(20)
+                                    vm.addCoins(50)
+                                    prefsAd.edit().putString("LAST_REWARDED_WATCH_DATE", todayStr).apply()
+                                    watched = true
+                                    Toast.makeText(rewardContext, st("Başarılı! +50 coin ve +20 XP eklendi.", "Success! +50 coins and +20 XP added.", "¡Éxito! +50 monedas y +20 XP añadidos."), Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = AccentYellow.copy(alpha = 0.08f)),
+                        border = BorderStroke(1.dp, AccentYellow.copy(alpha = 0.35f))
+                    ) {
+                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("🎬", fontSize = 24.sp)
+                            Spacer(Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(st("GÜNLÜK ÖDÜL", "DAILY REWARD", "RECOMPENSA DIARIA"), style = MaterialTheme.typography.labelSmall, color = AccentYellow, fontWeight = FontWeight.Bold)
+                                Text(st("Kısa bir video izle, +50 coin ve +20 XP kazan.", "Watch a short video, earn +50 coins and +20 XP.", "Mira un video corto y gana +50 monedas y +20 XP."), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                            }
+                            Icon(Icons.Default.PlayCircle, null, tint = AccentYellow)
+                        }
+                    }
+                }
+            }
+        }
+
         item(key = "home_dopamenu", contentType = "dopamenu") {
             Card(
                 onClick = { vm.showDopamineMenu.value = true },

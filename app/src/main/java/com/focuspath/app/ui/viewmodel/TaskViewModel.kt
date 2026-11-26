@@ -218,6 +218,13 @@ class TaskViewModel @Inject constructor(
     val monotask = mutableStateOf<TaskEntity?>(null)
     val showConfetti = mutableStateOf(false)
     val interstitialRequests = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    private var gameLevelsCompleted = 0
+    fun onGameLevelCompleted() {
+        gameLevelsCompleted++
+        if (gameLevelsCompleted % 2 == 0 && !isPremium.value) {
+            viewModelScope.launch(Dispatchers.Main) { delay(1200) ; interstitialRequests.tryEmit("game_level") }
+        }
+    }
 
     val allHabits = taskDao.getAllHabits().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

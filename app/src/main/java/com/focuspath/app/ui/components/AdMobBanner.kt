@@ -13,6 +13,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.focuspath.app.BuildConfig
@@ -37,22 +40,24 @@ fun AdMobBanner(
     visible: Boolean = true
 ) {
     var ready by rememberSaveable { mutableStateOf(false) }
+    var everVisible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!ready) {
             delay(3000)
             ready = true
         }
     }
+    if (visible) everVisible = true
 
     Box(modifier = modifier.fillMaxWidth().height(if (visible) 50.dp else 0.dp)) {
-        if (ready) {
-            BannerAdView(placement = placement, screenName = screenName)
+        if (ready && everVisible) {
+            BannerAdView(placement = placement, screenName = screenName, visible = visible)
         }
     }
 }
 
 @Composable
-private fun BannerAdView(placement: String, screenName: String) {
+private fun BannerAdView(placement: String, screenName: String, visible: Boolean) {
     val context = LocalContext.current
     val adView = remember {
         AdView(context).apply {
@@ -68,6 +73,21 @@ private fun BannerAdView(placement: String, screenName: String) {
             }
         }
         runCatching { adView.loadAd(AdRequest.Builder().build()) }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumed = true
+            if (event == Lifecycle.Event.ON_PAUSE) resumed = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(adView, visible, resumed) {
+        runCatching { if (visible && resumed) adView.resume() else adView.pause() }
     }
 
     DisposableEffect(adView) {

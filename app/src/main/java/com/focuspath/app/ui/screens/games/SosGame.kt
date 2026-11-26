@@ -147,6 +147,7 @@ fun SosGame(vm: TaskViewModel, onExit: () -> Unit) {
     fun nextLevel() {
         clearBoard()
         level += 1
+        vm.onGameLevelCompleted()
         celebrateToken += 1
         vm.playTickSound()
         status = st("Seviye $level", "Level $level")

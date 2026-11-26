@@ -301,24 +301,31 @@ fun GameSelectionMenu(
 fun HintButton(vm: TaskViewModel, onHint: () -> Unit) {
     val coins = vm.userCoins.value
     val canAfford = coins >= 20
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val canWatchAd = !canAfford && !vm.isPremium.value
+    val enabled = canAfford || canWatchAd
 
     Button(
         onClick = {
             if (canAfford) {
                 vm.addCoins(-20)
                 onHint()
+            } else if (canWatchAd) {
+                (context as? android.app.Activity)?.let { act ->
+                    com.focuspath.app.ui.components.AdMobRewardedManager.showAd(act, placement = "game_hint", screenName = "games") { onHint() }
+                }
             }
         },
-        enabled = canAfford,
+        enabled = enabled,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFFFFD600).copy(alpha = if (canAfford) 1f else 0.5f)
+            containerColor = Color(0xFFFFD600).copy(alpha = if (enabled) 1f else 0.5f)
         ),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         modifier = Modifier.height(32.dp)
     ) {
-        Icon(Icons.Default.Lightbulb, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+        Icon(if (canWatchAd) Icons.Default.PlayCircle else Icons.Default.Lightbulb, null, tint = Color.Black, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text("İpucu (-20 🪙)", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(if (canWatchAd) "İpucu (🎬 reklam izle)" else "İpucu (-20 🪙)", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -343,7 +350,7 @@ fun StroopGame(vm: TaskViewModel, onExit: () -> Unit) {
     var timeLeft by remember { mutableStateOf(15) }
 
     LaunchedEffect(score) {
-        if (score > 0 && score % 100 == 0) level++
+        if (score > 0 && score % 100 == 0) { level++; vm.onGameLevelCompleted() }
     }
 
     LaunchedEffect(currentPair, isFinished) {
@@ -410,7 +417,7 @@ fun MemoryGame(vm: TaskViewModel, onExit: () -> Unit) {
         if (matched.size == gameIcons.size && matched.size > 0) {
             delay(1000L)
             score += 50
-            level++
+            level++; vm.onGameLevelCompleted()
             matched.clear()
             revealed.clear()
             gameIcons = (icons + icons).shuffled()
@@ -553,7 +560,7 @@ fun CubeCountGame(vm: TaskViewModel, onExit: () -> Unit) {
                                         if (isCorrect) {
                                             score += 25
                                             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                                                level++
+                                                level++; vm.onGameLevelCompleted()
                                                 gameState = "PREVIEW"
                                             }, 1000)
                                         } else {
@@ -971,7 +978,7 @@ fun MathBallGame(vm: TaskViewModel, onExit: () -> Unit) {
                     Box(modifier = Modifier.aspectRatio(1f).clip(CircleShape).background(ballColor.copy(alpha = 0.8f)).border(3.dp, Color.White.copy(alpha = 0.5f), CircleShape).clickable { 
                         if (option == currentQuestion.correctAnswer) {
                             score += 10
-                            if (score > 0 && score % 50 == 0) level++
+                            if (score > 0 && score % 50 == 0) { level++; vm.onGameLevelCompleted() }
                         } else {
                             score = (score - 5).coerceAtLeast(0)
                         }
@@ -1053,7 +1060,7 @@ fun SpotDifferenceGame(vm: TaskViewModel, onExit: () -> Unit) {
                     Box(modifier = Modifier.aspectRatio(1f).background(Color.Black.copy(alpha = 0.1f), RoundedCornerShape(4.dp)).border(1.dp, Color.White.copy(alpha = 0.05f)).clickable(enabled = !isGameOver) {
                         if (isDifferent) {
                             score += 20
-                            level++
+                            level++; vm.onGameLevelCompleted()
                             timeLeft = (timeLeft + 5).coerceAtMost(30)
                             currentSet = sets.random()
                             differentIndex = Random.nextInt(gridSize * gridSize)
@@ -1633,7 +1640,7 @@ fun QuickSumGame(vm: TaskViewModel, onExit: () -> Unit) {
                                         showLike = true
                                         score += next.size * 10 + timeLeft
                                         if (level < configs.lastIndex) {
-                                            level++
+                                            level++; vm.onGameLevelCompleted()
                                             buildRound(level)
                                         } else {
                                             outcome = GameOutcome.WIN
@@ -1674,7 +1681,7 @@ fun WhatIsMissingGame(vm: TaskViewModel, onExit: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize().padding(16.dp)) {
             Text("SEVİYE: $level/5", fontWeight = FontWeight.Bold); Text(text = if (gameState == "PREVIEW") "NESNELERİ AKLINDA TUT!" else "HANGİSİ KAYBOLDU?", style = MaterialTheme.typography.labelSmall, color = terminalColor); Spacer(Modifier.height(40.dp))
             LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.height(180.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = false) { items(currentIcons) { icon -> Card(modifier = Modifier.aspectRatio(1f), colors = CardDefaults.cardColors(containerColor = terminalColor.copy(0.1f)), border = BorderStroke(1.dp, terminalColor.copy(0.3f))) { Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Icon(icon, null, tint = terminalColor, modifier = Modifier.size(32.dp)) } } } }
-            Spacer(Modifier.height(40.dp)); if (gameState == "MISSING") { Text("SEÇENEKLER:", style = MaterialTheme.typography.titleSmall); Spacer(Modifier.height(16.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { options.forEach { opt -> Card(modifier = Modifier.size(60.dp).clickable { if (opt == missingIcon) { score += 20; level++; gameState = "PREVIEW" } else level = 6 }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) { Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Icon(opt, null, tint = Color.White, modifier = Modifier.size(32.dp)) } } } } }
+            Spacer(Modifier.height(40.dp)); if (gameState == "MISSING") { Text("SEÇENEKLER:", style = MaterialTheme.typography.titleSmall); Spacer(Modifier.height(16.dp)); Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { options.forEach { opt -> Card(modifier = Modifier.size(60.dp).clickable { if (opt == missingIcon) { score += 20; level++; vm.onGameLevelCompleted(); gameState = "PREVIEW" } else level = 6 }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) { Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Icon(opt, null, tint = Color.White, modifier = Modifier.size(32.dp)) } } } } }
         }
     }
 }
@@ -1740,7 +1747,7 @@ fun NumberPuzzleGame(vm: TaskViewModel, onExit: () -> Unit) {
                             vm.playTickSound()
                             if (nextTarget > total) {
                                 if (level < levelConfigs.lastIndex) {
-                                    level++
+                                    level++; vm.onGameLevelCompleted()
                                     loadLevel(level)
                                 } else {
                                     outcome = GameOutcome.WIN
@@ -1871,7 +1878,7 @@ fun SlidingPuzzleGame(vm: TaskViewModel, onExit: () -> Unit) {
                                     val bonus = ((par - moves).coerceAtLeast(0)) * 2
                                     score += 100 + timeLeft * 2 + bonus
                                     if (level < configs.lastIndex) {
-                                        level++
+                                        level++; vm.onGameLevelCompleted()
                                         loadLevel(level)
                                     } else {
                                         outcome = GameOutcome.WIN

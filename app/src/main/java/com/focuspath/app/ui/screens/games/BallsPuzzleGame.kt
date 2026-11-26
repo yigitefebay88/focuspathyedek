@@ -96,6 +96,7 @@ fun BallsPuzzleGame(vm: TaskViewModel, onExit: () -> Unit) {
     fun nextLevel() {
         score += 100
         level += 1
+        vm.onGameLevelCompleted()
         val colors = minOf(BALL_COLORS.size, difficulty.colors + (level - 1) / 2)
         tubes = generateTubes(colors)
         selected = null

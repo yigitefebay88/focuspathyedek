@@ -21,7 +21,7 @@ object AdMobInterstitialManager {
     private val BLOCKED_SCREENS = setOf("settings", "purchase", "paywall", "timer")
 
     @Volatile var enabled = true
-    @Volatile var cooldownMs = 120_000L
+    @Volatile var cooldownMs = 60_000L
     @Volatile var startupGraceMs = 60_000L
 
     private const val MAX_AD_AGE_MS = 55 * 60 * 1000L
@@ -61,7 +61,7 @@ object AdMobInterstitialManager {
             com.google.firebase.firestore.FirebaseFirestore.getInstance().collection("app_config").document("ads").get()
                 .addOnSuccessListener { doc ->
                     doc.getBoolean("interstitial_enabled")?.let { enabled = it }
-                    doc.getLong("cooldown_sec")?.let { cooldownMs = (it * 1000).coerceAtLeast(120_000L) }
+                    doc.getLong("cooldown_sec")?.let { cooldownMs = (it * 1000).coerceAtLeast(60_000L) }
                     doc.getLong("startup_grace_sec")?.let { startupGraceMs = (it * 1000).coerceAtLeast(0L) }
                 }
                 .addOnFailureListener { e ->
