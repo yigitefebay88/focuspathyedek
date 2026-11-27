@@ -59,6 +59,7 @@ class FocusService : Service() {
             ACTION_START -> {
                 isPomodoro = intent.getBooleanExtra(EXTRA_IS_POMODORO, true)
                 val duration = intent.getLongExtra(EXTRA_DURATION, 25 * 60 * 1000L)
+                prefs.edit().remove("TIMER_PAUSED").remove("TIMER_PAUSED_LEFT").apply()
 
                 if (isPomodoro) {
                     val targetEndTime = System.currentTimeMillis() + duration
@@ -86,6 +87,8 @@ class FocusService : Service() {
                     .remove("TIMER_TARGET_END")
                     .remove("TIMER_START_ELAPSED")
                     .remove("TIMER_ELAPSED_BASE")
+                    .remove("TIMER_PAUSED")
+                    .remove("TIMER_PAUSED_LEFT")
                     .apply()
                 toggleDnd(false)
                 completionPlayer?.let { try { if(it.isPlaying) it.stop(); it.release() } catch(e: Exception) {} }
@@ -157,16 +160,19 @@ class FocusService : Service() {
         timeLeftMillis = duration
         timeElapsedMillis = initialElapsed
         currentTime = if (isPomodoro) timeLeftMillis else timeElapsedMillis
+        val pomodoroTargetEnd = if (isPomodoro) System.currentTimeMillis() + duration else 0L
         
         timerJob = serviceScope.launch {
             var pomodoroElapsedMillis = 0L
             var lastRecordedMinute = if (isPomodoro) 0L else (initialElapsed / 60000)
+            var tickCount = 0L
             
             while (isRunning) {
                 delay(1000)
+                tickCount++
                 if (isPomodoro) {
-                    timeLeftMillis = (timeLeftMillis - 1000).coerceAtLeast(0L)
-                    pomodoroElapsedMillis += 1000
+                    timeLeftMillis = (pomodoroTargetEnd - System.currentTimeMillis()).coerceAtLeast(0L)
+                    pomodoroElapsedMillis = (duration - timeLeftMillis).coerceAtLeast(0L)
                     currentTime = timeLeftMillis
                     
                     val elapsedMinutes = pomodoroElapsedMillis / 60000
@@ -200,7 +206,7 @@ class FocusService : Service() {
                     }
                 }
                 
-                if (currentTime % 10000 == 0L) {
+                if (tickCount % 10 == 0L) {
                     serviceScope.launch {
                         try {
                             com.focuspath.app.widget.PomoWidget().updateAll(applicationContext)

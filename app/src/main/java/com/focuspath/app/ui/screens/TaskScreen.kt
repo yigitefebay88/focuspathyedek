@@ -651,7 +651,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                     0 -> HomeTabFull(vm, allTasksList, lang, currentLangCode, totalFocusMins, completedSessions, interruptedSessions) { coroutineScope.launch { pagerState.animateScrollToPage(it) } }
                     1 -> TaskTabFull(vm, taskList, allTasksList, selectedDate, lang, currentLangCode, greeting, currentQuote, haptic, context, isLandscape, { showClearDialog = true }, { showEditDialog = it }, { showDeleteConfirm = it }, { showReminderDialog = it }, { showQuoteHistory = true }, { coroutineScope.launch { pagerState.animateScrollToPage(2) } })
                     2 -> GamesTabFull(vm, currentLangCode)
-                    3 -> CalendarTabFull(vm, lang, currentMonthName, selectedDay, allTasksList, { selectedDay = it }, isEnglish, context, timerRunning, isPomodoroMode, timeLeft, timeElapsed, pomodoroTotalMillis, selectedFocusSound, completedSessions, { vm.toggleTimer(context, it) }, { vm.isPomodoroMode.value = it }, { vm.pomodoroTotalMillis.longValue = it ; vm.timeLeft.longValue = it }, { selectedFocusSound = it }, { showZenMode = true })
+                    3 -> CalendarTabFull(vm, lang, currentMonthName, selectedDay, allTasksList, { selectedDay = it }, isEnglish, context, timerRunning, isPomodoroMode, timeLeft, timeElapsed, pomodoroTotalMillis, selectedFocusSound, completedSessions, { vm.toggleTimer(context, it) }, { if (!vm.timerRunning.value && !vm.isTimerPaused.value) vm.isPomodoroMode.value = it }, { vm.pomodoroTotalMillis.longValue = it ; vm.timeLeft.longValue = it }, { selectedFocusSound = it }, { showZenMode = true })
                     4 -> OfficeTabFull(vm, isEnglish, context, allTasksList, completedSessions, { showLiveSession = true }) { showDirectChat = it }
                     5 -> WaterTabFull(vm, isEnglish)
                     6 -> SettingsTabFull(vm, lang, isEnglish, onLoginClick, { 
@@ -2767,7 +2767,7 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
 
             Box(contentAlignment = Alignment.Center) {
                 // ADHD FEATURE: Visual Time Timer (Eksilen Kırmızı Halkalı)
-                val progress = if (isPomodoroMode) timeLeft.toFloat() / (pomodoroTotalMillis) else 1f
+                val progress = if (isPomodoroMode) (timeLeft.toFloat() / pomodoroTotalMillis.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f) else 1f
 
                 CircularProgressIndicator(
                     progress = { 1f },
@@ -2972,8 +2972,9 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
                     }
                 }
 
-                IconButton({ onModeToggle(!isPomodoroMode) }) { 
-                    Icon(if(isPomodoroMode) Icons.Default.Timer else Icons.Default.HourglassEmpty, null, tint = MaterialTheme.colorScheme.primary) 
+                val modeToggleEnabled = !timerRunning && !vm.isTimerPaused.value
+                IconButton(onClick = { onModeToggle(!isPomodoroMode) }, enabled = modeToggleEnabled) { 
+                    Icon(if(isPomodoroMode) Icons.Default.Timer else Icons.Default.HourglassEmpty, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = if (modeToggleEnabled) 1f else 0.3f)) 
                 }
                 
                 if(vm.isPremium.value) {

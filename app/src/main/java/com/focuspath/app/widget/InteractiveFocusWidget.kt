@@ -194,6 +194,11 @@ class ToggleTimerAction : ActionCallback {
         val action = parameters[PARAM_ACTION] ?: return
         val intent = Intent(context, FocusService::class.java).apply {
             this.action = action
+            if (action == FocusService.ACTION_START) {
+                val prefs = context.getSharedPreferences("focuspath_prefs", Context.MODE_PRIVATE)
+                putExtra(FocusService.EXTRA_IS_POMODORO, true)
+                putExtra(FocusService.EXTRA_DURATION, prefs.getLong("TIMER_INITIAL_DURATION", 25 * 60 * 1000L))
+            }
         }
         
         try {

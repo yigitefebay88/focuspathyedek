@@ -842,6 +842,7 @@ class TaskViewModel @Inject constructor(
         
         timerRunning.value = false
         isTimerPaused.value = false
+        prefs.edit().remove("TIMER_PAUSED").remove("TIMER_PAUSED_LEFT").apply()
         setFocusActive(false)
 
         if (completed) {
@@ -1467,6 +1468,16 @@ class TaskViewModel @Inject constructor(
         } else {
             isFocusActive.value = false
             timerRunning.value = false
+            if (prefs.getBoolean("TIMER_PAUSED", false)) {
+                isTimerPaused.value = true
+                isPomodoroMode.value = isPomodoro
+                pomodoroTotalMillis.longValue = prefs.getLong("TIMER_INITIAL_DURATION", 25 * 60 * 1000L)
+                if (isPomodoro) {
+                    timeLeft.longValue = prefs.getLong("TIMER_PAUSED_LEFT", pomodoroTotalMillis.longValue)
+                } else {
+                    timeElapsed.longValue = prefs.getLong("TIMER_ELAPSED_BASE", 0L)
+                }
+            }
             updateAmbientSounds()
         }
 
@@ -1474,17 +1485,49 @@ class TaskViewModel @Inject constructor(
         timerSyncJob = viewModelScope.launch {
             while (true) {
                 delay(1000L)
+                if (!timerRunning.value && FocusService.isRunning) {
+                    val servicePomodoro = prefs.getBoolean("TIMER_IS_POMODORO", true)
+                    val serviceEnd = prefs.getLong("TIMER_TARGET_END", 0L)
+                    val externalSession = if (servicePomodoro) {
+                        serviceEnd > System.currentTimeMillis()
+                    } else {
+                        prefs.getLong("TIMER_START_ELAPSED", 0L) > 0L
+                    }
+                    if (externalSession) {
+                        isTimerPaused.value = false
+                        isPomodoroMode.value = servicePomodoro
+                        if (servicePomodoro) {
+                            pomodoroTotalMillis.longValue = prefs.getLong("TIMER_INITIAL_DURATION", 25 * 60 * 1000L)
+                        }
+                        timerRunning.value = true
+                        setFocusActive(true, serviceEnd)
+                    }
+                }
                 if (timerRunning.value) {
                     if (isPomodoroMode.value) {
-                        timeLeft.longValue = FocusService.currentTime
-                        if (!FocusService.isRunning) {
+                        val end = prefs.getLong("TIMER_TARGET_END", 0L)
+                        if (end > 0L) {
+                            timeLeft.longValue = (end - System.currentTimeMillis()).coerceAtLeast(0L)
+                        } else if (FocusService.isRunning) {
+                            timeLeft.longValue = FocusService.currentTime
+                        }
+                        if (end > 0L && timeLeft.longValue <= 0L && !FocusService.isRunning) {
+                            prefs.edit().remove("TIMER_TARGET_END").apply()
+                            recordSessionResult(true)
+                        } else if (end <= 0L && !FocusService.isRunning) {
                             timerRunning.value = false
                             isFocusActive.value = false
                             updateAmbientSounds()
                         }
                     } else {
-                        timeElapsed.longValue = FocusService.currentTime
-                        if (!FocusService.isRunning) {
+                        val startElapsed = prefs.getLong("TIMER_START_ELAPSED", 0L)
+                        if (startElapsed > 0L) {
+                            val base = prefs.getLong("TIMER_ELAPSED_BASE", 0L)
+                            timeElapsed.longValue = base + (System.currentTimeMillis() - startElapsed).coerceAtLeast(0L)
+                        } else if (FocusService.isRunning) {
+                            timeElapsed.longValue = FocusService.currentTime
+                        }
+                        if (startElapsed <= 0L && !FocusService.isRunning) {
                             timerRunning.value = false
                             isFocusActive.value = false
                             updateAmbientSounds()
@@ -1524,10 +1567,33 @@ class TaskViewModel @Inject constructor(
             val targetEnd = if (isPomodoroMode.value) {
                 System.currentTimeMillis() + if (isResume) timeLeft.longValue else pomodoroTotalMillis.longValue
             } else 0L
+            prefs.edit().remove("TIMER_PAUSED").remove("TIMER_PAUSED_LEFT").apply()
+            if (isPomodoroMode.value) {
+                prefs.edit()
+                    .putLong("TIMER_TARGET_END", targetEnd)
+                    .putBoolean("TIMER_IS_POMODORO", true)
+                    .putLong("TIMER_INITIAL_DURATION", pomodoroTotalMillis.longValue)
+                    .apply()
+            } else {
+                prefs.edit()
+                    .putBoolean("TIMER_IS_POMODORO", false)
+                    .putLong("TIMER_START_ELAPSED", System.currentTimeMillis())
+                    .putLong("TIMER_ELAPSED_BASE", if (isResume) timeElapsed.longValue else 0L)
+                    .apply()
+            }
             setFocusActive(true, targetEnd)
         } else {
             timerRunning.value = false
             isTimerPaused.value = true
+            prefs.edit()
+                .remove("TIMER_TARGET_END")
+                .remove("TIMER_START_ELAPSED")
+                .putLong("TIMER_ELAPSED_BASE", timeElapsed.longValue)
+                .putBoolean("TIMER_PAUSED", true)
+                .putBoolean("TIMER_IS_POMODORO", isPomodoroMode.value)
+                .putLong("TIMER_PAUSED_LEFT", timeLeft.longValue)
+                .putLong("TIMER_INITIAL_DURATION", pomodoroTotalMillis.longValue)
+                .apply()
             
             val intent = Intent(context, FocusService::class.java).apply { action = FocusService.ACTION_PAUSE }
             try {
@@ -1551,6 +1617,13 @@ class TaskViewModel @Inject constructor(
         isTimerPaused.value = false
         timeLeft.longValue = pomodoroTotalMillis.longValue
         timeElapsed.longValue = 0L
+        prefs.edit()
+            .remove("TIMER_TARGET_END")
+            .remove("TIMER_START_ELAPSED")
+            .remove("TIMER_ELAPSED_BASE")
+            .remove("TIMER_PAUSED")
+            .remove("TIMER_PAUSED_LEFT")
+            .apply()
         
         val intent = Intent(context, FocusService::class.java).apply { action = FocusService.ACTION_STOP }
         try {
