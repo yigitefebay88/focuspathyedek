@@ -162,6 +162,8 @@ class TaskViewModel @Inject constructor(
     val userCoins = mutableStateOf(prefs.getInt("user_coins", 0))
     val lifetimeCoins = mutableStateOf(prefs.getInt("lifetime_coins", 0))
     val officeLevel = mutableStateOf(prefs.getInt("office_level", 1))
+    val officeSoundEnabled = mutableStateOf(prefs.getBoolean("office_sound_enabled", false))
+    fun setOfficeSound(on: Boolean) { officeSoundEnabled.value = on ; prefs.edit().putBoolean("office_sound_enabled", on).apply() }
     val officeVaultCoins = mutableIntStateOf(0)
     val officeNeglectDays = mutableIntStateOf(0)
     fun officeVaultCap(): Int = officeCoinsPerHour() * 8
@@ -1640,7 +1642,7 @@ class TaskViewModel @Inject constructor(
 
     fun playKeyboardSound(play: Boolean) {
         if (play && isFocusActive.value) {
-            if (keyboardStreamId == 0) keyboardStreamId = soundPool?.play(keyboardSoundId, 0.25f, 0.25f, 1, -1, 1.0f) ?: 0
+            if (keyboardStreamId == 0) keyboardStreamId = soundPool?.play(keyboardSoundId, 0.08f, 0.08f, 1, -1, 1.0f) ?: 0
         } else {
             if (keyboardStreamId != 0) { soundPool?.stop(keyboardStreamId) ; keyboardStreamId = 0 }
         }
@@ -1648,7 +1650,7 @@ class TaskViewModel @Inject constructor(
 
     fun playMouseSound(play: Boolean) {
         if (play && isFocusActive.value) {
-            if (mouseStreamId == 0) mouseStreamId = soundPool?.play(mouseSoundId, 0.2f, 0.2f, 1, -1, 1.0f) ?: 0
+            if (mouseStreamId == 0) mouseStreamId = soundPool?.play(mouseSoundId, 0.06f, 0.06f, 1, -1, 1.0f) ?: 0
         } else {
             if (mouseStreamId != 0) { soundPool?.stop(mouseStreamId) ; mouseStreamId = 0 }
         }

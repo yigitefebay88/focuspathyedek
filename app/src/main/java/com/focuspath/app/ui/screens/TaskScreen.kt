@@ -220,9 +220,10 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     val isAnyTyping by remember { derivedStateOf { vm.workers.any { it.currentAction == WorkerAction.TYPING } } }
     val isAnyMousing by remember { derivedStateOf { vm.workers.any { it.currentAction == WorkerAction.MOUSE } } }
 
-    LaunchedEffect(isAnyTyping, isAnyMousing, focusActive, showLiveSession) {
-        vm.playKeyboardSound(isAnyTyping && focusActive && !showLiveSession)
-        vm.playMouseSound(isAnyMousing && focusActive && !showLiveSession)
+    val officeSoundOn = vm.officeSoundEnabled.value && selectedTab == 4
+    LaunchedEffect(isAnyTyping, isAnyMousing, focusActive, showLiveSession, officeSoundOn) {
+        vm.playKeyboardSound(isAnyTyping && focusActive && !showLiveSession && officeSoundOn)
+        vm.playMouseSound(isAnyMousing && focusActive && !showLiveSession && officeSoundOn)
     }
     val prefs = remember { context.getSharedPreferences("focuspath_prefs", android.content.Context.MODE_PRIVATE) }
     
@@ -3912,6 +3913,9 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                     }
                 }
 
+                IconButton(onClick = { vm.setOfficeSound(!vm.officeSoundEnabled.value) }) {
+                    Icon(if (vm.officeSoundEnabled.value) Icons.Default.VolumeUp else Icons.Default.VolumeOff, null, tint = if (vm.officeSoundEnabled.value) AccentYellow else Color.Gray)
+                }
                 IconButton(onClick = { vm.resetOfficePositions() }) {
                     Icon(Icons.Default.RestartAlt, null, tint = AccentRed)
                 }
