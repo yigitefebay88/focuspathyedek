@@ -162,6 +162,49 @@ class TaskViewModel @Inject constructor(
     val userCoins = mutableStateOf(prefs.getInt("user_coins", 0))
     val lifetimeCoins = mutableStateOf(prefs.getInt("lifetime_coins", 0))
     val officeLevel = mutableStateOf(prefs.getInt("office_level", 1))
+    val officeVaultCoins = mutableIntStateOf(0)
+    val officeNeglectDays = mutableIntStateOf(0)
+    fun officeVaultCap(): Int = officeCoinsPerHour() * 8
+    fun officeCoinsPerHour(): Int = 6 + officeLevel.value * 4
+    private fun refreshOfficeVault() {
+        val now = System.currentTimeMillis()
+        val last = prefs.getLong("office_vault_tick", 0L)
+        var vault = prefs.getInt("office_vault_coins", 0)
+        if (last > 0L) {
+            val hours = ((now - last).coerceAtLeast(0L)) / 3600000.0
+            vault = (vault + (hours * officeCoinsPerHour()).toInt()).coerceAtMost(officeVaultCap())
+        }
+        val newTick = if (last > 0L) last + (((now - last) / 60000L) * 60000L) else now
+        prefs.edit().putInt("office_vault_coins", vault).putLong("office_vault_tick", if (vault >= officeVaultCap()) now else newTick).apply()
+        officeVaultCoins.intValue = vault
+    }
+    private fun addOfficeFocusIncome(minutes: Int) {
+        refreshOfficeVault()
+        val v = (officeVaultCoins.intValue + minutes * officeLevel.value * 2).coerceAtMost(officeVaultCap())
+        officeVaultCoins.intValue = v
+        prefs.edit().putInt("office_vault_coins", v).apply()
+    }
+    fun collectOfficeVault() {
+        refreshOfficeVault()
+        val v = officeVaultCoins.intValue
+        if (v > 0) {
+            addCoins(v)
+            officeVaultCoins.intValue = 0
+            prefs.edit().putInt("office_vault_coins", 0).putLong("office_vault_tick", System.currentTimeMillis()).apply()
+        }
+        officeNeglectDays.intValue = 0
+    }
+    private fun initOfficeState() {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val today = fmt.format(Date())
+        val seen = prefs.getString("office_last_seen_date", "") ?: ""
+        if (seen.isNotEmpty() && seen != today) {
+            val d = try { ((fmt.parse(today)!!.time - fmt.parse(seen)!!.time) / 86400000L).toInt() } catch (_: Exception) { 0 }
+            officeNeglectDays.intValue = d.coerceAtLeast(0)
+        }
+        prefs.edit().putString("office_last_seen_date", today).apply()
+        refreshOfficeVault()
+    }
     val plantWateredPulse = mutableStateOf(false)
     val dailyFocusMinutes = mutableIntStateOf(
         if (prefs.getString("LAST_QUEST_DATE", "") == SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()))
@@ -464,7 +507,8 @@ class TaskViewModel @Inject constructor(
         RadioStation("Chill Out", "", "☕", isLocal = true, resId = com.focuspath.app.R.raw.chill),
         RadioStation("Deep Zen", "", "🧠", isLocal = true, resId = com.focuspath.app.R.raw.zen),
         RadioStation("Rainy Mood", "", "🌧️", isLocal = true, resId = com.focuspath.app.R.raw.rain),
-        RadioStation("Fireplace", "", "🔥", isLocal = true, resId = com.focuspath.app.R.raw.fireplace)
+        RadioStation("Fireplace", "", "🔥", isLocal = true, resId = com.focuspath.app.R.raw.fireplace),
+        RadioStation("Ocean Waves", "", "🌊", isLocal = true, resId = com.focuspath.app.R.raw.ocean)
     )
 
     private var liveFocusRegistration: com.google.firebase.firestore.ListenerRegistration? = null
@@ -1791,7 +1835,11 @@ class TaskViewModel @Inject constructor(
 
         val finalWorkers = mutableListOf<WorkerInfo>()
         activeDeskIds.forEachIndexed { i, deskId ->
-            val topPeer = priorityList.getOrNull(i) ?: return@forEachIndexed
+            val topPeer = priorityList.getOrNull(i) ?: run {
+                val existing = workers.find { it.id == "local_$deskId" }
+                finalWorkers.add(existing ?: localOfficeWorker(deskId, i))
+                return@forEachIndexed
+            }
             val indexInDefault = deskId.removePrefix("desk_setup_").toIntOrNull() ?: 0
             val deskOffset = when(indexInDefault) { 0 -> Offset(-90f, 0f) ; 1 -> Offset(0f, 0f) ; else -> Offset(90f, 0f) }
             val spawnPos = itemPositions[deskId] ?: deskOffset
@@ -2158,13 +2206,21 @@ class TaskViewModel @Inject constructor(
 
     private fun updateFriendWorkers() {}
 
+    private fun localOfficeWorker(deskId: String, i: Int): WorkerInfo {
+        val names = listOf("Ayşe", "Mehmet", "Zeynep", "Can", "Elif", "Burak", "Deniz", "Selin")
+        val idx = deskId.removePrefix("desk_setup_").toIntOrNull() ?: i
+        val deskOffset = when(idx) { 0 -> Offset(-90f, 0f) ; 1 -> Offset(0f, 0f) ; else -> Offset(90f, 0f) }
+        val pos = itemPositions[deskId] ?: deskOffset
+        return WorkerInfo(id = "local_$deskId", name = names[i % names.size], deskId = deskId, currentPos = pos, targetPos = pos, currentAction = WorkerAction.IDLE)
+    }
+
     private fun initializeWorkers() {
         workers.clear()
         val activeUsers = leaderboard.value.filter { it.uid != "me" && it.isFocusing }.sortedBy { it.uid }
         val activeDeskIds = visibleItems.filter { it.startsWith("desk_setup_") }.sorted()
         val roomBase = Offset(0f, 0f)
         activeDeskIds.forEachIndexed { i, deskId ->
-            val lbUser = activeUsers.getOrNull(i) ?: return@forEachIndexed
+            val lbUser = activeUsers.getOrNull(i) ?: run { workers.add(localOfficeWorker(deskId, i)) ; return@forEachIndexed }
             val indexInDefault = deskId.removePrefix("desk_setup_").toIntOrNull() ?: 0
             val deskOffset = when(indexInDefault) { 0 -> Offset(-90f, 0f) ; 1 -> Offset(0f, 0f) ; else -> Offset(90f, 0f) }
             val spawnPos = itemPositions[deskId] ?: (roomBase + deskOffset)
@@ -2202,6 +2258,7 @@ class TaskViewModel @Inject constructor(
         val hasDesk = worker.deskId.isNotEmpty()
         val currentDeskPos = if (hasDesk) (itemPositions[worker.deskId] ?: worker.currentPos) else worker.currentPos
         val nextAction = when {
+            !isFocusActive && officeNeglectDays.intValue >= 1 -> WorkerAction.RESTING
             isFocusActive && hasDesk -> when { rand < 12 -> { val questionsList = listOf("Bug'ı çözemedim, yardım?", "API dokümanı nerede?", "PR bekliyor!", "Fix this bug?", "PR is ready!") ; workers[idx] = workers[idx].copy(interactionText = questionsList.random()) ; WorkerAction.ASKING } ; rand < 45 -> { workers[idx] = workers[idx].copy(interactionText = null) ; WorkerAction.TYPING } ; rand < 75 -> { workers[idx] = workers[idx].copy(interactionText = null) ; WorkerAction.MOUSE } ; rand < 90 -> { workers[idx] = workers[idx].copy(interactionText = null) ; WorkerAction.WORKING } ; else -> { workers[idx] = workers[idx].copy(interactionText = null) ; WorkerAction.THINKING } }
             !isFocusActive && hasDesk -> if (worker.movementCount >= 2) { if (Math.abs(worker.currentPos.x - currentDeskPos.x) > 5f || Math.abs(worker.currentPos.y - currentDeskPos.y) > 5f) { startWalking(idx, currentDeskPos) ; return } ; WorkerAction.IDLE } else when { rand < 10 -> WorkerAction.TYPING ; rand < 20 -> WorkerAction.MOUSE ; rand < 60 -> { incrementMovement(idx) ; startWalking(idx, Offset(120f, -60f)) ; return } ; rand < 75 -> { incrementMovement(idx) ; startWalking(idx, Offset(-120f, 60f)) ; return } ; else -> { if (Math.abs(worker.currentPos.x - currentDeskPos.x) > 30f) { if ((0..1).random() == 0) { startWalking(idx, currentDeskPos) ; return } } ; WorkerAction.IDLE } }
             else -> when { rand < 30 -> WorkerAction.THINKING ; rand < 60 -> WorkerAction.IDLE ; else -> WorkerAction.RESTING }
@@ -3008,6 +3065,8 @@ class TaskViewModel @Inject constructor(
             dailyFocusMinutes.intValue = 0
         }
         growPlant(minutes)
+        addOfficeFocusIncome(minutes)
+        officeNeglectDays.intValue = 0
         val newFocus = prefs.getInt("DAILY_FOCUS_CURRENT", 0) + minutes
         dailyFocusMinutes.intValue = newFocus
         prefs.edit().putInt("DAILY_FOCUS_CURRENT", newFocus).apply()
@@ -4821,6 +4880,7 @@ class TaskViewModel @Inject constructor(
         val lastTime = prefs.getLong("last_water_reminder_time", 0L)
         isWaterRewardAvailable.value = lastTime > 0 && (System.currentTimeMillis() - lastTime < 2 * 60 * 60 * 1000L)
 
+        initOfficeState()
         loadOnboardingTasks()
         
         viewModelScope.launch {

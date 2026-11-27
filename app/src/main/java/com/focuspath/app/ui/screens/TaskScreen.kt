@@ -3877,7 +3877,7 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
     
     // ODA KARARTMA ANİMASYONU
     val ambientAlpha by animateFloatAsState(
-        targetValue = if (isFocusActive) 0.5f else 1f,
+        targetValue = if (isFocusActive) 0.5f else if (vm.officeNeglectDays.intValue >= 1) 0.6f else 1f,
         animationSpec = tween(1500), label = "OfficeLight"
     )
 
@@ -3914,6 +3914,24 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
 
                 IconButton(onClick = { vm.resetOfficePositions() }) {
                     Icon(Icons.Default.RestartAlt, null, tint = AccentRed)
+                }
+            }
+        }
+        run {
+            val vault = vm.officeVaultCoins.intValue ; val cap = vm.officeVaultCap() ; val neglect = vm.officeNeglectDays.intValue
+            fun st(tr: String, en: String, es: String) = com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, tr, en, es)
+            Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, AccentYellow.copy(alpha = 0.4f))) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (neglect >= 1) Text(st("Ofisin seni bekliyor! Çalışanlar tembelleşti, ofis tozlandı. Bir seans başlat ya da kasayı topla.", "Your office is waiting! Workers got lazy and dust piled up. Start a session or collect the vault.", "¡Tu oficina te espera! Los empleados se han vuelto perezosos. Inicia una sesión o recoge la caja."), fontSize = 12.sp, color = AccentRed, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(st("OFİS KASASI", "OFFICE VAULT", "CAJA DE LA OFICINA"), fontSize = 11.sp, fontWeight = FontWeight.Black, color = AccentYellow)
+                            Text("$vault / $cap 🪙", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(st("Ofis saatte ${vm.officeCoinsPerHour()} altın kazanır (en çok 8 saat). Odaklanınca daha hızlı dolar.", "Office earns ${vm.officeCoinsPerHour()} coins/hour (max 8 hours). Focusing fills it faster.", "La oficina gana ${vm.officeCoinsPerHour()} monedas/hora (máx. 8 horas). Concentrarte la llena más rápido."), fontSize = 10.sp, color = Color.Gray)
+                        }
+                        Button(onClick = { vm.collectOfficeVault() }, enabled = vault > 0) { Text(st("TOPLA", "COLLECT", "RECOGER"), fontWeight = FontWeight.Black) }
+                    }
+                    LinearProgressIndicator(progress = { (vault.toFloat() / cap.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = AccentYellow)
                 }
             }
         }

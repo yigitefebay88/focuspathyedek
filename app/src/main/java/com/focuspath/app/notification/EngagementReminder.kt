@@ -105,13 +105,23 @@ object EngagementReminder {
             if (lastNotified.isNotEmpty() && sinceLastNotified < 7) return
         }
 
+        val vaultHours = if (daysAway >= 1) (daysAway * 24).coerceAtMost(8) else 0
+        val officeLevel = p.getInt("office_level", 1)
+        val vaultCoins = vaultHours * (6 + officeLevel * 4)
         val title = when {
+            daysAway in 1..3 && vaultCoins > 0 -> AppLanguage.pick(lc, "Ofisin seni bekliyor 🏢", "Your office is waiting 🏢", "Tu oficina te espera 🏢")
             daysAway >= 2 -> AppLanguage.pick(lc, "Seni özledik 👋", "We missed you 👋", "Te extrañamos 👋")
             streak >= 2 -> AppLanguage.pick(lc, "Serin devam ediyor 🔥", "Your streak is alive 🔥", "Tu racha sigue viva 🔥")
             else -> AppLanguage.pick(lc, "Odak zamanı 🎯", "Focus time 🎯", "Hora de concentrarse 🎯")
         }
 
         val message = when {
+            daysAway in 1..3 && vaultCoins > 0 -> AppLanguage.pick(
+                lc,
+                "Çalışanlar tembelleşti ve ofis tozlandı. Kasada seni bekleyen altınlar var, gel topla!",
+                "Workers got lazy and the office is dusty. Coins are waiting in the vault, come collect them!",
+                "Los empleados se han vuelto perezosos y la oficina está polvorienta. ¡Hay monedas en la caja, ven a recogerlas!"
+            )
             daysAway >= 2 -> AppLanguage.pick(
                 lc,
                 "$daysAway gündür yoksun. Bugün 15 dakikalık küçük bir seansla geri dön, serini yeniden başlat.",
