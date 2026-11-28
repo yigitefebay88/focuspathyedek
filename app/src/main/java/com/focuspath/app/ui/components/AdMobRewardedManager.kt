@@ -22,6 +22,21 @@ object AdMobRewardedManager {
     private var rewardedAd: RewardedAd? = null
     private var isLoading = false
     private var isShowing = false
+    private var failCount = 0
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingShow: (() -> Unit)? = null
+    private var pendingTimeout: Runnable? = null
+
+    private fun scheduleRetry(context: Context) {
+        val delayMs = (5000L * (1L shl (failCount - 1).coerceIn(0, 4))).coerceAtMost(60000L)
+        handler.postDelayed({ loadAd(context) }, delayMs)
+    }
+
+    private fun clearPending() {
+        pendingTimeout?.let { handler.removeCallbacks(it) }
+        pendingTimeout = null
+        pendingShow = null
+    }
 
     fun loadAd(context: Context) {
         if (rewardedAd != null || isLoading) return
@@ -35,11 +50,19 @@ object AdMobRewardedManager {
                     android.util.Log.e("FocusPathAds", "Rewarded failed to load: ${adError.code} ${adError.message}")
                     rewardedAd = null
                     isLoading = false
+                    failCount++
+                    scheduleRetry(context.applicationContext)
                 }
 
                 override fun onAdLoaded(ad: RewardedAd) {
                     rewardedAd = ad
                     isLoading = false
+                    failCount = 0
+                    val show = pendingShow
+                    if (show != null) {
+                        clearPending()
+                        show()
+                    }
                 }
             }
         )
@@ -54,8 +77,19 @@ object AdMobRewardedManager {
         if (isShowing) return
         val ad = rewardedAd
         if (ad == null) {
-            Toast.makeText(activity, "Ödüllü video hazırlanıyor, lütfen birkaç saniye sonra tekrar deneyin.", Toast.LENGTH_SHORT).show()
+            if (pendingShow != null) return
+            Toast.makeText(activity, "Ödüllü video hazırlanıyor, hazır olunca otomatik açılacak...", Toast.LENGTH_SHORT).show()
             AdAnalytics.rewardedFailed(activity, placement, "not_loaded")
+            pendingShow = { showAd(activity, placement, screenName, onRewardEarned) }
+            val timeout = Runnable {
+                if (pendingShow != null) {
+                    clearPending()
+                    Toast.makeText(activity, "Şu an gösterilecek reklam bulunamadı, lütfen daha sonra tekrar dene.", Toast.LENGTH_LONG).show()
+                }
+            }
+            pendingTimeout = timeout
+            handler.postDelayed(timeout, 10000L)
+            failCount = 0
             loadAd(activity)
             return
         }
