@@ -33,6 +33,13 @@ object AdMobInterstitialManager {
     private var isLoading = false
     private var isShowing = false
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun loadAdLater(context: Context) {
+        val app = context.applicationContext
+        handler.postDelayed({ loadAd(app) }, cooldownMs)
+    }
+
     fun loadAd(context: Context) {
         if (interstitialAd != null || isLoading) return
         isLoading = true
@@ -104,7 +111,7 @@ object AdMobInterstitialManager {
                 isShowing = false
                 interstitialAd = null
                 loadedAt = 0L
-                loadAd(activity)
+                loadAdLater(activity)
                 onDone()
             }
 
@@ -113,7 +120,7 @@ object AdMobInterstitialManager {
                 isShowing = false
                 interstitialAd = null
                 loadedAt = 0L
-                loadAd(activity)
+                loadAdLater(activity)
                 onDone()
             }
 

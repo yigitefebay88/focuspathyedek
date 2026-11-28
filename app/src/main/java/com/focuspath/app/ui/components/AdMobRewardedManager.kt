@@ -27,7 +27,13 @@ object AdMobRewardedManager {
     private var pendingShow: (() -> Unit)? = null
     private var pendingTimeout: Runnable? = null
 
+    private fun watchedToday(context: Context): Boolean {
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date())
+        return context.getSharedPreferences("focuspath_prefs", Context.MODE_PRIVATE).getString("LAST_REWARDED_WATCH_DATE", "") == today
+    }
+
     private fun scheduleRetry(context: Context) {
+        if (failCount > 4 && pendingShow == null) return
         val delayMs = (5000L * (1L shl (failCount - 1).coerceIn(0, 4))).coerceAtMost(60000L)
         handler.postDelayed({ loadAd(context) }, delayMs)
     }
@@ -38,8 +44,9 @@ object AdMobRewardedManager {
         pendingShow = null
     }
 
-    fun loadAd(context: Context) {
+    fun loadAd(context: Context, force: Boolean = false) {
         if (rewardedAd != null || isLoading) return
+        if (!force && watchedToday(context)) return
         isLoading = true
         RewardedAd.load(
             context.applicationContext,
@@ -90,7 +97,7 @@ object AdMobRewardedManager {
             pendingTimeout = timeout
             handler.postDelayed(timeout, 10000L)
             failCount = 0
-            loadAd(activity)
+            loadAd(activity, force = true)
             return
         }
 
