@@ -196,6 +196,28 @@ class TaskViewModel @Inject constructor(
         }
         officeNeglectDays.intValue = 0
     }
+    fun repairIdentityIfNeeded() {
+        val email = userEmail.value.lowercase()
+        if (email.isBlank() || isGuestEmail(email)) return
+        val editor = prefs.edit()
+        var changed = false
+        if (isGuestName(userName.value)) {
+            val fixed = email.substringBefore("@")
+            userName.value = fixed
+            _localUserName.value = fixed
+            editor.putString("user_name", fixed)
+            changed = true
+        }
+        val photo = userPhotoUrl.value
+        if (!photo.isNullOrBlank() && photo.contains("ui-avatars.com")) {
+            userPhotoUrl.value = null
+            _localUserPhoto.value = null
+            editor.remove("user_photo_url")
+            changed = true
+        }
+        if (changed) editor.apply()
+    }
+
     private fun initOfficeState() {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         val today = fmt.format(Date())
@@ -2423,22 +2445,26 @@ class TaskViewModel @Inject constructor(
         (doc.get("unlocked_items") as? List<String>)?.forEach { if (!unlockedItems.contains(it)) unlockedItems.add(it) }
         doc.getLong("total_focus_minutes")?.toInt()?.let { if (it > 0) totalFocusMinutesCloud.intValue = it }
         doc.getString("photoUrl")?.let { cloudPhoto ->
-            if (cloudPhoto.isNotBlank()) {
+            if (cloudPhoto.isNotBlank() && !cloudPhoto.contains("ui-avatars.com")) {
                 val currentPhoto = userPhotoUrl.value
                 val localFileExists = if (currentPhoto?.startsWith("file://") == true) {
                     val path = currentPhoto.removePrefix("file://").substringBefore("?")
                     java.io.File(path).exists()
                 } else false
                 val localUpdateTime = prefs.getLong("profile_last_local_update", 0L)
-                val cloudIsPlaceholder = cloudPhoto.contains("ui-avatars.com")
-                if (!(cloudIsPlaceholder && localFileExists) && (!localFileExists || System.currentTimeMillis() - localUpdateTime > 60000)) {
+                if (!localFileExists || System.currentTimeMillis() - localUpdateTime > 60000) {
                     userPhotoUrl.value = cloudPhoto
                     _localUserPhoto.value = cloudPhoto
                     prefs.edit().putString("user_photo_url", cloudPhoto).apply()
                 }
             }
         }
-        doc.getString("name")?.let { if (it.isNotBlank() && it != "ANONYMOUS") { userName.value = it ; _localUserName.value = it } }
+        doc.getString("name")?.let { cloudName ->
+            if (cloudName.isNotBlank() && cloudName != "ANONYMOUS" && !isGuestName(cloudName)) {
+                userName.value = cloudName
+                _localUserName.value = cloudName
+            }
+        }
     }
 
     fun syncProfileToFirestore() {
@@ -3307,29 +3333,23 @@ class TaskViewModel @Inject constructor(
                 android.util.Log.d("FocusPathAuth", "Guest logout completed. Progress saved locally.")
             } else {
                 // Gerçek Google kullanıcısıysa eski temizlik mantığı aynen çalışsın
-                userXp.value = 0
-                _localUserXp.value = 0
-                userCoins.value = 0
-                lifetimeCoins.value = 0
-                isPremium.value = false
-                officeLevel.value = 1
-                unlockedItems.clear()
-                
+                // Gerçek kullanıcıda da ilerleme korunur: XP, coin ve ofis seviyesi sıfırlanmaz.
+                userXp.value = savedXpBeforeLogout
+                _localUserXp.value = savedXpBeforeLogout.toLong()
+                userCoins.value = savedCoinsBeforeLogout
+                lifetimeCoins.value = savedLifetimeCoinsBeforeLogout
+
                 val wasRememberMe = prefs.getBoolean("remember_me", false)
-                val savedEmail = prefs.getString("saved_email", "")
                 val savedPassword = prefs.getString("saved_password", "")
-                
+
                 prefs.edit().apply {
-                    remove("user_xp")
-                    remove("user_coins")
-                    remove("lifetime_coins")
-                    remove("is_premium")
-                    remove("office_level")
                     putBoolean("is_local_mode", false)
-                    // Kimlik bilgileri korunur: çıkış/giriş arasında isim ve avatar kaybolmasın.
+                    putInt("user_xp", savedXpBeforeLogout)
+                    putInt("user_coins", savedCoinsBeforeLogout)
+                    putInt("lifetime_coins", savedLifetimeCoinsBeforeLogout)
                     putString("saved_email", savedEmailBeforeLogout)
-                    
-                    if (wasRememberMe && !savedEmail.isNullOrBlank() && !savedPassword.isNullOrBlank()) {
+
+                    if (wasRememberMe && !savedPassword.isNullOrBlank()) {
                         putString("saved_password", savedPassword)
                         putBoolean("remember_me", true)
                     }
@@ -3407,8 +3427,12 @@ class TaskViewModel @Inject constructor(
         
         isLoggedIn.value = true
         userEmail.value = email.lowercase()
-        userName.value = user?.displayName ?: email.split("@").get(0)
-        userPhotoUrl.value = user?.photoUrl?.toString() ?: localProfilePhotoFor(user?.uid) ?: prefs.getString("user_photo_url", null)
+        val realName = user?.displayName?.takeIf { it.isNotBlank() && !isGuestName(it) }
+            ?: email.substringBefore("@")
+        userName.value = realName
+        val existingPhoto = user?.photoUrl?.toString()?.takeIf { !it.contains("ui-avatars.com") }
+            ?: localProfilePhotoFor(user?.uid)
+        userPhotoUrl.value = existingPhoto
         
         // Update local states for flows/combine
         _localUserName.value = userName.value
@@ -4956,6 +4980,7 @@ class TaskViewModel @Inject constructor(
         isWaterRewardAvailable.value = lastTime > 0 && (System.currentTimeMillis() - lastTime < 2 * 60 * 60 * 1000L)
 
         initOfficeState()
+        repairIdentityIfNeeded()
         loadOnboardingTasks()
         
         viewModelScope.launch {

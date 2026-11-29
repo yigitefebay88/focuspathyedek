@@ -263,6 +263,22 @@ class MainActivity : ComponentActivity(), BillingProvider {
                 var showIntro by rememberSaveable { mutableStateOf(false) }
                 var showLaunchLogo by rememberSaveable { mutableStateOf(true) }
                 var showAuthDialog by remember { mutableStateOf(false) }
+                var showAuthGate by remember { mutableStateOf(false) }
+
+                LaunchedEffect(showLaunchLogo, vm.isLoggedIn.value) {
+                    if (!showLaunchLogo) {
+                        showAuthGate = !vm.isLoggedIn.value
+                    }
+                }
+
+                LaunchedEffect(vm.isLoggedIn.value) {
+                    if (vm.isLoggedIn.value && vm.userEmail.value.isBlank()) {
+                        val fallback = prefs.getString("local_mode_email", null)
+                            ?: prefs.getString("saved_email", null)
+                        if (!fallback.isNullOrBlank()) vm.userEmail.value = fallback.lowercase()
+                    }
+                    if (vm.isLoggedIn.value) vm.repairIdentityIfNeeded()
+                }
 
                 val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
             val lastQuestDate = prefs.getString("LAST_QUEST_DATE", "") ?: ""
@@ -289,15 +305,15 @@ class MainActivity : ComponentActivity(), BillingProvider {
                 val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
                     androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
                 ) { isGranted -> }
-                LaunchedEffect(showLaunchLogo) {
+                LaunchedEffect(showLaunchLogo, showAuthGate) {
                     val permission = android.Manifest.permission.POST_NOTIFICATIONS
-                    if (!showLaunchLogo && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    if (!showLaunchLogo && !showAuthGate && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         launcher.launch(permission)
                     }
                 }
             }
 
-            if (!showLaunchLogo && vm.showReviewDialog.value) {
+            if (!showLaunchLogo && !showAuthGate && vm.showReviewDialog.value) {
                 com.focuspath.app.ui.screens.games.ReviewDialog(
                     onDismiss = { vm.showReviewDialog.value = false },
                     onRate = {
@@ -357,6 +373,18 @@ class MainActivity : ComponentActivity(), BillingProvider {
                             showIntro = false 
                             prefs.edit().putBoolean("INTRO_SHOWN", true).apply()
                         })
+                    } else if (showAuthGate) {
+                        com.focuspath.app.ui.screens.task.AuthDialog(
+                            vm = vm,
+                            lang = emptyMap(),
+                            onGoogleSignIn = { },
+                            onDismiss = { showAuthGate = false },
+                            onSuccess = { },
+                            onGuest = { vm.loginGuest() },
+                            dismissOnOutsideClick = false,
+                            dismissOnBackPress = true,
+                            showCloseButton = true
+                        )
                     } else {
                         Box(modifier = Modifier.fillMaxSize()) {
                             TaskScreen(
@@ -400,7 +428,7 @@ class MainActivity : ComponentActivity(), BillingProvider {
                     }
                 }
 
-                if (!showLaunchLogo && showDailyRewardDialog.value && !claimedToday && !showSplash) {
+                if (!showLaunchLogo && !showAuthGate && showDailyRewardDialog.value && !claimedToday && !showSplash) {
                     AlertDialog(
                         onDismissRequest = { },
                         title = { Text(mainSt("🎁 Günlük Ödül!", "🎁 Daily Reward!", "¡🎁 Recompensa Diaria!")) },
