@@ -133,7 +133,7 @@ fun GamesDialog(
         }
     }
 
-    Dialog(onDismissRequest = if (activeGame == null) onDismiss else { {} }) {
+    com.focuspath.app.ui.components.AppDialog(onDismissRequest = if (activeGame == null) onDismiss else { {} }) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()

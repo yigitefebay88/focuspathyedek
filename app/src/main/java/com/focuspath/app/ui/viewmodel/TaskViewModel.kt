@@ -609,6 +609,14 @@ class TaskViewModel @Inject constructor(
     private var hasSeenReview = prefs.getBoolean("has_seen_review", false)
 
     val userXp = mutableStateOf(prefs.getInt("user_xp", 0))
+    val reduceMotion = mutableStateOf(prefs.getBoolean("reduce_motion", false))
+    fun setReduceMotion(enabled: Boolean) { reduceMotion.value = enabled ; prefs.edit().putBoolean("reduce_motion", enabled).apply() }
+    val levelUpLevel = mutableIntStateOf(0)
+    fun consumeLevelUp() { levelUpLevel.intValue = 0 }
+    val sessionCelebrationXp = mutableIntStateOf(0)
+    val sessionCelebrationCoins = mutableIntStateOf(0)
+    val sessionCelebrationVisible = mutableStateOf(false)
+    fun consumeSessionCelebration() { sessionCelebrationVisible.value = false }
     val userLevel = derivedStateOf { (userXp.value / 100) + 1 }
     val userRank = derivedStateOf {
         when {
@@ -903,6 +911,9 @@ class TaskViewModel @Inject constructor(
                     delay(4000)
                     showConfetti.value = false
                 }
+                sessionCelebrationXp.intValue = rewardUnits * 2
+                sessionCelebrationCoins.intValue = rewardUnits * 2
+                sessionCelebrationVisible.value = true
             }
 
             if (activeMonotask != null && !activeMonotask.isCompleted) {
@@ -1896,7 +1907,20 @@ class TaskViewModel @Inject constructor(
         }
         
         val priorityList = mutableListOf<WorkerInfo>()
-        if (me != null) priorityList.add(me)
+        if (me != null) priorityList.add(me) else priorityList.add(
+            // Kullanıcı çevrimiçi olmasa da kendi masası her zaman olsun.
+            WorkerInfo(
+                id = "me",
+                name = userName.value.ifBlank { currentEmail.substringBefore("@") },
+                photoUrl = userPhotoUrl.value,
+                email = currentEmail,
+                deskId = "",
+                isFocusing = isFocusActive.value,
+                currentAction = if (isFocusActive.value) WorkerAction.WORKING else WorkerAction.IDLE,
+                isMe = true,
+                isLiveUser = false
+            )
+        )
         
         if (buddyUser != null) {
             val showBuddy = !isTeamMode || isInMyTeam(buddyUser.email, buddyUser.teamId)
@@ -2317,10 +2341,29 @@ class TaskViewModel @Inject constructor(
         val activeDeskIds = visibleItems.filter { it.startsWith("desk_setup_") }.sorted()
         val roomBase = Offset(0f, 0f)
         activeDeskIds.forEachIndexed { i, deskId ->
-            val lbUser = activeUsers.getOrNull(i) ?: run { workers.add(localOfficeWorker(deskId, i)) ; return@forEachIndexed }
             val indexInDefault = deskId.removePrefix("desk_setup_").toIntOrNull() ?: 0
             val deskOffset = when(indexInDefault) { 0 -> Offset(-90f, 0f) ; 1 -> Offset(0f, 0f) ; else -> Offset(90f, 0f) }
             val spawnPos = itemPositions[deskId] ?: (roomBase + deskOffset)
+            if (i == 0) {
+                // Kullanıcının kendi masası her zaman ilk masadır.
+                workers.add(WorkerInfo(
+                    id = "me",
+                    name = userName.value.ifBlank { userEmail.value.substringBefore("@") },
+                    deskId = deskId,
+                    currentPos = spawnPos,
+                    targetPos = spawnPos,
+                    monitorContent = "Terminal",
+                    currentAction = if (isFocusActive.value) WorkerAction.WORKING else WorkerAction.IDLE,
+                    photoUrl = userPhotoUrl.value,
+                    isFocusing = isFocusActive.value,
+                    roomId = 0,
+                    email = userEmail.value,
+                    isMe = true,
+                    isLiveUser = false
+                ))
+                return@forEachIndexed
+            }
+            val lbUser = activeUsers.getOrNull(i - 1) ?: run { workers.add(localOfficeWorker(deskId, i)) ; return@forEachIndexed }
             val taskText = lbUser.currentTaskTitle?.takeIf { it.isNotBlank() } ?: "Focusing..."
             workers.add(WorkerInfo(id = "init_${lbUser.uid}", name = lbUser.name, deskId = deskId, currentPos = spawnPos, targetPos = spawnPos, monitorContent = taskText, currentAction = WorkerAction.WORKING, photoUrl = lbUser.photoUrl, isFriend = true, isFocusing = true, roomId = 0, email = lbUser.email))
         }
@@ -3125,10 +3168,13 @@ class TaskViewModel @Inject constructor(
         val bonus = if (isTeamSynergyActive.value) 0.2f else 0f
         val finalAmount = (amount * (1f + bonus)).toInt()
         synchronized(xpLock) {
+            val oldLevel = (userXp.value / 100) + 1
             val updatedXp = userXp.value + finalAmount
             userXp.value = updatedXp
             _localUserXp.value = updatedXp.toLong()
             prefs.edit().putInt("user_xp", updatedXp).apply()
+            val newLevel = (updatedXp / 100) + 1
+            if (newLevel > oldLevel) levelUpLevel.intValue = 0
         }
         syncXpToFirestore() ; syncProfileToFirestore() ; updateTeamXp(finalAmount)
     }

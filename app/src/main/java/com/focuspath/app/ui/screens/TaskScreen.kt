@@ -264,7 +264,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
         com.focuspath.app.util.AppStrings.get(currentLangCode, "quote6"),
         com.focuspath.app.util.AppStrings.get(currentLangCode, "quote7")
     )
-    var currentQuote by remember { mutableStateOf(quotes.random()) }
+    var currentQuote by remember(currentLangCode) { mutableStateOf(quotes.random()) }
     LaunchedEffect(currentQuote) {
         if (quoteHistory.isEmpty() || quoteHistory.last() != currentQuote) {
             val newList = quoteHistory.toMutableList()
@@ -273,7 +273,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
             quoteHistory = newList
         }
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(currentLangCode) {
         while(true) {
             delay(30000L)
             currentQuote = quotes.random()
@@ -728,6 +728,16 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (vm.sessionCelebrationVisible.value) {
+        com.focuspath.app.ui.components.SessionCelebrationOverlay(
+            xp = vm.sessionCelebrationXp.intValue,
+            coins = vm.sessionCelebrationCoins.intValue,
+            title = com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Seans tamamlandı!", "Session complete!", "¡Sesión completada!"),
+            subtitle = "+${vm.sessionCelebrationXp.intValue} XP  •  +${vm.sessionCelebrationCoins.intValue} 🪙",
+            onFinished = { vm.consumeSessionCelebration() }
+        )
     }
 
     if (vm.showDailyBriefing.value) {
@@ -3241,7 +3251,7 @@ private fun SettingsTabFull(vm: TaskViewModel, lang: Map<String, String>, isEngl
             }
         }
         
-        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Text(lang["appearance"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["themeLabel"] ?: ""); Switch(checked = vm.isDarkMode.value, onCheckedChange = { vm.toggleTheme() }) }; if (vm.isPremium.value) { Spacer(Modifier.height(8.dp));                         Text(st("Terminal Renk Şeması (Premium)", "Terminal Color Scheme (Premium)", "Esquema de color de terminal (Premium)"), style = MaterialTheme.typography.labelSmall, color = Color.Gray); Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { listOf(0 to TerminalGreen, 1 to Color(0xFFFFB000), 2 to Color(0xFF00E5FF), 3 to Color(0xFFFF5252)).forEach { (idx, color) -> Box(modifier = Modifier.size(32.dp).background(color.copy(alpha = 0.8f), RoundedCornerShape(4.dp)).border(width = if (vm.themeColorIndex.value == idx) 2.dp else 0.dp, color = Color.White.copy(alpha = 0.5f), shape = RoundedCornerShape(4.dp)).clickable { vm.setThemeColor(idx) }) } } }; Spacer(Modifier.height(8.dp)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["langLabel"] ?: "Language"); LanguagePickerMenu(vm.languageCode.value) { code -> if (vm.languageCode.value != code) { vm.setLanguage(code); onToggleLanguage() } } }; Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["vibe"] ?: "Haptic Feedback"); Switch(checked = vm.isHapticEnabled.value, onCheckedChange = { vm.setHapticEnabled(it) }) } } }
+        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) { Column(modifier = Modifier.padding(16.dp)) { Text(lang["appearance"] ?: "", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["themeLabel"] ?: ""); Switch(checked = vm.isDarkMode.value, onCheckedChange = { vm.toggleTheme() }) }; if (vm.isPremium.value) { Spacer(Modifier.height(8.dp));                         Text(st("Terminal Renk Şeması (Premium)", "Terminal Color Scheme (Premium)", "Esquema de color de terminal (Premium)"), style = MaterialTheme.typography.labelSmall, color = Color.Gray); Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { listOf(0 to TerminalGreen, 1 to Color(0xFFFFB000), 2 to Color(0xFF00E5FF), 3 to Color(0xFFFF5252)).forEach { (idx, color) -> Box(modifier = Modifier.size(32.dp).background(color.copy(alpha = 0.8f), RoundedCornerShape(4.dp)).border(width = if (vm.themeColorIndex.value == idx) 2.dp else 0.dp, color = Color.White.copy(alpha = 0.5f), shape = RoundedCornerShape(4.dp)).clickable { vm.setThemeColor(idx) }) } } }; Spacer(Modifier.height(8.dp)); Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["langLabel"] ?: "Language"); LanguagePickerMenu(vm.languageCode.value) { code -> if (vm.languageCode.value != code) { vm.setLanguage(code); onToggleLanguage() } } }; Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(lang["vibe"] ?: "Haptic Feedback"); Switch(checked = vm.isHapticEnabled.value, onCheckedChange = { vm.setHapticEnabled(it) }) }; Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(modifier = Modifier.weight(1f)) { Text(st("Animasyonları Azalt", "Reduce Motion", "Reducir movimiento")); Text(st("Geçişleri ve kutlamaları sadeleştirir", "Simplifies transitions and celebrations", "Simplifica transiciones y celebraciones"), style = MaterialTheme.typography.labelSmall, color = Color.Gray) }; Switch(checked = vm.reduceMotion.value, onCheckedChange = { vm.setReduceMotion(it) }) } } }
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(st("DEHB ARAÇLARI", "ADHD TOOLS", "HERRAMIENTAS TDAH"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
@@ -3996,7 +4006,11 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(st("OFİS KASASI", "OFFICE VAULT", "CAJA DE LA OFICINA"), fontSize = 11.sp, fontWeight = FontWeight.Black, color = AccentYellow)
-                            Text("$vault / $cap 🪙", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            com.focuspath.app.ui.components.AnimatedCounter(
+                                value = vault,
+                                suffix = " / $cap 🪙",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            )
                             Text(st("Ofis saatte ${vm.officeCoinsPerHour()} altın kazanır (en çok 8 saat). Odaklanınca daha hızlı dolar.", "Office earns ${vm.officeCoinsPerHour()} coins/hour (max 8 hours). Focusing fills it faster.", "La oficina gana ${vm.officeCoinsPerHour()} monedas/hora (máx. 8 horas). Concentrarte la llena más rápido."), fontSize = 10.sp, color = Color.Gray)
                         }
                         Button(onClick = { vm.collectOfficeVault() }, enabled = vault > 0) { Text(st("TOPLA", "COLLECT", "RECOGER"), fontWeight = FontWeight.Black) }
@@ -4095,13 +4109,25 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                     -90f to 0f, 0f to 0f, 90f to 0f
                 )
                 val totalWorkerCount = 3
+                // Kullanıcının kendi masası sabit bir köşede durur; köşe kişiye göre değişir.
+                val myDeskCorner = remember(vm.userEmail.value) {
+                    val h = (vm.userEmail.value.ifBlank { "guest" }.hashCode() and 0x7fffffff) % 4
+                    when (h) {
+                        0 -> Offset(-105f, -78f)
+                        1 -> Offset(105f, -78f)
+                        2 -> Offset(-105f, 78f)
+                        else -> Offset(105f, 78f)
+                    }
+                }
 
                 deskPositionsList.take(totalWorkerCount).forEachIndexed { idx, coords ->
                     key("desk_$idx") {
                         val (defaultDx, defaultDy) = coords
                         val deskId = "desk_setup_$idx"
                         val isVisible = vm.visibleItems.contains(deskId)
-                        val savedDeskPos = vm.itemPositions[deskId] ?: Offset(defaultDx, defaultDy)
+                        // desk_setup_0 her zaman kullanıcının kendi masasıdır.
+                        val isMyDesk = idx == 0
+                        val savedDeskPos = if (isMyDesk) myDeskCorner else (vm.itemPositions[deskId] ?: Offset(defaultDx, defaultDy))
 
                         if (isVisible) {
                             // MASA VE OTURAN ÇALIŞAN ANİMASYONU
@@ -4119,8 +4145,23 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                                     translationX = animatedDeskOffset.x.toFloat()
                                     translationY = animatedDeskOffset.y.toFloat()
                                 }
-                                .pointerInput(deskId) {
-                                    detectDragGestures(
+                                .pointerInput(deskId, isMyDesk) {
+                                    if (isMyDesk) {
+                                        detectTapGestures(
+                                            onTap = {
+                                                val myWorker = workersCopy.find { it.deskId == deskId && it.isMe }
+                                                    ?: workersCopy.find { it.deskId == deskId }
+                                                vm.workerDetails.value = myWorker ?: com.focuspath.app.ui.viewmodel.WorkerInfo(
+                                                    id = "me",
+                                                    name = vm.userName.value.ifBlank { vm.userEmail.value.substringBefore("@") },
+                                                    deskId = deskId,
+                                                    photoUrl = vm.userPhotoUrl.value,
+                                                    email = vm.userEmail.value,
+                                                    isMe = true
+                                                )
+                                            }
+                                        )
+                                    } else detectDragGestures(
                                         onDrag = { change, dragAmount ->
                                             change.consume()
                                             val sensitivity = 5.0f // Hassasiyeti artırdık (3.8f -> 5.0f)
@@ -4167,7 +4208,6 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                                 }
 
                                 // FOCUS TREE (Sadece kullanıcının masasında)
-                                val isMyDesk = workersCopy.any { it.deskId == deskId && it.isMe }
                                 if (isMyDesk) {
                                     PlantModel(level = vm.plantLevel.intValue, modifier = Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = (-20).dp))
                                 }

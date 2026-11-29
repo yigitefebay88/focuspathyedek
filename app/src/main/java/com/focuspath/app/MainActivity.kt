@@ -387,12 +387,14 @@ class MainActivity : ComponentActivity(), BillingProvider {
                         )
                     } else {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            TaskScreen(
-                                vm = vm,
-                                onLoginClick = {
-                                    showAuthDialog = true
-                                }
-                            )
+                            com.focuspath.app.ui.components.ProvideReduceMotion(vm.reduceMotion.value) {
+                                TaskScreen(
+                                    vm = vm,
+                                    onLoginClick = {
+                                        showAuthDialog = true
+                                    }
+                                )
+                            }
                         }
                     }
                     if (showLaunchLogo) {

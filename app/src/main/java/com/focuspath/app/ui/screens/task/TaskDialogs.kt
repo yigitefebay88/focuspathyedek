@@ -539,7 +539,7 @@ fun ZenModeDialog(
     onToggleTimer: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(
+    com.focuspath.app.ui.components.AppDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
@@ -834,7 +834,7 @@ fun TeamManagementDialog(
     val context = androidx.compose.ui.platform.LocalContext.current
     val terminalColor = MaterialTheme.colorScheme.primary
 
-    Dialog(onDismissRequest = onDismiss) {
+    com.focuspath.app.ui.components.AppDialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
