@@ -54,6 +54,7 @@ struct OfficeView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 12) {
                     headerRow
+                    vaultCard
                     sceneBox
                     performanceCard
                     unlockedAssetsCard
@@ -92,6 +93,65 @@ struct OfficeView: View {
         .onAppear {
             appVM.isTeamOfficeMode = isTeamOfficeMode
         }
+    }
+
+    private var vaultCard: some View {
+        let vault = appVM.officeVaultCoins
+        let cap = max(appVM.officeVaultCap(), 1)
+        let neglect = appVM.officeNeglectDays
+        return VStack(alignment: .leading, spacing: 8) {
+            if neglect >= 1 {
+                Text(L.tt("Ofisin seni bekliyor! Çalışanlar tembelleşti, ofis tozlandı. Bir seans başlat ya da kasayı topla.",
+                          "Your office is waiting! Workers got lazy and dust piled up. Start a session or collect the vault."))
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.accentRed)
+            }
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L.tt("OFİS KASASI", "OFFICE VAULT"))
+                        .font(.system(size: 10, weight: .black))
+                        .foregroundColor(.accentYellow)
+                    Text("\(vault) / \(cap) 🪙")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(.white)
+                    Text(L.f("Ofis saatte %d altın kazanır (en çok 8 saat). Odaklanınca daha hızlı dolar.",
+                             "Office earns %d coins/hour (max 8 hours). Focusing fills it faster.",
+                             appVM.officeCoinsPerHour()))
+                        .font(.system(size: 9))
+                        .foregroundColor(.dimText)
+                }
+                Spacer()
+                Button {
+                    appVM.collectOfficeVault()
+                } label: {
+                    Text(L.tt("TOPLA", "COLLECT"))
+                        .font(.system(size: 12, weight: .black))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(vault > 0 ? Color.accentYellow : Color.white.opacity(0.08))
+                        .foregroundColor(vault > 0 ? .black : .dimText)
+                        .clipShape(Capsule())
+                }
+                .disabled(vault <= 0)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(Color.accentYellow)
+                        .frame(width: geo.size.width * min(max(CGFloat(vault) / CGFloat(cap), 0), 1))
+                }
+            }
+            .frame(height: 6)
+        }
+        .padding(14)
+        .background(Color.cardBackground)
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.accentYellow.opacity(0.4), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .onAppear { appVM.refreshOfficeVault() }
     }
 
     private var headerRow: some View {
@@ -149,6 +209,7 @@ struct OfficeView: View {
                 desksView
             }
             .scaleEffect(scale)
+            .opacity(appVM.officeNeglectDays >= 1 ? 0.6 : 1)
         }
         .frame(height: 500)
         .clipped()
@@ -718,13 +779,30 @@ struct OfficeView: View {
 
         var result: [WorkerInfo] = []
         for (index, deskId) in deskIds.enumerated() {
-            guard index < priority.count else { break }
-            var worker = priority[index]
-            worker.deskId = deskId
-            if worker.isMe { worker.name = L.f("%@ (Siz)", "%@ (You)", worker.name) }
-            result.append(worker)
+            if index < priority.count {
+                var worker = priority[index]
+                worker.deskId = deskId
+                if worker.isMe { worker.name = L.f("%@ (Siz)", "%@ (You)", worker.name) }
+                result.append(worker)
+            } else {
+                result.append(localOfficeWorker(deskId: deskId, index: index))
+            }
         }
         return result
+    }
+
+    private func localOfficeWorker(deskId: String, index: Int) -> WorkerInfo {
+        let names = ["Ayşe", "Mehmet", "Zeynep", "Can", "Elif", "Burak", "Deniz", "Selin"]
+        let neglect = appVM.officeNeglectDays
+        let action: WorkerAction = neglect >= 1 ? .idle : (appVM.isFocusActive ? .typing : .idle)
+        return WorkerInfo(
+            id: "local_\(deskId)",
+            name: names[index % names.count],
+            deskId: deskId,
+            currentAction: action,
+            isFocusing: appVM.isFocusActive,
+            monitorContent: appVM.isFocusActive ? "Terminal" : "..."
+        )
     }
 
     private func isItemUnlocked(_ id: String) -> Bool {

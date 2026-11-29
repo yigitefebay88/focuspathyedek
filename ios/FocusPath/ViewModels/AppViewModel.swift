@@ -142,6 +142,7 @@ final class AppViewModel: ObservableObject {
         loadFocusHistory()
         brainDumpNotes = dataManager.brainDumpNotes
         resetDailyQuestIfNeeded()
+        initOfficeState()
 
         authService.observeAuthState()
         authService.$authState
@@ -370,6 +371,72 @@ final class AppViewModel: ObservableObject {
         syncXpToFirestore()
     }
 
+    // MARK: - Office Vault
+
+    @Published var officeVaultCoins: Int = 0
+    @Published var officeNeglectDays: Int = 0
+
+    private static let vaultCoinsKey = "office_vault_coins"
+    private static let vaultTickKey = "office_vault_tick"
+    private static let lastSeenKey = "office_last_seen_date"
+
+    func officeCoinsPerHour() -> Int {
+        6 + userProfile.officeLevel * 4
+    }
+
+    func officeVaultCap() -> Int {
+        officeCoinsPerHour() * 8
+    }
+
+    func refreshOfficeVault() {
+        let defaults = UserDefaults.standard
+        let now = Date().timeIntervalSince1970
+        let last = defaults.double(forKey: Self.vaultTickKey)
+        var vault = defaults.integer(forKey: Self.vaultCoinsKey)
+        if last > 0 {
+            let hours = max(0, now - last) / 3600.0
+            vault = min(vault + Int(hours * Double(officeCoinsPerHour())), officeVaultCap())
+        }
+        let newTick = last > 0 ? last + floor((now - last) / 60.0) * 60.0 : now
+        defaults.set(vault, forKey: Self.vaultCoinsKey)
+        defaults.set(vault >= officeVaultCap() ? now : newTick, forKey: Self.vaultTickKey)
+        officeVaultCoins = vault
+    }
+
+    func addOfficeFocusIncome(minutes: Int) {
+        refreshOfficeVault()
+        let value = min(officeVaultCoins + minutes * userProfile.officeLevel * 2, officeVaultCap())
+        officeVaultCoins = value
+        UserDefaults.standard.set(value, forKey: Self.vaultCoinsKey)
+    }
+
+    func collectOfficeVault() {
+        refreshOfficeVault()
+        let value = officeVaultCoins
+        if value > 0 {
+            addCoins(value)
+            officeVaultCoins = 0
+            UserDefaults.standard.set(0, forKey: Self.vaultCoinsKey)
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.vaultTickKey)
+        }
+        officeNeglectDays = 0
+    }
+
+    func initOfficeState() {
+        let defaults = UserDefaults.standard
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        let seen = defaults.string(forKey: Self.lastSeenKey) ?? ""
+        if !seen.isEmpty, seen != today,
+           let seenDate = formatter.date(from: seen), let todayDate = formatter.date(from: today) {
+            let days = Calendar.current.dateComponents([.day], from: seenDate, to: todayDate).day ?? 0
+            officeNeglectDays = max(0, days)
+        }
+        defaults.set(today, forKey: Self.lastSeenKey)
+        refreshOfficeVault()
+    }
+
     func spendCoins(_ amount: Int) -> Bool {
         let success = dataManager.spendCoins(amount)
         if success {
@@ -476,6 +543,8 @@ final class AppViewModel: ObservableObject {
 
         addXP(Int(Double(focusMinutes) * dopamineMultiplier))
         addCoins(focusMinutes)
+        addOfficeFocusIncome(minutes: focusMinutes)
+        officeNeglectDays = 0
 
         notificationService.playTimerCompleteSound()
         notificationService.notificationHaptic()
