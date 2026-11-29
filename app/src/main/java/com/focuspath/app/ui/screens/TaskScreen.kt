@@ -583,7 +583,11 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                     screenName = bannerScreen,
                     visible = bannerAllowed
                 )
-                NavigationBar {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 10.dp
+                ) {
                     val tabs = listOf(
                         Triple(0, Icons.Default.Home, lang["home"] ?: ""),
                         Triple(1, Icons.Default.CheckCircle, lang["tasks"] ?: ""),
@@ -592,45 +596,93 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                         Triple(4, Icons.Default.Business, lang["office"] ?: ""),
                         Triple(5, Icons.Default.WaterDrop, lang["water"] ?: "")
                     )
-
-                    tabs.forEach { (index, icon, label) ->
-                        val isSelected = selectedTab == index
-                        val animatedScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.2f else 1f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                            label = "tabScale"
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp)
+                    ) {
+                        val itemWidth = maxWidth / tabs.size
+                        val indicatorX by animateDpAsState(
+                            targetValue = itemWidth * selectedTab,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                            label = "tabIndicatorX"
                         )
-
-                        NavigationBarItem(
-                            icon = {
-                                Box(modifier = Modifier.graphicsLayer {
-                                    scaleX = animatedScale; scaleY = animatedScale
-                                }) {
-                                    if (index == 1) {
-                                        BadgedBox(badge = {
-                                            if (activeTaskCount > 0) {
-                                                Badge(containerColor = AccentRed) { Text("$activeTaskCount") }
+                        Box(
+                            modifier = Modifier
+                                .offset(x = indicatorX)
+                                .width(itemWidth)
+                                .fillMaxHeight()
+                                .padding(horizontal = 8.dp, vertical = 9.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(TerminalGreen.copy(alpha = 0.13f))
+                                .border(1.dp, TerminalGreen.copy(alpha = 0.32f), RoundedCornerShape(16.dp))
+                        )
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            tabs.forEach { (index, icon, label) ->
+                                val isSelected = selectedTab == index
+                                val animatedScale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1.16f else 1f,
+                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                    label = "tabScale"
+                                )
+                                val lift by animateDpAsState(
+                                    targetValue = if (isSelected) (-2).dp else 0.dp,
+                                    animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+                                    label = "tabLift"
+                                )
+                                val iconTint by animateColorAsState(
+                                    targetValue = if (isSelected) TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                    animationSpec = tween(220),
+                                    label = "tabTint"
+                                )
+                                val labelColor by animateColorAsState(
+                                    targetValue = if (isSelected) TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    animationSpec = tween(220),
+                                    label = "tabLabel"
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                        modifier = Modifier.offset(y = lift)
+                                    ) {
+                                        Box(modifier = Modifier.graphicsLayer {
+                                            scaleX = animatedScale; scaleY = animatedScale
+                                        }) {
+                                            if (index == 1) {
+                                                BadgedBox(badge = {
+                                                    if (activeTaskCount > 0) {
+                                                        Badge(containerColor = AccentRed) { Text("$activeTaskCount") }
+                                                    }
+                                                }) { Icon(icon, null, tint = iconTint) }
+                                            } else {
+                                                Icon(icon, null, tint = iconTint)
                                             }
-                                        }) { Icon(icon, null) }
-                                    } else {
-                                        Icon(icon, null)
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = labelColor,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = if (label.length > 8) 9.sp else 11.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        )
                                     }
                                 }
-                            },
-                            label = {
-                                Text(
-                                    text = label,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = if (label.length > 8) 9.sp else 11.sp
-                                    )
-                                )
-                            },
-                            selected = isSelected,
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } }
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -647,6 +699,18 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                     snapAnimationSpec = spring(stiffness = Spring.StiffnessLow)
                 )
             ) { page ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                            val abs = kotlin.math.abs(offset)
+                            translationX = offset * 90f
+                            alpha = 1f - (abs * 0.55f).coerceIn(0f, 1f)
+                            scaleX = 1f - abs * 0.06f
+                            scaleY = 1f - abs * 0.06f
+                        }
+                ) {
                 when (page) {
                     0 -> HomeTabFull(vm, allTasksList, lang, currentLangCode, totalFocusMins, completedSessions, interruptedSessions) { coroutineScope.launch { pagerState.animateScrollToPage(it) } }
                     1 -> TaskTabFull(vm, taskList, allTasksList, selectedDate, lang, currentLangCode, greeting, currentQuote, haptic, context, isLandscape, { showClearDialog = true }, { showEditDialog = it }, { showDeleteConfirm = it }, { showReminderDialog = it }, { showQuoteHistory = true }, { coroutineScope.launch { pagerState.animateScrollToPage(2) } })
@@ -660,6 +724,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                         isEnglish = (newLang != "tr")
                         prefsLang.edit().putString("app_language", newLang).apply()
                     })
+                }
                 }
             }
         }
