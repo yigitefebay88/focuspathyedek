@@ -2093,9 +2093,6 @@ private fun TaskTabFull(
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(start = 4.dp, top = 8.dp)
                     )
-                    IconButton(onClick = { showAddHabit = true }, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.AddCircle, null, tint = AccentRed, modifier = Modifier.size(18.dp))
-                    }
                 }
                 
                 if (habits.isEmpty()) {
@@ -2157,6 +2154,32 @@ private fun TaskTabFull(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(4.dp))
+                Surface(
+                    onClick = { showAddHabit = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(11.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = st("ALIŞKANLIK EKLE", "ADD HABIT", "AÑADIR HÁBITO"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
             if (showAddHabit) {
@@ -2189,8 +2212,7 @@ private fun TaskTabFull(
 
         item(key = "greeting_card", contentType = "greeting") {
             Card(modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
-                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                         Text(text = greeting, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
                         val showInfo = vm.isLoggedIn.value || vm.userXp.value > 0
@@ -2223,12 +2245,12 @@ private fun TaskTabFull(
                             Text(text = st("GÜNÜN ODAĞI: ", "TODAY'S GOAL: ", "ENFOQUE DEL DÍA: "), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             BasicTextField(value = tabDailyFocus, onValueChange = { tabDailyFocus = it }, textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth(), singleLine = true, decorationBox = { inner -> if (tabDailyFocus.isEmpty()) Text(st("Neye odaklanacaksın?", "What will you focus on?", "¿En qué te enfocarás?"), color = Color.Gray, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis); inner() })
                         }
-                    }
                     if (!isMinimalist) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))) { Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(lang["statsTotal"] ?: st("Toplam", "Total", "Total"), fontSize = 9.sp, color = Color.Gray); Text("$totalCount", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 12.sp) } }
-                            Surface(color = TerminalGreen.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, TerminalGreen.copy(alpha = 0.5f))) { Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(lang["statsDone"] ?: st("Biten", "Done", "Completadas"), fontSize = 9.sp, color = Color.Gray); Text("$doneCount", color = TerminalGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp) } }
-                            Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)) { Row(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.LocalFireDepartment, null, tint = AccentYellow, modifier = Modifier.size(14.dp)); Text("${vm.userStreak.value}d", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 11.sp) } }
+                        Spacer(Modifier.height(10.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))) { Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(lang["statsTotal"] ?: st("Toplam", "Total", "Total"), fontSize = 9.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("$totalCount", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp) } }
+                            Surface(modifier = Modifier.weight(1f), color = TerminalGreen.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, TerminalGreen.copy(alpha = 0.5f))) { Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(lang["statsDone"] ?: st("Biten", "Done", "Completadas"), fontSize = 9.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("$doneCount", color = TerminalGreen, fontWeight = FontWeight.Bold, fontSize = 16.sp) } }
+                            Surface(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)) { Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(st("Seri", "Streak", "Racha"), fontSize = 9.sp, color = Color.Gray, maxLines = 1, overflow = TextOverflow.Ellipsis); Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.LocalFireDepartment, null, tint = AccentYellow, modifier = Modifier.size(13.dp)); Text("${vm.userStreak.value}d", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp) } } }
                         }
                     }
                 }
@@ -2238,7 +2260,7 @@ private fun TaskTabFull(
         item(key = "progress_indicator", contentType = "progress") {
             if (totalCount > 0) {
                 val progress = doneCount.toFloat() / totalCount.toFloat()
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).animateItemPlacement(itemAnimationSpec)) {
+                Column(modifier = Modifier.fillMaxWidth().animateItemPlacement(itemAnimationSpec)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(st("İlerleme", "Progress", "Progreso"), style = MaterialTheme.typography.labelSmall, color = Color.Gray)
                         Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -2265,7 +2287,7 @@ private fun TaskTabFull(
                         value = tabTaskNotes,
                         onValueChange = { tabTaskNotes = it },
                         label = { Text(st("Notlar", "Details", "Detalles")) },
-                        modifier = Modifier.weight(1.5f),
+                        modifier = Modifier.weight(1f),
                         maxLines = 3,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                     )
@@ -2282,8 +2304,8 @@ private fun TaskTabFull(
                 Spacer(Modifier.height(6.dp))
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(
@@ -2295,9 +2317,9 @@ private fun TaskTabFull(
                             FilterChip(
                                 selected = tabSelectedCategory == catVal,
                                 onClick = { tabSelectedCategory = catVal },
-                                label = { Text(displayCat, fontSize = 10.sp) },
+                                label = { Text(displayCat, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 leadingIcon = null,
-                                modifier = Modifier.height(32.dp)
+                                modifier = Modifier.weight(1f).height(32.dp)
                             )
                         }
                     }
@@ -2307,9 +2329,9 @@ private fun TaskTabFull(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(
                                 st("KOLAY", "EASY", "FÁCIL") to 0,
                                 st("ORTA", "MEDIUM", "MEDIO") to 1,
@@ -2318,14 +2340,14 @@ private fun TaskTabFull(
                                 FilterChip(
                                     selected = tabSelectedPriority == p,
                                     onClick = { tabSelectedPriority = p },
-                                    label = { Text(label, fontSize = 10.sp) },
+                                    label = { Text(label, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     leadingIcon = null,
-                                    modifier = Modifier.height(32.dp)
+                                    modifier = Modifier.weight(1f).height(32.dp)
                                 )
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("🪫", "🔋", "⚡").forEachIndexed { index, icon ->
                                 Surface(
                                     onClick = { vm.setTaskEnergy(index) },
