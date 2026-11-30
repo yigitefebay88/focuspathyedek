@@ -600,14 +600,16 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp)
                     ) {
                         val itemWidth = maxWidth / tabs.size
-                        val indicatorX by animateDpAsState(
+                        // State nesnesi tutuluyor; değer graphicsLayer içinde okunuyor ki
+                        // her karede recomposition değil, yalnızca katman yeniden çizilsin.
+                        val indicatorX = animateDpAsState(
                             targetValue = itemWidth * selectedTab,
                             animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
                             label = "tabIndicatorX"
                         )
                         Box(
                             modifier = Modifier
-                                .offset(x = indicatorX)
+                                .graphicsLayer { translationX = indicatorX.value.toPx() }
                                 .width(itemWidth)
                                 .fillMaxHeight()
                                 .padding(horizontal = 8.dp, vertical = 9.dp)
@@ -618,24 +620,24 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             tabs.forEach { (index, icon, label) ->
                                 val isSelected = selectedTab == index
-                                val animatedScale by animateFloatAsState(
+                                val animatedScale = animateFloatAsState(
                                     targetValue = if (isSelected) 1.16f else 1f,
                                     animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
                                     label = "tabScale"
                                 )
-                                val lift by animateDpAsState(
+                                val lift = animateDpAsState(
                                     targetValue = if (isSelected) (-2).dp else 0.dp,
                                     animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
                                     label = "tabLift"
                                 )
                                 val iconTint by animateColorAsState(
                                     targetValue = if (isSelected) TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                    animationSpec = tween(220),
+                                    animationSpec = tween(160),
                                     label = "tabTint"
                                 )
                                 val labelColor by animateColorAsState(
                                     targetValue = if (isSelected) TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    animationSpec = tween(220),
+                                    animationSpec = tween(160),
                                     label = "tabLabel"
                                 )
                                 Box(
@@ -652,10 +654,10 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center,
-                                        modifier = Modifier.offset(y = lift)
+                                        modifier = Modifier.graphicsLayer { translationY = lift.value.toPx() }
                                     ) {
                                         Box(modifier = Modifier.graphicsLayer {
-                                            scaleX = animatedScale; scaleY = animatedScale
+                                            scaleX = animatedScale.value; scaleY = animatedScale.value
                                         }) {
                                             if (index == 1) {
                                                 BadgedBox(badge = {
@@ -692,11 +694,16 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
+                // Komşu sayfa önceden hazırlanır: kaydırma sırasında ağır sayfa
+                // kompozisyonu kare düşürmesin.
+                // Komşu sayfayı önceden hazırlamak ağır sekmelerde kare süresini
+                // uzattığı için kapalı: yalnızca görünen sayfa kompoze edilir.
                 beyondViewportPageCount = 0,
                 pageSpacing = 8.dp,
                 flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
                     state = pagerState,
-                    snapAnimationSpec = spring(stiffness = Spring.StiffnessLow)
+                    // Yay yerine sabit süre: oturma süresi kısalır, animasyon öngörülebilir olur.
+                    snapAnimationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
                 )
             ) { page ->
                 Box(
