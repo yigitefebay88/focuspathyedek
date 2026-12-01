@@ -1,8 +1,11 @@
 package com.focuspath.app.ui.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -17,14 +20,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.focuspath.app.ui.components.LocalReduceMotion
 import com.focuspath.app.ui.viewmodel.TaskViewModel
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun WaterTabFull(
@@ -46,17 +55,6 @@ fun WaterTabFull(
     val targetCups = 8
     val progress = (waterCups.toFloat() / targetCups).coerceIn(0f, 1f)
 
-    val infiniteTransition = rememberInfiniteTransition(label = "water")
-    val waveOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wave"
-    )
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -65,53 +63,12 @@ fun WaterTabFull(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(200.dp)
-                .clip(CircleShape)
-                .background(Color.Blue.copy(alpha = 0.1f))
-                .padding(8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                shape = CircleShape,
-                color = Color.White.copy(alpha = 0.05f),
-                border = BorderStroke(4.dp, Color.Blue.copy(alpha = 0.2f))
-            ) {}
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(progress)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF4FC3F7), Color(0xFF0288D1))
-                        )
-                    )
-            )
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    Icons.Default.WaterDrop,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(48.dp)
-                )
-                Text(
-                    text = "$waterCups / $targetCups",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    text = st("Bugünkü Bardak", "Cups Today", "Vasos Hoy"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.8f)
-                )
-            }
-        }
+        WaterWaveOrb(
+            waterCups = waterCups,
+            targetCups = targetCups,
+            progress = progress,
+            subtitle = st("Bugünkü Bardak", "Cups Today", "Vasos Hoy")
+        )
 
         Button(
             onClick = { vm.drinkWater() },
@@ -199,4 +156,250 @@ fun WaterTabFull(
             modifier = Modifier.padding(top = 8.dp)
         )
     }
+}
+
+/**
+ * Animasyonlu çift katmanlı sinüs dalgası, kabarcıklar ve cam yansıması içeren su takip küresi.
+ */
+@Composable
+private fun WaterWaveOrb(
+    waterCups: Int,
+    targetCups: Int,
+    progress: Float,
+    subtitle: String
+) {
+    val reduceMotion = LocalReduceMotion.current
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = if (reduceMotion) {
+            tween(durationMillis = 0)
+        } else {
+            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow)
+        },
+        label = "waterLevel"
+    )
+
+    val phase: Float
+    val bubbleCycle: Float
+    if (reduceMotion) {
+        phase = 0f
+        bubbleCycle = 0f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "waterWave")
+        val animatedPhase by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "wavePhase"
+        )
+        val animatedBubble by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "bubbleCycle"
+        )
+        phase = animatedPhase
+        bubbleCycle = animatedBubble
+    }
+
+    val isSubmerged = animatedProgress >= 0.48f
+    val primaryTextColor by animateColorAsState(
+        targetValue = if (isSubmerged) Color.White else MaterialTheme.colorScheme.onSurface,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 250),
+        label = "waterPrimaryText"
+    )
+    val subtitleColor by animateColorAsState(
+        targetValue = if (isSubmerged) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 250),
+        label = "waterSubtitleText"
+    )
+    val dropTint by animateColorAsState(
+        targetValue = if (isSubmerged) Color.White else Color(0xFF0288D1),
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 250),
+        label = "waterDropTint"
+    )
+
+    Box(
+        modifier = Modifier
+            .size(204.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF0288D1).copy(alpha = 0.08f))
+            .padding(6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(Color(0xFF0288D1).copy(alpha = 0.06f))
+                .border(
+                    width = 3.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF81D4FA).copy(alpha = 0.55f),
+                            Color(0xFF0288D1).copy(alpha = 0.35f)
+                        )
+                    ),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val width = size.width
+                val height = size.height
+
+                if (animatedProgress > 0.005f) {
+                    val waterLevelY = height * (1f - animatedProgress)
+                    // 0% ve 100% seviyelerinde dalga genliğini yumuşakça sıfırla
+                    val levelFactor = sin(animatedProgress * PI).toFloat().coerceIn(0f, 1f)
+                    val baseAmplitude = if (reduceMotion) height * 0.015f else height * 0.042f
+                    val frontAmplitude = baseAmplitude * levelFactor
+                    val backAmplitude = frontAmplitude * 0.85f
+
+                    val backPath = buildWavePath(
+                        width = width,
+                        height = height,
+                        waterLevelY = waterLevelY - (frontAmplitude * 0.25f),
+                        amplitude = backAmplitude,
+                        frequency = 1.35f,
+                        phase = -phase + 1.4f,
+                        closeToBottom = true
+                    )
+                    drawPath(
+                        path = backPath,
+                        color = Color(0xFF81D4FA).copy(alpha = 0.45f)
+                    )
+
+                    val frontPath = buildWavePath(
+                        width = width,
+                        height = height,
+                        waterLevelY = waterLevelY,
+                        amplitude = frontAmplitude,
+                        frequency = 1.6f,
+                        phase = phase,
+                        closeToBottom = true
+                    )
+                    drawPath(
+                        path = frontPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF4FC3F7),
+                                Color(0xFF0288D1),
+                                Color(0xFF01579B)
+                            ),
+                            startY = (waterLevelY - frontAmplitude).coerceIn(0f, height),
+                            endY = height
+                        )
+                    )
+
+                    val crestPath = buildWavePath(
+                        width = width,
+                        height = height,
+                        waterLevelY = waterLevelY,
+                        amplitude = frontAmplitude,
+                        frequency = 1.6f,
+                        phase = phase,
+                        closeToBottom = false
+                    )
+                    drawPath(
+                        path = crestPath,
+                        color = Color.White.copy(alpha = 0.38f),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+
+                    if (!reduceMotion && animatedProgress > 0.10f) {
+                        val bubbles = listOf(
+                            Triple(0.24f, 0.0f, 3.2.dp.toPx()),
+                            Triple(0.45f, 0.35f, 2.2.dp.toPx()),
+                            Triple(0.66f, 0.62f, 3.8.dp.toPx()),
+                            Triple(0.78f, 0.18f, 2.5.dp.toPx())
+                        )
+                        clipPath(frontPath) {
+                            bubbles.forEach { (xFraction, offset, radius) ->
+                                val t = (bubbleCycle + offset) % 1f
+                                val bx = width * xFraction + sin(t * 2f * PI.toFloat()) * 4.dp.toPx()
+                                val by = height - (t * (height - waterLevelY))
+                                drawCircle(
+                                    color = Color.White.copy(alpha = (1f - t) * 0.32f),
+                                    radius = radius,
+                                    center = Offset(bx, by)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Hafif cam parlama vurgusu
+                drawArc(
+                    color = Color.White.copy(alpha = 0.22f),
+                    startAngle = 210f,
+                    sweepAngle = 55f,
+                    useCenter = false,
+                    topLeft = Offset(width * 0.08f, height * 0.08f),
+                    size = androidx.compose.ui.geometry.Size(width * 0.84f, height * 0.84f),
+                    style = Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                )
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    Icons.Default.WaterDrop,
+                    contentDescription = null,
+                    tint = dropTint,
+                    modifier = Modifier.size(44.dp)
+                )
+                Text(
+                    text = "$waterCups / $targetCups",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = primaryTextColor
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subtitleColor
+                )
+            }
+        }
+    }
+}
+
+private fun buildWavePath(
+    width: Float,
+    height: Float,
+    waterLevelY: Float,
+    amplitude: Float,
+    frequency: Float,
+    phase: Float,
+    closeToBottom: Boolean
+): Path {
+    val path = Path()
+    val step = 4f
+    val twoPiFreq = (2.0 * PI * frequency).toFloat()
+
+    fun waveY(x: Float): Float {
+        val ratio = (x / width).coerceIn(0f, 1f)
+        return waterLevelY + sin(twoPiFreq * ratio + phase) * amplitude
+    }
+
+    path.moveTo(0f, waveY(0f))
+    var x = step
+    while (x < width) {
+        path.lineTo(x, waveY(x))
+        x += step
+    }
+    path.lineTo(width, waveY(width))
+
+    if (closeToBottom) {
+        path.lineTo(width, height)
+        path.lineTo(0f, height)
+        path.close()
+    }
+    return path
 }

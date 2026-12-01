@@ -20,7 +20,7 @@ struct SplashView: View {
                     )
                     .shadow(color: Color.terminalGreen.opacity(0.25), radius: 18, y: 6)
 
-                Text("FocusPath")
+                Text("FocusPath Pro")
                     .font(.system(size: 34, weight: .heavy, design: .monospaced))
                     .foregroundColor(.terminalGreen)
 
