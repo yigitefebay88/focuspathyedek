@@ -38,7 +38,8 @@ import kotlin.math.sin
 @Composable
 fun WaterTabFull(
     vm: TaskViewModel,
-    isEnglish: Boolean
+    isEnglish: Boolean,
+    isPageActive: Boolean = true
 ) {
     val context = LocalContext.current
     val langCode = vm.languageCode.value
@@ -67,7 +68,8 @@ fun WaterTabFull(
             waterCups = waterCups,
             targetCups = targetCups,
             progress = progress,
-            subtitle = st("Bugünkü Bardak", "Cups Today", "Vasos Hoy")
+            subtitle = st("Bugünkü Bardak", "Cups Today", "Vasos Hoy"),
+            isPageActive = isPageActive
         )
 
         Button(
@@ -166,7 +168,8 @@ private fun WaterWaveOrb(
     waterCups: Int,
     targetCups: Int,
     progress: Float,
-    subtitle: String
+    subtitle: String,
+    isPageActive: Boolean = true
 ) {
     val reduceMotion = LocalReduceMotion.current
     val animatedProgress by animateFloatAsState(
@@ -181,7 +184,7 @@ private fun WaterWaveOrb(
 
     val phase: Float
     val bubbleCycle: Float
-    if (reduceMotion) {
+    if (reduceMotion || !isPageActive) {
         phase = 0f
         bubbleCycle = 0f
     } else {

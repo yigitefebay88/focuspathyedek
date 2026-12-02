@@ -89,6 +89,7 @@ import com.focuspath.shared.model.LeaderboardUser
 import com.focuspath.app.receiver.ReminderReceiver
 import com.focuspath.app.ui.components.AnimatedIconButton
 import com.focuspath.app.ui.components.CoolGoogleSignInButton
+import com.focuspath.app.ui.components.LocalReduceMotion
 import com.focuspath.app.ui.components.ProfileImage
 import com.focuspath.app.ui.theme.*
 import com.focuspath.app.ui.viewmodel.InternetBookResult
@@ -151,16 +152,28 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
 
     val pagerState = rememberPagerState(pageCount = { 7 })
     val coroutineScope = rememberCoroutineScope()
-    val selectedTab = pagerState.currentPage
+    val reduceMotion = LocalReduceMotion.current
+    val isOfficeTab by remember { derivedStateOf { pagerState.currentPage == 4 } }
     var showCertificate by remember { mutableStateOf(false) }
-    var taskInput by rememberSaveable { mutableStateOf("") }
-    var taskNotes by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf("Genel") }
-    var selectedPriority by rememberSaveable { mutableStateOf(1) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var taskFilter by rememberSaveable { mutableStateOf(0) }
-    var categoryFilter by rememberSaveable { mutableStateOf("Tümü") }
-    var priorityFilter by rememberSaveable { mutableStateOf(-1) }
+
+    val navigateToTab = remember(pagerState, coroutineScope, reduceMotion) {
+        { target: Int ->
+            val coerced = target.coerceIn(0, 6)
+            if (coerced != pagerState.currentPage) {
+                coroutineScope.launch {
+                    if (reduceMotion || kotlin.math.abs(coerced - pagerState.currentPage) > 1) {
+                        // Uzak sekmeye atlarken ara sekmeleri gereksiz kompoze etmeden anında geç
+                        pagerState.scrollToPage(coerced)
+                    } else {
+                        pagerState.animateScrollToPage(
+                            page = coerced,
+                            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     val chatHistory = vm.chatHistory
     val isBotTyping by vm.isBotTyping
@@ -220,17 +233,14 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     val isAnyTyping by remember { derivedStateOf { vm.workers.any { it.currentAction == WorkerAction.TYPING } } }
     val isAnyMousing by remember { derivedStateOf { vm.workers.any { it.currentAction == WorkerAction.MOUSE } } }
 
-    val officeSoundOn = vm.officeSoundEnabled.value && selectedTab == 4
+    val officeSoundOn = vm.officeSoundEnabled.value && isOfficeTab
     LaunchedEffect(isAnyTyping, isAnyMousing, focusActive, showLiveSession, officeSoundOn) {
         vm.playKeyboardSound(isAnyTyping && focusActive && !showLiveSession && officeSoundOn)
         vm.playMouseSound(isAnyMousing && focusActive && !showLiveSession && officeSoundOn)
     }
     val prefs = remember { context.getSharedPreferences("focuspath_prefs", android.content.Context.MODE_PRIVATE) }
-    
+
     val timerRunning = vm.timerRunning.value
-    val timeLeft = vm.timeLeft.longValue
-    val timeElapsed = vm.timeElapsed.longValue
-    val pomodoroTotalMillis = vm.pomodoroTotalMillis.longValue
     val isPomodoroMode = vm.isPomodoroMode.value
 
     var selectedDay by rememberSaveable { mutableStateOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH)) }
@@ -239,10 +249,8 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     var showReminderDialog by remember { mutableStateOf<TaskEntity?>(null) }
     var showEditDialog by remember { mutableStateOf<TaskEntity?>(null) }
     var showDirectChat by remember { mutableStateOf<String?>(null) }
-    var isSortByPriority by rememberSaveable { mutableStateOf(false) }
     var showZenMode by rememberSaveable { mutableStateOf(false) }
     var selectedFocusSound by rememberSaveable { mutableStateOf("none") }
-    var dailyFocus by rememberSaveable { mutableStateOf("") }
     
     val todayStats by vm.todayStats.collectAsState()
     val completedSessions = todayStats?.sessionsCompleted ?: 0
@@ -253,17 +261,19 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
     var showWeeklyAnalytics by rememberSaveable { mutableStateOf(false) }
 
-    val onPeerClick: (String) -> Unit = { showDirectChat = it }
+    val onPeerClick: (String) -> Unit = remember { { showDirectChat = it } }
 
-    val quotes = listOf(
-        if (currentLangCode == "tr") com.focuspath.app.util.AppStrings.get(currentLangCode, "quoteAtaturk") else com.focuspath.app.util.AppStrings.get(currentLangCode, "quote1"),
-        com.focuspath.app.util.AppStrings.get(currentLangCode, "quote2"),
-        com.focuspath.app.util.AppStrings.get(currentLangCode, "quote3"),
-        com.focuspath.app.util.AppStrings.get(currentLangCode, "quote4"),
-        com.focuspath.app.util.AppStrings.get(currentLangCode, "quote5"),
-        com.focuspath.app.util.AppStrings.get(currentLangCode, "quote6"),
-        com.focuspath.app.util.AppStrings.get(currentLangCode, "quote7")
-    )
+    val quotes = remember(currentLangCode) {
+        listOf(
+            if (currentLangCode == "tr") com.focuspath.app.util.AppStrings.get(currentLangCode, "quoteAtaturk") else com.focuspath.app.util.AppStrings.get(currentLangCode, "quote1"),
+            com.focuspath.app.util.AppStrings.get(currentLangCode, "quote2"),
+            com.focuspath.app.util.AppStrings.get(currentLangCode, "quote3"),
+            com.focuspath.app.util.AppStrings.get(currentLangCode, "quote4"),
+            com.focuspath.app.util.AppStrings.get(currentLangCode, "quote5"),
+            com.focuspath.app.util.AppStrings.get(currentLangCode, "quote6"),
+            com.focuspath.app.util.AppStrings.get(currentLangCode, "quote7")
+        )
+    }
     var currentQuote by remember(currentLangCode) { mutableStateOf(quotes.random()) }
     LaunchedEffect(currentQuote) {
         if (quoteHistory.isEmpty() || quoteHistory.last() != currentQuote) {
@@ -281,14 +291,6 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     }
 
     // Timer Receiver MainActivity'e taşındı (Arka plan desteği için)
-
-    LaunchedEffect(searchQuery) { vm.setSearchQuery(searchQuery) }
-    LaunchedEffect(taskFilter) { vm.setTaskFilter(taskFilter) }
-    LaunchedEffect(categoryFilter) { vm.setCategoryFilter(categoryFilter) }
-    LaunchedEffect(priorityFilter) { vm.setPriorityFilter(priorityFilter) }
-    LaunchedEffect(isSortByPriority) {
-        if (isSortByPriority) vm.setSortType(1) else vm.setSortType(0)
-    }
 
     val lang = remember(currentLangCode) { com.focuspath.app.util.AppStrings.langMap(currentLangCode) }
     /* DEPRECATED LANG MAP - replaced by AppStrings.langMap
@@ -430,308 +432,83 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
         }
     }
 
+    val onShowClearDialog = remember { { showClearDialog = true } }
+    val onShowEditDialog = remember { { t: TaskEntity -> showEditDialog = t } }
+    val onShowDeleteConfirm = remember { { t: TaskEntity -> showDeleteConfirm = t } }
+    val onShowReminderDialog = remember { { t: TaskEntity -> showReminderDialog = t } }
+    val onShowQuoteHistory = remember { { showQuoteHistory = true } }
+    val onNavigateToAi = remember(navigateToTab) { { navigateToTab(2) } }
+    val onNavigateToSearch = remember(navigateToTab) { { navigateToTab(1) } }
+    val onNavigateToSettings = remember(navigateToTab) { { navigateToTab(6) } }
+    val onShowLiveSession = remember { { showLiveSession = true } }
+    val onShowZenMode = remember { { showZenMode = true } }
+
     Scaffold(
         topBar = {
-            Column {
-                TopAppBar(
-                    title = {
-                        val title by remember(selectedTab, currentLangCode) {
-                            derivedStateOf {
-                                when(selectedTab) {
-                                    0 -> lang["home"] ?: "Ana Sayfa"
-                                    1 -> lang["tasks"] ?: "Görevler"
-                                    2 -> lang["games"] ?: "Oyunlar"
-                                    3 -> lang["cal"] ?: "Takvim"
-                                    4 -> lang["office"] ?: "Sanal Ofis"
-                                    5 -> lang["waterReminder"] ?: "Water Reminder"
-                                    6 -> lang["settings"] ?: "Ayarlar"
-                                    else -> "FocusPath"
-                                }
-                            }
-                        }
-                        Column {
-                            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-                            Text(
-                                text = if (vm.isLoggedIn.value) vm.userEmail.value else (lang["offlineMode"] ?: "OFFLINE MODE"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = {
-                            coroutineScope.launch { pagerState.animateScrollToPage(1) }
-                        }) {
-                            Icon(Icons.Default.Search, null)
-                        }
-
-                        IconButton(onClick = {
-                            if (vm.hasUpdate.value) {
-                                showUpdateDialog = true
-                            } else {
-                                Toast.makeText(context, com.focuspath.app.util.AppLanguage.tt(currentLangCode, "Yeni bildirim yok.", "No new notifications."), Toast.LENGTH_SHORT).show()
-                            }
-                        }) {
-                            BadgedBox(
-                                badge = {
-                                    if (vm.hasUpdate.value) {
-                                        Badge(containerColor = AccentRed)
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    if(vm.hasUpdate.value) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-                                    null,
-                                    tint = if(vm.hasUpdate.value) AccentRed else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-
-                        IconButton(onClick = {
-                            coroutineScope.launch { pagerState.animateScrollToPage(6) }
-                        }) {
-                            Icon(Icons.Default.Settings, null)
-                        }
-
-                        IconButton(onClick = { if (vm.isLoggedIn.value) { vm.logoutGoogle(context) } else { onLoginClick() } }) {
-                            if (vm.isLoggedIn.value) {
-                                ProfileImage(
-                                    photoUrl = vm.userPhotoUrl.value,
-                                    name = vm.userName.value,
-                                    email = vm.userEmail.value,
-                                    size = 32.dp
-                                )
-                            } else {
-                                Icon(Icons.Default.Login, null)
-                            }
-                        }
+            TaskTopBar(
+                pagerState = pagerState,
+                vm = vm,
+                lang = lang,
+                currentLangCode = currentLangCode,
+                context = context,
+                onSearchClick = onNavigateToSearch,
+                onNotificationClick = {
+                    if (vm.hasUpdate.value) {
+                        showUpdateDialog = true
+                    } else {
+                        Toast.makeText(
+                            context,
+                            com.focuspath.app.util.AppLanguage.tt(currentLangCode, "Yeni bildirim yok.", "No new notifications."),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
-                )
-
-                val terminalColor = MaterialTheme.colorScheme.primary
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val navLabels = listOf(
-                            lang["nav_quest"] ?: "QUEST",
-                            lang["nav_incoming"] ?: "INCOMING",
-                            lang["nav_achieve"] ?: "ACHIEVE",
-                            lang["nav_notes"] ?: "NOTES"
-                        )
-
-                        val navActions: List<() -> Unit> = listOf(
-                            { com.focuspath.app.MainActivity.showQuestDialogState.value = true },
-                            { com.focuspath.app.MainActivity.showIncomingTasksDialogState.value = true },
-                            { com.focuspath.app.MainActivity.showAchievementDialogState.value = true },
-                            { com.focuspath.app.MainActivity.showNotesDialogState.value = true }
-                        )
-
-                        navLabels.forEachIndexed { index, label ->
-                            TextButton(
-                                onClick = navActions[index],
-                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.textButtonColors(containerColor = terminalColor.copy(alpha = 0.14f)),
-                                modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 10.sp
-                                    ),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Visible
-                                )
-                            }
-                        }
-                    }
-                }
-
-            }
+                },
+                onSettingsClick = onNavigateToSettings,
+                onLoginClick = onLoginClick
+            )
         },
-
         bottomBar = {
-            Column {
-                val bannerScreen = when (selectedTab) {
-                    0 -> "home"
-                    1 -> "tasks"
-                    2 -> "games"
-                    3 -> "timer"
-                    4 -> "office"
-                    5 -> "water"
-                    else -> "settings"
-                }
-                val bannerAllowed = !vm.isPremium.value &&
-                    selectedTab != 6 &&
-                    !(selectedTab == 3 && vm.isFocusActive.value)
-                AdMobBanner(
-                    placement = "bottom_bar",
-                    screenName = bannerScreen,
-                    visible = bannerAllowed
-                )
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 3.dp,
-                    shadowElevation = 10.dp
-                ) {
-                    val tabs = listOf(
-                        Triple(0, Icons.Default.Home, lang["home"] ?: ""),
-                        Triple(1, Icons.Default.CheckCircle, lang["tasks"] ?: ""),
-                        Triple(2, Icons.Default.SportsEsports, lang["games"] ?: ""),
-                        Triple(3, Icons.Default.CalendarMonth, lang["cal"] ?: ""),
-                        Triple(4, Icons.Default.Business, lang["office"] ?: ""),
-                        Triple(5, Icons.Default.WaterDrop, lang["water"] ?: "")
-                    )
-                    BoxWithConstraints(
-                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp)
-                    ) {
-                        val itemWidth = maxWidth / tabs.size
-                        // State nesnesi tutuluyor; değer graphicsLayer içinde okunuyor ki
-                        // her karede recomposition değil, yalnızca katman yeniden çizilsin.
-                        val indicatorX = animateDpAsState(
-                            targetValue = itemWidth * selectedTab,
-                            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-                            label = "tabIndicatorX"
-                        )
-                        Box(
-                            modifier = Modifier
-                                .graphicsLayer { translationX = indicatorX.value.toPx() }
-                                .width(itemWidth)
-                                .fillMaxHeight()
-                                .padding(horizontal = 8.dp, vertical = 9.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(TerminalGreen.copy(alpha = 0.13f))
-                                .border(1.dp, TerminalGreen.copy(alpha = 0.32f), RoundedCornerShape(16.dp))
-                        )
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            tabs.forEach { (index, icon, label) ->
-                                val isSelected = selectedTab == index
-                                val animatedScale = animateFloatAsState(
-                                    targetValue = if (isSelected) 1.16f else 1f,
-                                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                                    label = "tabScale"
-                                )
-                                val lift = animateDpAsState(
-                                    targetValue = if (isSelected) (-2).dp else 0.dp,
-                                    animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-                                    label = "tabLift"
-                                )
-                                val iconTint by animateColorAsState(
-                                    targetValue = if (isSelected) TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                    animationSpec = tween(160),
-                                    label = "tabTint"
-                                )
-                                val labelColor by animateColorAsState(
-                                    targetValue = if (isSelected) TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    animationSpec = tween(160),
-                                    label = "tabLabel"
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                        modifier = Modifier.graphicsLayer { translationY = lift.value.toPx() }
-                                    ) {
-                                        Box(modifier = Modifier.graphicsLayer {
-                                            scaleX = animatedScale.value; scaleY = animatedScale.value
-                                        }) {
-                                            if (index == 1) {
-                                                BadgedBox(badge = {
-                                                    if (activeTaskCount > 0) {
-                                                        Badge(containerColor = AccentRed) { Text("$activeTaskCount") }
-                                                    }
-                                                }) { Icon(icon, null, tint = iconTint) }
-                                            } else {
-                                                Icon(icon, null, tint = iconTint)
-                                            }
-                                        }
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = label,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis,
-                                            color = labelColor,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = if (label.length > 8) 9.sp else 11.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            TaskBottomBar(
+                pagerState = pagerState,
+                vm = vm,
+                lang = lang,
+                activeTaskCount = activeTaskCount,
+                onTabSelect = navigateToTab
+            )
         }
     ) { inner ->
         Box(modifier = Modifier.padding(inner).consumeWindowInsets(inner).imePadding()) {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
-                // Komşu sayfa önceden hazırlanır: kaydırma sırasında ağır sayfa
-                // kompozisyonu kare düşürmesin.
-                // Komşu sayfayı önceden hazırlamak ağır sekmelerde kare süresini
-                // uzattığı için kapalı: yalnızca görünen sayfa kompoze edilir.
-                beyondViewportPageCount = 0,
-                pageSpacing = 8.dp,
+                // Komşu 1 sayfa önceden kompoze edilir: geçişte ilk kare takılmasını önlüyor.
+                // 0 ile ölçüldü, kare süresi belirgin şekilde yükseldi (bkz. commit notu).
+                beyondViewportPageCount = 1,
+                pageSpacing = 10.dp,
                 flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(
                     state = pagerState,
-                    // Yay yerine sabit süre: oturma süresi kısalır, animasyon öngörülebilir olur.
-                    snapAnimationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                    // Hızlı kaydırmada en fazla bir sekme ilerle: aksi halde arka arkaya
+                    // birden çok ağır sayfa (Ofis 3D, Oyunlar) kompoze edilip kare düşürüyor.
+                    pagerSnapDistance = androidx.compose.foundation.pager.PagerSnapDistance.atMost(1),
+                    snapAnimationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
                 )
             ) { page ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
-                            val abs = kotlin.math.abs(offset)
-                            translationX = offset * 90f
-                            alpha = 1f - (abs * 0.55f).coerceIn(0f, 1f)
-                            scaleX = 1f - abs * 0.06f
-                            scaleY = 1f - abs * 0.06f
-                        }
-                ) {
+                val isPageActive by remember(page) {
+                    derivedStateOf { pagerState.currentPage == page }
+                }
                 when (page) {
-                    0 -> HomeTabFull(vm, allTasksList, lang, currentLangCode, totalFocusMins, completedSessions, interruptedSessions) { coroutineScope.launch { pagerState.animateScrollToPage(it) } }
-                    1 -> TaskTabFull(vm, taskList, allTasksList, selectedDate, lang, currentLangCode, greeting, currentQuote, haptic, context, isLandscape, { showClearDialog = true }, { showEditDialog = it }, { showDeleteConfirm = it }, { showReminderDialog = it }, { showQuoteHistory = true }, { coroutineScope.launch { pagerState.animateScrollToPage(2) } })
-                    2 -> GamesTabFull(vm, currentLangCode)
-                    3 -> CalendarTabFull(vm, lang, currentMonthName, selectedDay, allTasksList, { selectedDay = it }, isEnglish, context, timerRunning, isPomodoroMode, timeLeft, timeElapsed, pomodoroTotalMillis, selectedFocusSound, completedSessions, { vm.toggleTimer(context, it) }, { if (!vm.timerRunning.value && !vm.isTimerPaused.value) vm.isPomodoroMode.value = it }, { vm.pomodoroTotalMillis.longValue = it ; vm.timeLeft.longValue = it }, { selectedFocusSound = it }, { showZenMode = true })
-                    4 -> OfficeTabFull(vm, isEnglish, context, allTasksList, completedSessions, { showLiveSession = true }) { showDirectChat = it }
-                    5 -> WaterTabFull(vm, isEnglish)
-                    6 -> SettingsTabFull(vm, lang, isEnglish, onLoginClick, { 
+                    0 -> HomeTabFull(vm, allTasksList, lang, currentLangCode, totalFocusMins, completedSessions, interruptedSessions, navigateToTab)
+                    1 -> TaskTabFull(vm, taskList, allTasksList, selectedDate, lang, currentLangCode, greeting, currentQuote, haptic, context, isLandscape, onShowClearDialog, onShowEditDialog, onShowDeleteConfirm, onShowReminderDialog, onShowQuoteHistory, onNavigateToAi)
+                    2 -> GamesTabFull(vm, currentLangCode, isPageActive = isPageActive)
+                    3 -> CalendarTabFull(vm, lang, currentMonthName, selectedDay, { selectedDay = it }, isEnglish, context, timerRunning, isPomodoroMode, selectedFocusSound, completedSessions, { vm.toggleTimer(context, it) }, { if (!vm.timerRunning.value && !vm.isTimerPaused.value) vm.isPomodoroMode.value = it }, { vm.pomodoroTotalMillis.longValue = it ; vm.timeLeft.longValue = it }, { selectedFocusSound = it }, onShowZenMode, isPageActive = isPageActive)
+                    4 -> OfficeTabFull(vm, isEnglish, context, allTasksList, completedSessions, onShowLiveSession, onPeerClick, isPageActive = isPageActive)
+                    5 -> WaterTabFull(vm, isEnglish, isPageActive = isPageActive)
+                    6 -> SettingsTabFull(vm, lang, isEnglish, onLoginClick, {
                         val newLang = vm.languageCode.value
                         currentLangCode = newLang
                         isEnglish = (newLang != "tr")
                         prefsLang.edit().putString("app_language", newLang).apply()
                     })
-                }
                 }
             }
         }
@@ -756,7 +533,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
             vm = vm, 
             isEnglish = isEnglish,
             onDismiss = { vm.showDopamineMenu.value = false },
-            onNavigateToTab = { coroutineScope.launch { pagerState.animateScrollToPage(it) } }
+            onNavigateToTab = navigateToTab
         )
     }
 
@@ -1012,8 +789,8 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
             vm = vm,
             timerRunning = timerRunning,
             isPomodoroMode = isPomodoroMode,
-            timeLeft = timeLeft,
-            timeElapsed = timeElapsed,
+            timeLeft = vm.timeLeft.longValue,
+            timeElapsed = vm.timeElapsed.longValue,
             isEnglish = isEnglish,
             onToggleTimer = { vm.toggleTimer(context, !timerRunning) },
             onDismiss = { showZenMode = false }
@@ -1304,7 +1081,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                                             }
 
                                             Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))) {
-                                                val displayTime = if (vm.isPomodoroMode.value) timeLeft else timeElapsed
+                                                val displayTime = if (vm.isPomodoroMode.value) vm.timeLeft.longValue else vm.timeElapsed.longValue
                                                 val totalSecs = displayTime / 1000
                                                 val hrs = totalSecs / 3600; val mins = (totalSecs % 3600) / 60; val secs = totalSecs % 60
                                                 val timeText = if (hrs > 0) String.format(Locale.getDefault(), "%02d:%02d:%02d", hrs, mins, secs)
@@ -1879,6 +1656,284 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TaskTopBar(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    vm: TaskViewModel,
+    lang: Map<String, String>,
+    currentLangCode: String,
+    context: Context,
+    onSearchClick: () -> Unit,
+    onNotificationClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onLoginClick: () -> Unit
+) {
+    val selectedTab by remember { derivedStateOf { pagerState.currentPage } }
+    val title = remember(selectedTab, currentLangCode, lang) {
+        when (selectedTab) {
+            0 -> lang["home"] ?: "Ana Sayfa"
+            1 -> lang["tasks"] ?: "Görevler"
+            2 -> lang["games"] ?: "Oyunlar"
+            3 -> lang["cal"] ?: "Takvim"
+            4 -> lang["office"] ?: "Sanal Ofis"
+            5 -> lang["waterReminder"] ?: "Water Reminder"
+            6 -> lang["settings"] ?: "Ayarlar"
+            else -> "FocusPath"
+        }
+    }
+
+    Column {
+        TopAppBar(
+            title = {
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                    Text(
+                        text = if (vm.isLoggedIn.value) vm.userEmail.value else (lang["offlineMode"] ?: "OFFLINE MODE"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            },
+            actions = {
+                IconButton(onClick = onSearchClick) {
+                    Icon(Icons.Default.Search, null)
+                }
+
+                IconButton(onClick = onNotificationClick) {
+                    BadgedBox(
+                        badge = {
+                            if (vm.hasUpdate.value) {
+                                Badge(containerColor = AccentRed)
+                            }
+                        }
+                    ) {
+                        Icon(
+                            if (vm.hasUpdate.value) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                            null,
+                            tint = if (vm.hasUpdate.value) AccentRed else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                IconButton(onClick = onSettingsClick) {
+                    Icon(Icons.Default.Settings, null)
+                }
+
+                IconButton(onClick = { if (vm.isLoggedIn.value) vm.logoutGoogle(context) else onLoginClick() }) {
+                    if (vm.isLoggedIn.value) {
+                        ProfileImage(
+                            photoUrl = vm.userPhotoUrl.value,
+                            name = vm.userName.value,
+                            email = vm.userEmail.value,
+                            size = 32.dp
+                        )
+                    } else {
+                        Icon(Icons.Default.Login, null)
+                    }
+                }
+            }
+        )
+
+        val terminalColor = MaterialTheme.colorScheme.primary
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val navItems = remember(lang) {
+                    listOf(
+                        (lang["nav_quest"] ?: "QUEST") to { com.focuspath.app.MainActivity.showQuestDialogState.value = true },
+                        (lang["nav_incoming"] ?: "INCOMING") to { com.focuspath.app.MainActivity.showIncomingTasksDialogState.value = true },
+                        (lang["nav_achieve"] ?: "ACHIEVE") to { com.focuspath.app.MainActivity.showAchievementDialogState.value = true },
+                        (lang["nav_notes"] ?: "NOTES") to { com.focuspath.app.MainActivity.showNotesDialogState.value = true }
+                    )
+                }
+
+                navItems.forEach { (label, action) ->
+                    TextButton(
+                        onClick = action,
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.textButtonColors(containerColor = terminalColor.copy(alpha = 0.14f)),
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Black,
+                                fontSize = 10.sp
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskBottomBar(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    vm: TaskViewModel,
+    lang: Map<String, String>,
+    activeTaskCount: Int,
+    onTabSelect: (Int) -> Unit
+) {
+    // targetPage okuması sayesinde dokunulan sekme vurgusu animasyon yarısını beklemeden anında tepki verir.
+    val activeTab by remember { derivedStateOf { pagerState.targetPage } }
+    val bannerScreen = remember(activeTab) {
+        when (activeTab) {
+            0 -> "home"
+            1 -> "tasks"
+            2 -> "games"
+            3 -> "timer"
+            4 -> "office"
+            5 -> "water"
+            else -> "settings"
+        }
+    }
+    val bannerAllowed = !vm.isPremium.value &&
+        activeTab != 6 &&
+        !(activeTab == 3 && vm.isFocusActive.value)
+
+    val tabs = remember(lang) {
+        listOf(
+            Triple(0, Icons.Default.Home, lang["home"] ?: ""),
+            Triple(1, Icons.Default.CheckCircle, lang["tasks"] ?: ""),
+            Triple(2, Icons.Default.SportsEsports, lang["games"] ?: ""),
+            Triple(3, Icons.Default.CalendarMonth, lang["cal"] ?: ""),
+            Triple(4, Icons.Default.Business, lang["office"] ?: ""),
+            Triple(5, Icons.Default.WaterDrop, lang["water"] ?: "")
+        )
+    }
+
+    Column {
+        AdMobBanner(
+            placement = "bottom_bar",
+            screenName = bannerScreen,
+            visible = bannerAllowed
+        )
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 3.dp,
+            shadowElevation = 10.dp
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(70.dp)
+            ) {
+                val itemWidth = maxWidth / tabs.size
+                val isTabInBottomBar = activeTab in tabs.indices
+                val clampedIndex = activeTab.coerceIn(0, tabs.lastIndex)
+                val indicatorX = animateDpAsState(
+                    targetValue = itemWidth * clampedIndex,
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                    label = "tabIndicatorX"
+                )
+                val indicatorAlpha = animateFloatAsState(
+                    targetValue = if (isTabInBottomBar) 1f else 0f,
+                    animationSpec = tween(150),
+                    label = "tabIndicatorAlpha"
+                )
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            translationX = indicatorX.value.toPx()
+                            alpha = indicatorAlpha.value
+                        }
+                        .width(itemWidth)
+                        .fillMaxHeight()
+                        .padding(horizontal = 8.dp, vertical = 9.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(TerminalGreen.copy(alpha = 0.13f))
+                        .border(1.dp, TerminalGreen.copy(alpha = 0.32f), RoundedCornerShape(16.dp))
+                )
+                Row(modifier = Modifier.fillMaxSize()) {
+                    tabs.forEach { (index, icon, label) ->
+                        val isSelected = activeTab == index
+                        val animatedScale = animateFloatAsState(
+                            targetValue = if (isSelected) 1.14f else 1f,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "tabScale"
+                        )
+                        val lift = animateDpAsState(
+                            targetValue = if (isSelected) (-2).dp else 0.dp,
+                            animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+                            label = "tabLift"
+                        )
+                        val iconTint by animateColorAsState(
+                            targetValue = if (isSelected) TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            animationSpec = tween(140),
+                            label = "tabTint"
+                        )
+                        val labelColor by animateColorAsState(
+                            targetValue = if (isSelected) TerminalGreen else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            animationSpec = tween(140),
+                            label = "tabLabel"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onTabSelect(index) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.graphicsLayer { translationY = lift.value.toPx() }
+                            ) {
+                                Box(modifier = Modifier.graphicsLayer {
+                                    scaleX = animatedScale.value; scaleY = animatedScale.value
+                                }) {
+                                    if (index == 1) {
+                                        BadgedBox(badge = {
+                                            if (activeTaskCount > 0) {
+                                                Badge(containerColor = AccentRed) { Text("$activeTaskCount") }
+                                            }
+                                        }) { Icon(icon, null, tint = iconTint) }
+                                    } else {
+                                        Icon(icon, null, tint = iconTint)
+                                    }
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = label,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = labelColor,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = if (label.length > 8) 9.sp else 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun UserLiveRow(user: LeaderboardUser, isEnglish: Boolean, isMe: Boolean, vm: TaskViewModel) {
     val displayPhoto = if (isMe) vm.userPhotoUrl.value else user.photoUrl
@@ -2438,80 +2493,41 @@ private fun TaskTabFull(
         }
 
         itemsIndexed(taskList, key = { _, task -> task.id }, contentType = { _, _ -> "task" }) { index, task ->
-            Card(
-                modifier = Modifier
+            TaskItemCard(
+                task = task,
+                isPremium = vm.isPremium.value,
+                itemModifier = Modifier
                     .fillMaxWidth()
-                    .animateItemPlacement(
-                        animationSpec = itemAnimationSpec
-                    )
-                    .graphicsLayer { clip = true }
-                    .pointerInput(task.id) {
-                        detectTapGestures(onLongPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onShowEditDialog(task) })
-                    },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, if (task.isCompleted) Color.Gray.copy(alpha = 0.2f) else if(task.priority == 2) AccentRed.copy(0.5f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-            ) {
-                Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = task.isCompleted,
-                        onCheckedChange = {
-                            vm.toggleTask(task)
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        },
-                        enabled = !task.isCompleted
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = task.title,
-                            modifier = Modifier.then(if (!task.isCompleted) Modifier.basicMarquee() else Modifier),
-                            maxLines = 1,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                            )
-                        )
-                        if (task.notes.isNotBlank()) Text(
-                            text = task.notes,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.Gray,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "[${task.category}]",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            val (priorityLabel, priorityColor) = when(task.priority) {
-                                0 -> st("KOLAY", "EASY", "FÁCIL") to Color.Gray
-                                2 -> st("ZOR", "HARD", "DIFÍCIL") to AccentRed
-                                else -> st("ORTA", "MEDIUM", "MEDIO") to MaterialTheme.colorScheme.primary
-                            }
-                            Text(
-                                text = priorityLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = priorityColor,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                    .animateItemPlacement(animationSpec = itemAnimationSpec)
+                    .graphicsLayer { clip = true },
+                st = ::st,
+                onToggle = {
+                    vm.toggleTask(task)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+                onFocus = {
+                    vm.monotask.value = task
+                    vm.isMonotasking.value = true
+                },
+                onSliceWithAi = {
+                    if (vm.isPremium.value) {
+                        vm.sliceTaskWithAi(task.title, isEnglish)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            st("AI ile parçalama Premium özelliğidir.", "AI breakdown is a Premium feature.", "El desglose con IA es una función Premium."),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { vm.monotask.value = task ; vm.isMonotasking.value = true }) { Icon(Icons.Default.FilterCenterFocus, null, tint = AccentYellow, modifier = Modifier.size(18.dp)) }
-                        IconButton(onClick = { if (vm.isPremium.value) { vm.sliceTaskWithAi(task.title, isEnglish) } else { Toast.makeText(context, "AI breakdown is a Premium feature.", Toast.LENGTH_SHORT).show() } }) { Icon(Icons.Default.AutoAwesome, null, tint = if(vm.isPremium.value) MaterialTheme.colorScheme.primary else Color.Gray, modifier = Modifier.size(18.dp)) }
-                        IconButton(onClick = { onShowReminderDialog(task) }) { Icon(Icons.Default.Alarm, null, tint = AccentYellow, modifier = Modifier.size(18.dp)) }
-                        IconButton(onClick = { onShowEditDialog(task) }) { Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
-                        IconButton(onClick = { onShowDeleteConfirm(task) }) { Icon(Icons.Default.Delete, null, tint = AccentRed, modifier = Modifier.size(18.dp)) }
-                    }
+                },
+                onReminder = { onShowReminderDialog(task) },
+                onEdit = { onShowEditDialog(task) },
+                onDelete = { onShowDeleteConfirm(task) },
+                onLongPress = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onShowEditDialog(task)
                 }
-            }
+            )
             if ((index + 1) % 8 == 0) {
                 AdMobNativeCard(
                     placement = "task_list",
@@ -2545,6 +2561,200 @@ private fun TaskTabFull(
             dismissButton = {
                 TextButton(onClick = { habitToDelete = null }) { Text(st("İptal", "Cancel", "Cancelar")) }
             }
+        )
+    }
+}
+
+/**
+ * Görev kartı: başlık ve notlara maksimum alan bırakır; ikincil aksiyonları ⋮ menüsünde toplar.
+ */
+@Composable
+private fun TaskItemCard(
+    task: TaskEntity,
+    isPremium: Boolean,
+    itemModifier: Modifier,
+    st: (String, String, String) -> String,
+    onToggle: () -> Unit,
+    onFocus: () -> Unit,
+    onSliceWithAi: () -> Unit,
+    onReminder: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onLongPress: () -> Unit
+) {
+    var menuExpanded by remember(task.id) { mutableStateOf(false) }
+
+    val (priorityLabel, priorityColor) = when (task.priority) {
+        0 -> st("KOLAY", "EASY", "FÁCIL") to Color.Gray
+        2 -> st("ZOR", "HARD", "DIFÍCIL") to AccentRed
+        else -> st("ORTA", "MEDIUM", "MEDIO") to MaterialTheme.colorScheme.primary
+    }
+
+    Card(
+        modifier = itemModifier.pointerInput(task.id) {
+            detectTapGestures(onLongPress = { onLongPress() })
+        },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            1.dp,
+            when {
+                task.isCompleted -> Color.Gray.copy(alpha = 0.2f)
+                task.priority == 2 -> AccentRed.copy(alpha = 0.5f)
+                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+            }
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = task.isCompleted,
+                onCheckedChange = { onToggle() },
+                enabled = !task.isCompleted
+            )
+            Spacer(Modifier.width(4.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = task.title,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (task.isCompleted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
+                    )
+                )
+                if (task.notes.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = task.notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TaskMetaChip(
+                        text = task.category,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    TaskMetaChip(
+                        text = priorityLabel,
+                        tint = priorityColor
+                    )
+                    if (task.estimatedMinutes > 0) {
+                        TaskMetaChip(
+                            text = "${task.estimatedMinutes} ${st("dk", "m", "m")}",
+                            tint = AccentYellow
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.width(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onFocus,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Default.FilterCenterFocus,
+                        contentDescription = st("Odaklan", "Focus", "Enfocar"),
+                        tint = AccentYellow,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = st("İşlemler", "Actions", "Acciones"),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(st("AI ile Parçala", "AI Breakdown", "Desglose IA")) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.AutoAwesome,
+                                    null,
+                                    tint = if (isPremium) MaterialTheme.colorScheme.primary else Color.Gray
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onSliceWithAi()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(st("Hatırlatıcı Kur", "Set Reminder", "Recordatorio")) },
+                            leadingIcon = { Icon(Icons.Default.Alarm, null, tint = AccentYellow) },
+                            onClick = {
+                                menuExpanded = false
+                                onReminder()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(st("Düzenle", "Edit", "Editar")) },
+                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.primary) },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(st("Sil", "Delete", "Eliminar"), color = AccentRed) },
+                            leadingIcon = { Icon(Icons.Default.Delete, null, tint = AccentRed) },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskMetaChip(
+    text: String,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        color = tint.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(6.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
 }
@@ -2765,7 +2975,29 @@ private fun AiTabFull(vm: TaskViewModel, lang: Map<String, String>, isEnglish: B
 
 
 @Composable
-private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, currentMonthName: String, selectedDay: Int, allTasksList: List<TaskEntity>, onDaySelect: (Int) -> Unit, isEnglish: Boolean, context: Context, timerRunning: Boolean, isPomodoroMode: Boolean, timeLeft: Long, timeElapsed: Long, pomodoroTotalMillis: Long, selectedFocusSound: String, completedPomodorosToday: Int, onTimerToggle: (Boolean) -> Unit, onModeToggle: (Boolean) -> Unit, onTimerSet: (Long) -> Unit, onSoundSelect: (String) -> Unit, onZenShow: () -> Unit) {
+private fun CalendarTabFull(
+    vm: TaskViewModel,
+    lang: Map<String, String>,
+    currentMonthName: String,
+    selectedDay: Int,
+    onDaySelect: (Int) -> Unit,
+    isEnglish: Boolean,
+    context: Context,
+    timerRunning: Boolean,
+    isPomodoroMode: Boolean,
+    selectedFocusSound: String,
+    completedPomodorosToday: Int,
+    onTimerToggle: (Boolean) -> Unit,
+    onModeToggle: (Boolean) -> Unit,
+    onTimerSet: (Long) -> Unit,
+    onSoundSelect: (String) -> Unit,
+    onZenShow: () -> Unit,
+    isPageActive: Boolean = true
+) {
+    val timeLeft = vm.timeLeft.longValue
+    val timeElapsed = vm.timeElapsed.longValue
+    val pomodoroTotalMillis = vm.pomodoroTotalMillis.longValue
+    val reduceMotion = LocalReduceMotion.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var showBrainDump by remember { mutableStateOf(false) }
     var brainDumpText by remember { mutableStateOf("") }
@@ -2773,8 +3005,10 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
     var habitToDelete by remember { mutableStateOf<HabitEntity?>(null) }
 
     val lbUsers by vm.leaderboard.collectAsState()
-    LaunchedEffect(Unit) {
-        vm.fetchLeaderboard()
+    LaunchedEffect(isPageActive) {
+        if (isPageActive && lbUsers.isEmpty()) {
+            vm.fetchLeaderboard()
+        }
     }
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))) {
@@ -2904,12 +3138,16 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(displayTime, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     if (dMulti > 1.0f) {
-                        val infiniteTransition = rememberInfiniteTransition()
-                        val scale by infiniteTransition.animateFloat(
-                            initialValue = 1f,
-                            targetValue = 1.1f,
-                            animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse)
-                        )
+                        val scale: Float = if (isPageActive && !reduceMotion) {
+                            val infiniteTransition = rememberInfiniteTransition(label = "boostPulse")
+                            val s by infiniteTransition.animateFloat(
+                                initialValue = 1f,
+                                targetValue = 1.1f,
+                                animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
+                                label = "boostScale"
+                            )
+                            s
+                        } else 1f
                         Text(
                             text = "x${String.format(Locale.getDefault(), "%.1f", dMulti)} BOOST ⚡",
                             color = AccentYellow,
@@ -2921,20 +3159,24 @@ private fun CalendarTabFull(vm: TaskViewModel, lang: Map<String, String>, curren
 
                     // ADHD FOCUS FLAME
                     if (timerRunning) {
-                        val flameTransition = rememberInfiniteTransition()
-                        val flameScale by flameTransition.animateFloat(
-                            initialValue = 0.9f,
-                            targetValue = 1.2f,
-                            animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse)
-                        )
+                        val flameScale: Float = if (isPageActive && !reduceMotion) {
+                            val flameTransition = rememberInfiniteTransition(label = "flamePulse")
+                            val s by flameTransition.animateFloat(
+                                initialValue = 0.9f,
+                                targetValue = 1.2f,
+                                animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
+                                label = "flameScale"
+                            )
+                            s
+                        } else 1f
                         Icon(
                             Icons.Default.LocalFireDepartment,
                             null,
                             tint = if (dMulti > 1.5f) Color.Cyan else AccentYellow,
                             modifier = Modifier
-                                .size(32.dp)
+                                .padding(top = 6.dp)
+                                .size(30.dp)
                                 .graphicsLayer(scaleX = flameScale, scaleY = flameScale)
-                                .padding(top = 8.dp)
                         )
                     }
                 }
@@ -3831,21 +4073,25 @@ fun PlantModel(level: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String) {
+private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String, isPageActive: Boolean = true) {
     var activeGame by remember { mutableStateOf<String?>(null) }
     val terminalColor = MaterialTheme.colorScheme.primary
     val analyticsContext = LocalContext.current
     val gamesPlayed = remember { mutableIntStateOf(0) }
 
-    DisposableEffect(Unit) {
-        com.focuspath.app.analytics.GameAnalytics.menuOpen(analyticsContext)
-        val sessionStart = System.currentTimeMillis()
-        onDispose {
-            com.focuspath.app.analytics.GameAnalytics.sessionEnd(
-                analyticsContext,
-                (System.currentTimeMillis() - sessionStart) / 1000,
-                gamesPlayed.intValue
-            )
+    DisposableEffect(isPageActive) {
+        if (!isPageActive) {
+            onDispose { }
+        } else {
+            com.focuspath.app.analytics.GameAnalytics.menuOpen(analyticsContext)
+            val sessionStart = System.currentTimeMillis()
+            onDispose {
+                com.focuspath.app.analytics.GameAnalytics.sessionEnd(
+                    analyticsContext,
+                    (System.currentTimeMillis() - sessionStart) / 1000,
+                    gamesPlayed.intValue
+                )
+            }
         }
     }
 
@@ -3960,8 +4206,32 @@ private fun BoxScope.OfficeWorkersLayer(content: @Composable BoxScope.() -> Unit
 }
 
 @Composable
-private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Context, allTasksList: List<TaskEntity>, completedPomodorosToday: Int, onShowLiveSession: () -> Unit, onPeerClick: (String) -> Unit) {
+private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Context, allTasksList: List<TaskEntity>, completedPomodorosToday: Int, onShowLiveSession: () -> Unit, onPeerClick: (String) -> Unit, isPageActive: Boolean = true) {
     val currentLangCode = vm.languageCode.value
+    val reduceMotion = LocalReduceMotion.current
+    val animateOfficeEffects = isPageActive && !reduceMotion
+    val sharedLedPhase: Float
+    val sharedFlickerAlpha: Float
+    if (animateOfficeEffects) {
+        val officeTransition = rememberInfiniteTransition(label = "officeEffects")
+        val ledPhase by officeTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+            label = "officeLed"
+        )
+        val flicker by officeTransition.animateFloat(
+            initialValue = 0.8f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(120), RepeatMode.Reverse),
+            label = "officeNeon"
+        )
+        sharedLedPhase = ledPhase
+        sharedFlickerAlpha = flicker
+    } else {
+        sharedLedPhase = 0.7f
+        sharedFlickerAlpha = 1f
+    }
     var showWeeklyAnalytics by rememberSaveable { mutableStateOf(false) }
 
     if (showWeeklyAnalytics) {
@@ -4367,8 +4637,7 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                                         Column(modifier = Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             repeat(6) { i ->
                                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                    val infiniteTransition = rememberInfiniteTransition()
-                                                    val ledAlpha by infiniteTransition.animateFloat(initialValue = 0.2f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(500 + i * 100), RepeatMode.Reverse))
+                                                    val ledAlpha = (0.25f + 0.75f * ((sharedLedPhase + i * 0.17f) % 1f)).coerceIn(0.2f, 1f)
                                                     Box(modifier = Modifier.size(4.dp, 2.dp).background(if(i % 2 == 0) TerminalGreen.copy(ledAlpha) else Color.Cyan.copy(ledAlpha)))
                                                     Box(modifier = Modifier.weight(1f).height(2.dp).background(Color.Gray.copy(0.2f)))
                                                 }
@@ -4392,18 +4661,12 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                                 }
                             } else if (id == "neon_sign_1") {
                                 // 3D NEON TABELA: Duvarda parlar
-                                val flickerTransition = rememberInfiniteTransition()
-                                val flickerAlpha by flickerTransition.animateFloat(
-                                    initialValue = 0.8f, targetValue = 1f,
-                                    animationSpec = infiniteRepeatable(tween(100), RepeatMode.Reverse)
-                                )
-                                
                                 Box(modifier = Modifier
                                     .size(100.dp, 40.dp)
                                     .graphicsLayer {
                                         rotationX = -90f
                                         transformOrigin = TransformOrigin(0.5f, 1f)
-                                        alpha = flickerAlpha
+                                        alpha = sharedFlickerAlpha
                                     }
                                     .background(Color.Black.copy(0.8f), RoundedCornerShape(8.dp))
                                     .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)),
