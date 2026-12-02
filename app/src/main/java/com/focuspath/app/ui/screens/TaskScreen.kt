@@ -259,6 +259,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     var quoteHistory by rememberSaveable { mutableStateOf(listOf<String>()) }
     var showQuoteHistory by remember { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
+    var showNotifications by rememberSaveable { mutableStateOf(false) }
     var showWeeklyAnalytics by rememberSaveable { mutableStateOf(false) }
 
     val onPeerClick: (String) -> Unit = remember { { showDirectChat = it } }
@@ -452,17 +453,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                 currentLangCode = currentLangCode,
                 context = context,
                 onSearchClick = onNavigateToSearch,
-                onNotificationClick = {
-                    if (vm.hasUpdate.value) {
-                        showUpdateDialog = true
-                    } else {
-                        Toast.makeText(
-                            context,
-                            com.focuspath.app.util.AppLanguage.tt(currentLangCode, "Yeni bildirim yok.", "No new notifications."),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                },
+                onNotificationClick = { showNotifications = true },
                 onSettingsClick = onNavigateToSettings,
                 onLoginClick = onLoginClick
             )
@@ -694,6 +685,15 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                     Text(com.focuspath.app.util.AppLanguage.tt(vm.languageCode.value, "Anladım", "Got it"))
                 }
             }
+        )
+    }
+
+    if (showNotifications) {
+        NotificationSheet(
+            vm = vm,
+            currentLangCode = currentLangCode,
+            onDismiss = { showNotifications = false },
+            onNavigate = { tab -> navigateToTab(tab) }
         )
     }
 
@@ -1656,6 +1656,153 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     }
 }
 
+private data class AppNotification(
+    val id: String,
+    val emoji: String,
+    val title: String,
+    val body: String,
+    val targetTab: Int
+)
+
+private fun buildNotifications(vm: TaskViewModel, currentLangCode: String): List<AppNotification> {
+    val out = mutableListOf<AppNotification>()
+    val tt: (String, String) -> String = { tr, en ->
+        com.focuspath.app.util.AppLanguage.tt(currentLangCode, tr, en)
+    }
+
+    if (vm.hasUpdate.value) {
+        out += AppNotification(
+            id = "update",
+            emoji = "⬆️",
+            title = tt("Güncelleme hazır", "Update available"),
+            body = vm.updateVersionName.value.ifBlank { tt("Yeni sürüm yayında", "A new version is out") },
+            targetTab = 6
+        )
+    }
+
+    val vault = vm.officeVaultCoins.intValue
+    val cap = vm.officeVaultCap()
+    if (cap > 0 && vault >= cap) {
+        out += AppNotification(
+            id = "vault",
+            emoji = "💰",
+            title = tt("Ofis kasası doldu", "Office vault is full"),
+            body = tt("$vault altın bekliyor, topla", "$vault coins waiting, collect now"),
+            targetTab = 4
+        )
+    }
+
+    if (vm.isWaterRewardAvailable.value) {
+        out += AppNotification(
+            id = "water",
+            emoji = "💧",
+            title = tt("Su ödülün hazır", "Water reward ready"),
+            body = tt("Ödülünü almak için dokun", "Tap to claim your reward"),
+            targetTab = 5
+        )
+    }
+
+    if (vm.showMysteryBox.value) {
+        out += AppNotification(
+            id = "mystery",
+            emoji = "🎁",
+            title = tt("Gizemli kutu açılmayı bekliyor", "Mystery box is waiting"),
+            body = tt("Kutunu aç, ödülünü gör", "Open your box to see the reward"),
+            targetTab = 0
+        )
+    }
+
+    if (!vm.dailyBriefingText.value.isNullOrBlank()) {
+        out += AppNotification(
+            id = "briefing",
+            emoji = "📋",
+            title = tt("Günün özeti hazır", "Daily briefing ready"),
+            body = vm.dailyBriefingText.value!!.take(90),
+            targetTab = 0
+        )
+    }
+
+    return out
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NotificationSheet(
+    vm: TaskViewModel,
+    currentLangCode: String,
+    onDismiss: () -> Unit,
+    onNavigate: (Int) -> Unit
+) {
+    val items = buildNotifications(vm, currentLangCode)
+    val tt: (String, String) -> String = { tr, en ->
+        com.focuspath.app.util.AppLanguage.tt(currentLangCode, tr, en)
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Text(
+                tt("BİLDİRİMLER", "NOTIFICATIONS"),
+                style = MaterialTheme.typography.labelLarge,
+                color = TerminalGreen,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.height(14.dp))
+
+            if (items.isEmpty()) {
+                Text(
+                    tt("Şu an bildirim yok.", "No notifications right now."),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                )
+            } else {
+                items.forEach { n ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                            .clickable {
+                                onDismiss()
+                                onNavigate(n.targetTab)
+                            },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, TerminalGreen.copy(alpha = 0.22f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(n.emoji, fontSize = 20.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    n.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    n.body,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Icon(
+                                Icons.Default.ChevronRight,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskTopBar(
@@ -1703,17 +1850,20 @@ private fun TaskTopBar(
                 }
 
                 IconButton(onClick = onNotificationClick) {
+                    val notifCount = buildNotifications(vm, currentLangCode).size
                     BadgedBox(
                         badge = {
-                            if (vm.hasUpdate.value) {
-                                Badge(containerColor = AccentRed)
+                            if (notifCount > 0) {
+                                Badge(containerColor = AccentRed) {
+                                    Text(if (notifCount > 9) "9+" else notifCount.toString())
+                                }
                             }
                         }
                     ) {
                         Icon(
-                            if (vm.hasUpdate.value) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                            if (notifCount > 0) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
                             null,
-                            tint = if (vm.hasUpdate.value) AccentRed else MaterialTheme.colorScheme.onSurface
+                            tint = if (notifCount > 0) AccentRed else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
