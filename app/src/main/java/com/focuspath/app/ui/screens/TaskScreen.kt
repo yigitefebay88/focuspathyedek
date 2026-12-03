@@ -4558,6 +4558,9 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                     -90f to 0f, 0f to 0f, 90f to 0f
                 )
                 val totalWorkerCount = 3
+                // Saksı, Zeynep'in oturduğu masada dursun; Zeynep yoksa varsayılan masa.
+                val zeynepDeskId = workersCopy.firstOrNull { it.name.equals("Zeynep", ignoreCase = true) }?.deskId
+                    ?: "desk_setup_2"
                 // Kullanıcının kendi masası sabit bir köşede durur; köşe kişiye göre değişir.
                 val myDeskCorner = remember(vm.userEmail.value) {
                     val h = (vm.userEmail.value.ifBlank { "guest" }.hashCode() and 0x7fffffff) % 4
@@ -4656,9 +4659,9 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
                                     Box(modifier = Modifier.align(Alignment.BottomCenter).offset(y = 12.dp).size(16.dp, 8.dp).background(Color(0xFF1A1A1A), RoundedCornerShape(2.dp))); Box(modifier = Modifier.align(Alignment.BottomCenter).offset(y = 4.dp).size(4.dp, 12.dp).background(Color(0xFF111111))); Box(modifier = Modifier.fillMaxSize().offset(x = 2.dp, y = 2.dp).background(Color.Black, RoundedCornerShape(4.dp))); Box(modifier = Modifier.fillMaxSize().background(Color(0xFF121212), RoundedCornerShape(4.dp)).border(1.dp, Color(0xFF333333), RoundedCornerShape(4.dp))) { Box(modifier = Modifier.fillMaxSize().padding(2.dp).background(Color.Black, RoundedCornerShape(2.dp))) { Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = if(isAnyWorkerFocusing) 0.6f else 0.3f), Color.Transparent, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))))); if(isAnyWorkerFocusing) { Text(text = workersCopy.find { it.deskId == deskId }?.monitorContent ?: "...", color = TerminalGreen.copy(0.7f), fontSize = 5.sp, modifier = Modifier.padding(2.dp).align(Alignment.Center)) } } }
                                 }
 
-                                // FOCUS TREE (Sadece kullanıcının masasında)
-                                if (isMyDesk) {
-                                    PlantModel(level = vm.plantLevel.intValue, modifier = Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = (-20).dp))
+                                // FOCUS TREE (Zeynep'in masasında)
+                                if (deskId == zeynepDeskId) {
+                                    PlantModel(level = vm.plantLevel.intValue, modifier = Modifier.align(Alignment.TopEnd).offset(x = 0.dp, y = (-2).dp))
                                 }
 
                                 // Çalışanlar (Masada Olanlar) - Z-INDEX: Masa karakterin arkasında kalsın (Y-sıralaması Box içinde)
