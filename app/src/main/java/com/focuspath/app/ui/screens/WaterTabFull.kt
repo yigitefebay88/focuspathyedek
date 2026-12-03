@@ -30,6 +30,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.focuspath.app.ui.components.LocalReduceMotion
 import com.focuspath.app.ui.viewmodel.TaskViewModel
 import kotlin.math.PI
@@ -142,6 +146,7 @@ fun WaterTabFull(
                             steps = 11
                         )
                     }
+                    WaterReminderDiagnostics(vm = vm, context = context)
                 }
             }
         }
@@ -405,4 +410,106 @@ private fun buildWavePath(
         path.close()
     }
     return path
+}
+
+@Composable
+private fun WaterReminderDiagnostics(
+    vm: TaskViewModel,
+    context: android.content.Context
+) {
+    var tick by remember { mutableStateOf(0) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val lc = vm.languageCode.value
+    val notificationsOk = remember(tick) { com.focuspath.app.util.ReminderPermissions.notificationsEnabled(context) }
+    val exactOk = remember(tick) { com.focuspath.app.util.ReminderPermissions.exactAlarmsAllowed(context) }
+    val batteryOk = remember(tick) { com.focuspath.app.util.ReminderPermissions.batteryOptimizationIgnored(context) }
+    val scheduled = remember(tick, vm.waterReminderInterval.intValue) {
+        com.focuspath.app.util.ReminderUtil.isWaterReminderScheduled(context)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
+    Spacer(Modifier.height(4.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+    Spacer(Modifier.height(10.dp))
+
+    Text(
+        text = com.focuspath.app.util.AppLanguage.pick(lc, "Hatırlatıcı durumu", "Reminder status", "Estado del recordatorio"),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary
+    )
+    Spacer(Modifier.height(6.dp))
+
+    WaterStatusLine(notificationsOk, com.focuspath.app.util.AppLanguage.pick(lc, "Bildirim izni", "Notification permission", "Permiso de notificaciones"))
+    WaterStatusLine(exactOk, com.focuspath.app.util.AppLanguage.pick(lc, "Kesin alarm izni", "Exact alarm permission", "Permiso de alarma exacta"))
+    WaterStatusLine(batteryOk, com.focuspath.app.util.AppLanguage.pick(lc, "Pil optimizasyonu muafiyeti", "Battery optimization exemption", "Exención de optimización de batería"))
+    WaterStatusLine(scheduled, com.focuspath.app.util.AppLanguage.pick(lc, "Alarm planlandı", "Alarm scheduled", "Alarma programada"))
+
+    Spacer(Modifier.height(10.dp))
+
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = {
+                if (!notificationsOk && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    com.focuspath.app.util.ReminderPermissions.openNotificationSettings(context)
+                }
+            },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(com.focuspath.app.util.AppLanguage.pick(lc, "Bildirim", "Notifications", "Notificaciones"), style = MaterialTheme.typography.labelSmall)
+        }
+        OutlinedButton(
+            onClick = { com.focuspath.app.util.ReminderPermissions.openExactAlarmSettings(context) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(com.focuspath.app.util.AppLanguage.pick(lc, "Kesin alarm", "Exact alarm", "Alarma exacta"), style = MaterialTheme.typography.labelSmall)
+        }
+        OutlinedButton(
+            onClick = { com.focuspath.app.util.ReminderPermissions.openBatteryOptimizationSettings(context) },
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(com.focuspath.app.util.AppLanguage.pick(lc, "Pil", "Battery", "Batería"), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+
+    Spacer(Modifier.height(8.dp))
+
+    Button(
+        onClick = {
+            com.focuspath.app.util.ReminderUtil.showWaterReminderNow(context)
+            Toast.makeText(
+                context,
+                com.focuspath.app.util.AppLanguage.pick(lc, "Test bildirimi gönderildi", "Test notification sent", "Notificación de prueba enviada"),
+                Toast.LENGTH_SHORT
+            ).show()
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(com.focuspath.app.util.AppLanguage.pick(lc, "Şimdi test et", "Test now", "Probar ahora"))
+    }
+}
+
+@Composable
+private fun WaterStatusLine(ok: Boolean, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+        Text(text = if (ok) "✅" else "⚠️", fontSize = 12.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (ok) Color.Gray else Color(0xFFFFC107)
+        )
+    }
 }

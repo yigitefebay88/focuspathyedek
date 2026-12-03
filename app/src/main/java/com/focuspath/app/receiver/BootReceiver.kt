@@ -16,7 +16,7 @@ class BootReceiver : BroadcastReceiver() {
             val waterReminderInterval = prefs.getInt("water_reminder_interval", 1)
 
             if (isWaterReminderEnabled) {
-                ReminderUtil.scheduleWaterReminder(context, waterReminderInterval)
+                ReminderUtil.ensureWaterReminderScheduled(context, waterReminderInterval)
             }
 
             ReminderScheduler.rescheduleAll(context)

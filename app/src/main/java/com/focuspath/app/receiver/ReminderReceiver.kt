@@ -9,6 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.focuspath.app.MainActivity
 import com.focuspath.app.notification.EngagementReminder
+import com.focuspath.app.notification.WaterNotification
 import com.focuspath.app.util.ReminderScheduler
 import com.focuspath.app.util.ReminderUtil
 import com.focuspath.app.util.AppLanguage
@@ -25,6 +26,11 @@ class ReminderReceiver : BroadcastReceiver() {
             return
         }
 
+        if (intent.action == ReminderUtil.ACTION_WATER_TEST) {
+            WaterNotification.show(context, isTest = true)
+            return
+        }
+
         val reminderId = intent.getIntExtra(ReminderScheduler.EXTRA_REMINDER_ID, -1)
 
         if (reminderId >= 0) {
@@ -36,23 +42,15 @@ class ReminderReceiver : BroadcastReceiver() {
 
         if (isWaterReminder) {
             val prefs = context.getSharedPreferences("focuspath_prefs", Context.MODE_PRIVATE)
-            val interval = prefs.getInt("water_reminder_interval", 1)
-            ReminderUtil.scheduleWaterReminder(context, interval)
-
-            prefs.edit().putLong("last_water_reminder_time", System.currentTimeMillis()).apply()
+            val interval = prefs.getInt(ReminderUtil.PREF_INTERVAL, 1)
+            prefs.edit().putLong(ReminderUtil.PREF_LAST, System.currentTimeMillis()).apply()
+            ReminderUtil.scheduleWaterReminder(context, interval, fromNow = true)
+            WaterNotification.show(context)
+            return
         }
 
-        val title = if (isWaterReminder) {
-            AppLanguage.pick(lc, "Su İçme Vakti! 💧", "Time to Drink Water! 💧", "¡Hora de beber agua! 💧")
-        } else {
-            intent.getStringExtra("task_title") ?: AppLanguage.pick(lc, "Focuspath Hatırlatıcı", "Focuspath Reminder", "Recordatorio de Focuspath")
-        }
-        
-        val contentText = if (isWaterReminder) {
-            AppLanguage.pick(lc, "Sağlığın için bir bardak su içmeyi unutma.", "Don't forget to drink a glass of water for your health.", "No olvides beber un vaso de agua por tu salud.")
-        } else {
-            title
-        }
+        val title = intent.getStringExtra("task_title")
+            ?: AppLanguage.pick(lc, "Focuspath Hatırlatıcı", "Focuspath Reminder", "Recordatorio de Focuspath")
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -66,8 +64,8 @@ class ReminderReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, "focuspath_channel")
             .setSmallIcon(com.focuspath.app.R.drawable.ic_launcher_foregroundd) 
-            .setContentTitle(if (isWaterReminder) title else AppLanguage.pick(lc, "Görev Vakti! 🎯", "Task Time! 🎯", "¡Hora de la tarea! 🎯"))
-            .setContentText(contentText)
+            .setContentTitle(AppLanguage.pick(lc, "Görev Vakti! 🎯", "Task Time! 🎯", "¡Hora de la tarea! 🎯"))
+            .setContentText(title)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(pendingIntent)
