@@ -305,9 +305,9 @@ class MainActivity : ComponentActivity(), BillingProvider {
                 val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
                     androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
                 ) { isGranted -> }
-                LaunchedEffect(showLaunchLogo, showAuthGate) {
+                LaunchedEffect(showLaunchLogo) {
                     val permission = android.Manifest.permission.POST_NOTIFICATIONS
-                    if (!showLaunchLogo && !showAuthGate && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    if (!showLaunchLogo && androidx.core.content.ContextCompat.checkSelfPermission(this@MainActivity, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         launcher.launch(permission)
                     }
                 }

@@ -97,11 +97,7 @@ object ReminderScheduler {
             saveAll(context, updatedList)
         }
 
-        try {
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
-        } catch (_: SecurityException) {
-            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
-        }
+        ReminderUtil.setExactOrFallback(alarmManager, triggerTime, pendingIntent)
     }
 
     fun cancel(context: Context, reminderId: Int) {

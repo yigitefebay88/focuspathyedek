@@ -20,6 +20,7 @@ class BootReceiver : BroadcastReceiver() {
             }
 
             ReminderScheduler.rescheduleAll(context)
+            com.focuspath.app.notification.EngagementReminder.scheduleExact(context)
         }
     }
 }

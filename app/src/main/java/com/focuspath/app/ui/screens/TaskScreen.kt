@@ -779,7 +779,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                 val intent = Intent(context, ReminderReceiver::class.java).apply { putExtra("task_title", task.title) }
                 val pendingIntent = PendingIntent.getBroadcast(context, task.id.toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                try { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && alarmManager.canScheduleExactAlarms()) { alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent) } else { alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent) } } catch (e: SecurityException) { alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent) }
+                try { com.focuspath.app.util.ReminderUtil.setExactOrFallback(alarmManager, triggerTime, pendingIntent) } catch (e: SecurityException) { alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent) }
                 showReminderDialog = null
             }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)) { Text("Ayarla", color = Color.Black) }
         })

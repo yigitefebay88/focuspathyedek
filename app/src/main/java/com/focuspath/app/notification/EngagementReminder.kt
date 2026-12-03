@@ -1,5 +1,6 @@
 package com.focuspath.app.notification
 
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,7 +14,9 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.focuspath.app.MainActivity
 import com.focuspath.app.R
+import com.focuspath.app.receiver.ReminderReceiver
 import com.focuspath.app.util.AppLanguage
+import com.focuspath.app.util.ReminderUtil
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -28,6 +31,8 @@ object EngagementReminder {
     const val PREF_LAST_OPEN = "last_app_open_date"
     const val PREF_LAST_NOTIFIED = "last_engagement_notified_date"
     const val NOTIFICATION_ID = 2001
+    const val ACTION_DAILY_REMINDER = "com.focuspath.app.ACTION_DAILY_REMINDER"
+    const val DAILY_REMINDER_REQUEST_CODE = 3001
 
     private fun prefs(context: Context) =
         context.getSharedPreferences("focuspath_prefs", Context.MODE_PRIVATE)
@@ -65,10 +70,48 @@ object EngagementReminder {
             .build()
         val policy = if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, policy, request)
+        scheduleExact(context)
+    }
+
+    fun scheduleExact(context: Context) {
+        ensureChannel(context)
+        if (!isEnabled(context)) {
+            cancelExact(context)
+            return
+        }
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ACTION_DAILY_REMINDER
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            DAILY_REMINDER_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val triggerTime = System.currentTimeMillis() + initialDelayMillis(hour(context))
+        ReminderUtil.setExactOrFallback(alarmManager, triggerTime, pendingIntent)
+    }
+
+    fun cancelExact(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            action = ACTION_DAILY_REMINDER
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            DAILY_REMINDER_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pendingIntent != null) {
+            alarmManager.cancel(pendingIntent)
+        }
     }
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        cancelExact(context)
     }
 
     private fun initialDelayMillis(hour: Int): Long {
@@ -92,6 +135,7 @@ object EngagementReminder {
         val p = prefs(context)
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
         if (p.getString(PREF_LAST_OPEN, "") == today) return
+        if (p.getString(PREF_LAST_NOTIFIED, "") == today) return
         val isSameQuestDay = p.getString("LAST_QUEST_DATE", "") == today
         if (isSameQuestDay && p.getBoolean("DAILY_FOCUS_DONE", false)) return
 

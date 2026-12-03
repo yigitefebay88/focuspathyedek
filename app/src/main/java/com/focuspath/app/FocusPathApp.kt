@@ -33,5 +33,17 @@ class FocusPathApp : Application() {
         } catch (e: Exception) {
             android.util.Log.e("FocusPathApp", "Engagement reminder schedule failed", e)
         }
+        try {
+            val prefs = getSharedPreferences("focuspath_prefs", MODE_PRIVATE)
+            if (prefs.getBoolean("is_water_reminder_enabled", false)) {
+                com.focuspath.app.util.ReminderUtil.scheduleWaterReminder(
+                    this,
+                    prefs.getInt("water_reminder_interval", 1)
+                )
+            }
+            com.focuspath.app.util.ReminderScheduler.rescheduleAll(this)
+        } catch (e: Exception) {
+            android.util.Log.e("FocusPathApp", "Reminder reschedule failed", e)
+        }
     }
 }

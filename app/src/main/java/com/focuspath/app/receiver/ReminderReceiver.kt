@@ -8,6 +8,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.focuspath.app.MainActivity
+import com.focuspath.app.notification.EngagementReminder
 import com.focuspath.app.util.ReminderScheduler
 import com.focuspath.app.util.ReminderUtil
 import com.focuspath.app.util.AppLanguage
@@ -17,6 +18,13 @@ import com.focuspath.app.util.REMINDER_TYPE_MEETING
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val lc = AppLanguage.current(context)
+
+        if (intent.action == EngagementReminder.ACTION_DAILY_REMINDER) {
+            EngagementReminder.show(context)
+            EngagementReminder.scheduleExact(context)
+            return
+        }
+
         val reminderId = intent.getIntExtra(ReminderScheduler.EXTRA_REMINDER_ID, -1)
 
         if (reminderId >= 0) {
