@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.sin
 import java.util.*
 import com.google.gson.Gson
 import java.text.SimpleDateFormat
@@ -395,6 +397,61 @@ class TaskViewModel @Inject constructor(
 
     private fun startBotScoreSimulation() {}
 
+    /**
+     * Liderlik tablosunu canlı tutan yerel botlar.
+     * Puanlar sabit bir başlangıç tarihinden itibaren günde küçük bir artışla büyür,
+     * üzerine günlük küçük bir sapma eklenir; böylece her açılışta aynı sıralama görünür,
+     * gün içinde tablo kıpırdamaz ama günden güne sıralama nefes alır ve komşu botlar
+     * ara sıra birbirini geçebilir.
+     * uid "bot_" ile, e-posta "@focus.bot" ile bittiği için arkadaş listesi,
+     * canlı odak odaları ve ofis çalışanları bu kayıtları dışarıda bırakır.
+     */
+    private fun botLeaderboardUsers(): List<LeaderboardUser> {
+        val startEpoch = 1_767_225_600_000L // 2026-01-01 00:00 UTC
+        val days = ((System.currentTimeMillis() - startEpoch) / 86_400_000L).coerceAtLeast(0L)
+        val bots = listOf(
+            Triple("Elif Yıldız", 4820L to 6L, "🎯"),
+            Triple("Mert Kaya", 4310L to 5L, "🚀"),
+            Triple("Zeynep Arslan", 3960L to 5L, "🌙"),
+            Triple("Can Demir", 3540L to 4L, "⚡"),
+            Triple("Selin Aydın", 3120L to 4L, "🌿"),
+            Triple("Emre Şahin", 2760L to 3L, "🔥"),
+            Triple("Deniz Koç", 2410L to 3L, "🎧"),
+            Triple("Buse Çelik", 2080L to 3L, "📚"),
+            Triple("Kerem Yılmaz", 1740L to 2L, "🧠"),
+            Triple("İrem Doğan", 1420L to 2L, "☕"),
+            Triple("Alp Öztürk", 1130L to 2L, "🎮"),
+            Triple("Nazlı Kurt", 860L to 2L, "🌊")
+        )
+        return bots.mapIndexed { index, (name, baseAndGrowth, emoji) ->
+            val (base, growth) = baseAndGrowth
+            val score = (base + growth * days + botDailyJitter(index, days)).coerceAtLeast(0L)
+            LeaderboardUser(
+                uid = "bot_$index",
+                name = name,
+                email = "bot$index@focus.bot",
+                score = score,
+                level = (score / 100 + 1).toInt(),
+                photoUrl = null,
+                isFocusing = false,
+                latestEmoji = emoji
+            )
+        }
+    }
+
+    /**
+     * Botun günlük puan sapması.
+     * İki farklı periyotlu sinüs dalgasının toplamı: gün içinde sabit kalır (tablo titremez),
+     * günden güne en fazla ~80 XP oynar, toplam aralık ±205 XP olduğu için komşu botlar
+     * ara sıra birbirini geçebilir. Fazlar bot indeksinden türetildiği için her cihazda aynı.
+     */
+    private fun botDailyJitter(index: Int, day: Long): Long {
+        val phase = kotlin.random.Random(index * 7919L + 17L).nextDouble() * 2.0 * PI
+        val slow = sin(2.0 * PI * day / 11.0 + phase) * 110.0
+        val fast = sin(2.0 * PI * day / 37.0 + phase * 1.7) * 95.0
+        return (slow + fast).toLong()
+    }
+
     private val _leaderboard = MutableStateFlow<List<LeaderboardUser>>(emptyList())
     val leaderboard: StateFlow<List<LeaderboardUser>> = combine(
         _leaderboard,
@@ -435,6 +492,8 @@ class TaskViewModel @Inject constructor(
                     photoUrl = localPhoto
                 ))
             }
+
+            mappedUsers.addAll(botLeaderboardUsers())
 
             mappedUsers
                 .distinctBy { user ->
@@ -597,6 +656,40 @@ class TaskViewModel @Inject constructor(
     val themeColorIndex = mutableStateOf(prefs.getInt("theme_color_index", 0))
 
     val isNotificationEnabled = mutableStateOf(prefs.getBoolean("is_notification_enabled", true))
+
+    /**
+     * Okundu işaretlenen bildirim anahtarları ("id#içerik-hash").
+     * Anahtar içerik hash'ini de taşıdığı için aynı bildirim yeniden oluştuğunda
+     * (ör. kasa tekrar dolduğunda) yeniden okunmamış sayılır.
+     * Sıra korunsun diye satır sonuyla ayrılmış tek bir string olarak saklanır.
+     */
+    private val readNotificationKeys = mutableStateOf(
+        (prefs.getString("read_notification_keys", "") ?: "")
+            .split('\n')
+            .filter { it.isNotBlank() }
+            .toMutableSet()
+    )
+
+    fun isNotificationRead(key: String): Boolean = key in readNotificationKeys.value
+
+    fun markNotificationRead(key: String) {
+        if (key.isBlank() || key in readNotificationKeys.value) return
+        val updated = LinkedHashSet(readNotificationKeys.value)
+        updated.add(key)
+        while (updated.size > 200) updated.remove(updated.first())
+        readNotificationKeys.value = updated
+        prefs.edit().putString("read_notification_keys", updated.joinToString("\n")).apply()
+    }
+
+    fun markNotificationsRead(keys: Collection<String>) {
+        val updated = LinkedHashSet(readNotificationKeys.value)
+        var changed = false
+        keys.filter { it.isNotBlank() }.forEach { if (updated.add(it)) changed = true }
+        if (!changed) return
+        while (updated.size > 200) updated.remove(updated.first())
+        readNotificationKeys.value = updated
+        prefs.edit().putString("read_notification_keys", updated.joinToString("\n")).apply()
+    }
     val alarmSound = mutableStateOf(prefs.getString("alarm_sound", "default") ?: "default")
     val alarmVolume = mutableFloatStateOf(prefs.getFloat("alarm_volume", 0.5f))
     val isAutoDndEnabled = mutableStateOf(prefs.getBoolean("is_auto_dnd_enabled", false))

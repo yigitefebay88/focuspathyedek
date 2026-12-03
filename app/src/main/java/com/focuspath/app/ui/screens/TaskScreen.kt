@@ -1662,7 +1662,10 @@ private data class AppNotification(
     val title: String,
     val body: String,
     val targetTab: Int
-)
+) {
+    /** Okundu takibi için anahtar: içerik değişince bildirim yeniden okunmamış sayılır. */
+    val readKey: String get() = "$id#${body.hashCode()}"
+}
 
 private fun buildNotifications(vm: TaskViewModel, currentLangCode: String): List<AppNotification> {
     val out = mutableListOf<AppNotification>()
@@ -1737,15 +1740,34 @@ private fun NotificationSheet(
     val tt: (String, String) -> String = { tr, en ->
         com.focuspath.app.util.AppLanguage.tt(currentLangCode, tr, en)
     }
+    val unreadCount = items.count { !vm.isNotificationRead(it.readKey) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(
-                tt("BİLDİRİMLER", "NOTIFICATIONS"),
-                style = MaterialTheme.typography.labelLarge,
-                color = TerminalGreen,
-                letterSpacing = 2.sp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    tt("BİLDİRİMLER", "NOTIFICATIONS"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = TerminalGreen,
+                    letterSpacing = 2.sp
+                )
+                if (items.isNotEmpty()) {
+                    TextButton(
+                        onClick = { vm.markNotificationsRead(items.map { it.readKey }) },
+                        enabled = unreadCount > 0
+                    ) {
+                        Text(
+                            tt("Tümünü okundu işaretle", "Mark all as read"),
+                            fontSize = 11.sp,
+                            color = if (unreadCount > 0) TerminalGreen else Color.Gray
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(14.dp))
 
             if (items.isEmpty()) {
@@ -1756,17 +1778,19 @@ private fun NotificationSheet(
                 )
             } else {
                 items.forEach { n ->
+                    val isRead = vm.isNotificationRead(n.readKey)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 8.dp)
                             .clickable {
+                                vm.markNotificationRead(n.readKey)
                                 onDismiss()
                                 onNavigate(n.targetTab)
                             },
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                        border = BorderStroke(1.dp, TerminalGreen.copy(alpha = 0.22f))
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isRead) 0.18f else 0.35f),
+                        border = BorderStroke(1.dp, TerminalGreen.copy(alpha = if (isRead) 0.10f else 0.22f))
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
@@ -1777,17 +1801,28 @@ private fun NotificationSheet(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     n.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (isRead) FontWeight.Normal else FontWeight.Bold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isRead) 0.6f else 1f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     n.body,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isRead) 0.4f else 0.6f),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                            if (!isRead) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .background(AccentRed, CircleShape)
+                                )
+                                Spacer(Modifier.width(8.dp))
                             }
                             Icon(
                                 Icons.Default.ChevronRight,
@@ -1850,7 +1885,7 @@ private fun TaskTopBar(
                 }
 
                 IconButton(onClick = onNotificationClick) {
-                    val notifCount = buildNotifications(vm, currentLangCode).size
+                    val notifCount = buildNotifications(vm, currentLangCode).count { !vm.isNotificationRead(it.readKey) }
                     BadgedBox(
                         badge = {
                             if (notifCount > 0) {
