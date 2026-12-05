@@ -56,6 +56,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -260,6 +263,9 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     var showQuoteHistory by remember { mutableStateOf(false) }
     var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
     var showNotifications by rememberSaveable { mutableStateOf(false) }
+    // Üst bardaki büyüteç her tıklandığında artar; TaskTabFull bu sayacı görüp
+    // arama kutusuna odaklanır. Sayaç yöntemi, aynı sekmedeyken de tetiklenmesini sağlar.
+    var searchFocusTick by rememberSaveable { mutableIntStateOf(0) }
     var showWeeklyAnalytics by rememberSaveable { mutableStateOf(false) }
 
     val onPeerClick: (String) -> Unit = remember { { showDirectChat = it } }
@@ -439,7 +445,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     val onShowReminderDialog = remember { { t: TaskEntity -> showReminderDialog = t } }
     val onShowQuoteHistory = remember { { showQuoteHistory = true } }
     val onNavigateToAi = remember(navigateToTab) { { navigateToTab(2) } }
-    val onNavigateToSearch = remember(navigateToTab) { { navigateToTab(1) } }
+    val onNavigateToSearch = remember(navigateToTab) { { navigateToTab(1); searchFocusTick += 1; Unit } }
     val onNavigateToSettings = remember(navigateToTab) { { navigateToTab(6) } }
     val onShowLiveSession = remember { { showLiveSession = true } }
     val onShowZenMode = remember { { showZenMode = true } }
@@ -489,7 +495,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
                 }
                 when (page) {
                     0 -> HomeTabFull(vm, allTasksList, lang, currentLangCode, totalFocusMins, completedSessions, interruptedSessions, navigateToTab)
-                    1 -> TaskTabFull(vm, taskList, allTasksList, selectedDate, lang, currentLangCode, greeting, currentQuote, haptic, context, isLandscape, onShowClearDialog, onShowEditDialog, onShowDeleteConfirm, onShowReminderDialog, onShowQuoteHistory, onNavigateToAi)
+                    1 -> TaskTabFull(vm, taskList, allTasksList, selectedDate, lang, currentLangCode, greeting, currentQuote, haptic, context, isLandscape, onShowClearDialog, onShowEditDialog, onShowDeleteConfirm, onShowReminderDialog, onShowQuoteHistory, onNavigateToAi, searchFocusTick)
                     2 -> GamesTabFull(vm, currentLangCode, isPageActive = isPageActive)
                     3 -> CalendarTabFull(vm, lang, currentMonthName, selectedDay, { selectedDay = it }, isEnglish, context, timerRunning, isPomodoroMode, selectedFocusSound, completedSessions, { vm.toggleTimer(context, it) }, { if (!vm.timerRunning.value && !vm.isTimerPaused.value) vm.isPomodoroMode.value = it }, { vm.pomodoroTotalMillis.longValue = it ; vm.timeLeft.longValue = it }, { selectedFocusSound = it }, onShowZenMode, isPageActive = isPageActive)
                     4 -> OfficeTabFull(vm, isEnglish, context, allTasksList, completedSessions, onShowLiveSession, onPeerClick, isPageActive = isPageActive)
@@ -1881,7 +1887,7 @@ private fun TaskTopBar(
             },
             actions = {
                 IconButton(onClick = onSearchClick) {
-                    Icon(Icons.Default.Search, null)
+                    Icon(Icons.Default.Search, contentDescription = lang["search"] ?: "Search")
                 }
 
                 IconButton(onClick = onNotificationClick) {
@@ -2260,7 +2266,8 @@ private fun TaskTabFull(
     onShowDeleteConfirm: (TaskEntity) -> Unit,
     onShowReminderDialog: (TaskEntity) -> Unit,
     onShowQuoteHistory: () -> Unit,
-    onNavigateToAi: () -> Unit
+    onNavigateToAi: () -> Unit,
+    searchFocusTick: Int = 0
 ) {
     fun st(tr: String, en: String, es: String = en): String {
         com.focuspath.app.util.AppStrings.tByEn(currentLangCode, en)?.let { return it }
@@ -2282,7 +2289,26 @@ private fun TaskTabFull(
     var showTomorrowDialog by remember { mutableStateOf(false) }
     var habitToDelete by remember { mutableStateOf<HabitEntity?>(null) }
 
-    LaunchedEffect(tabSearchQuery) { vm.setSearchQuery(tabSearchQuery) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val searchKeyboard = LocalSoftwareKeyboardController.current
+
+    // Her tuş vuruşunda sorguyu göndermek yerine 250 ms bekle: LaunchedEffect iptal
+    // edildiği için bu doğal bir debounce olur ve liste gereksiz yeniden filtrelenmez.
+    LaunchedEffect(tabSearchQuery) {
+        delay(250)
+        vm.setSearchQuery(tabSearchQuery)
+    }
+
+    // Üst bardaki büyüteç tıklandığında arama kutusuna odaklan ve klavyeyi aç.
+    // Sayfa geçişi bitmeden odak istenirse FocusRequester henüz bağlı olmayabilir;
+    // bu yüzden kısa bir bekleme ve güvenli çağrı kullanılıyor.
+    LaunchedEffect(searchFocusTick) {
+        if (searchFocusTick > 0) {
+            delay(150)
+            runCatching { searchFocusRequester.requestFocus() }
+            searchKeyboard?.show()
+        }
+    }
     LaunchedEffect(tabTaskFilter) { vm.setTaskFilter(tabTaskFilter) }
     LaunchedEffect(tabCategoryFilter) { vm.setCategoryFilter(tabCategoryFilter) }
     LaunchedEffect(tabPriorityFilter) { vm.setPriorityFilter(tabPriorityFilter) }
@@ -2619,23 +2645,33 @@ private fun TaskTabFull(
                         value = tabSearchQuery,
                         onValueChange = { tabSearchQuery = it },
                         placeholder = { Text(lang["search"] ?: "", color = Color.Gray) },
-                        leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = lang["search"], tint = MaterialTheme.colorScheme.primary) },
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (tabSearchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { tabSearchQuery = "" }) { Icon(Icons.Default.Close, null, tint = Color.Gray) }
+                                    IconButton(onClick = { tabSearchQuery = "" }) { Icon(Icons.Default.Close, contentDescription = st("Aramayı temizle", "Clear search", "Borrar búsqueda"), tint = Color.Gray) }
                                 }
-                                IconButton(onClick = { if (vm.isPremium.value) vm.setSortType((vm.sortType.value + 1) % 3) }) { Icon(when(vm.sortType.collectAsState().value) { 1 -> Icons.Default.Sort ; 2 -> Icons.Default.SortByAlpha ; else -> Icons.Default.LowPriority }, null) }
+                                IconButton(onClick = { if (vm.isPremium.value) vm.setSortType((vm.sortType.value + 1) % 3) }) { Icon(when(vm.sortType.collectAsState().value) { 1 -> Icons.Default.Sort ; 2 -> Icons.Default.SortByAlpha ; else -> Icons.Default.LowPriority }, contentDescription = st("Sırala", "Sort", "Ordenar")) }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester),
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { searchKeyboard?.hide() }),
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
                         )
                     )
+                    if (tabSearchQuery.isNotBlank()) {
+                        Text(
+                            text = if (isEnglish) "${taskList.size} result(s)" else "${taskList.size} sonuç",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                        )
+                    }
                     Spacer(Modifier.height(4.dp))
                     // KAYDIRMA İPUCU: Liste başlarken minik bir gölge veya divider
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

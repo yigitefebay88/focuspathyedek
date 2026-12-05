@@ -634,11 +634,16 @@ class TaskViewModel @Inject constructor(
         val sDate = flowArray[6] as Long
 
         val filtered = tasks.filter { task ->
-            val matchesSearch = query.isBlank() || task.title.contains(query, ignoreCase = true)
+            val matchesSearch = query.isBlank() ||
+                task.title.contains(query, ignoreCase = true) ||
+                task.notes.contains(query, ignoreCase = true) ||
+                task.category.contains(query, ignoreCase = true)
             val matchesFilter = when (filter) { 1 -> !task.isCompleted; 2 -> task.isCompleted; else -> true }
             val matchesCategory = category == "Tümü" || task.category == category
             val matchesPriority = priorityF == -1 || task.priority == priorityF
-            val matchesDate = isSameDay(task.dueDate, sDate)
+            // Arama sırasında tarih filtresi uygulanmaz: aksi halde başka güne ait
+            // görevler hiç bulunamıyor ve "sonuç yok" yanıltıcı görünüyor.
+            val matchesDate = query.isNotBlank() || isSameDay(task.dueDate, sDate)
             val isMainTask = task.parentId == 0L
             matchesSearch && matchesFilter && matchesCategory && matchesPriority && matchesDate && isMainTask
         }
