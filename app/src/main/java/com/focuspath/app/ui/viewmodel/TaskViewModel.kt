@@ -713,6 +713,7 @@ class TaskViewModel @Inject constructor(
     fun consumeLevelUp() { levelUpLevel.intValue = 0 }
     val sessionCelebrationXp = mutableIntStateOf(0)
     val sessionCelebrationCoins = mutableIntStateOf(0)
+    val sessionCelebrationMinutes = mutableIntStateOf(0)
     val sessionCelebrationVisible = mutableStateOf(false)
     fun consumeSessionCelebration() { sessionCelebrationVisible.value = false }
     val userLevel = derivedStateOf { (userXp.value / 100) + 1 }
@@ -1011,6 +1012,7 @@ class TaskViewModel @Inject constructor(
                 }
                 sessionCelebrationXp.intValue = rewardUnits * 2
                 sessionCelebrationCoins.intValue = rewardUnits * 2
+                sessionCelebrationMinutes.intValue = totalMins
                 sessionCelebrationVisible.value = true
             }
 

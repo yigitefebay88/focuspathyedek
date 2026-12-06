@@ -517,7 +517,46 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
             coins = vm.sessionCelebrationCoins.intValue,
             title = com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Seans tamamlandı!", "Session complete!", "¡Sesión completada!"),
             subtitle = "+${vm.sessionCelebrationXp.intValue} XP  •  +${vm.sessionCelebrationCoins.intValue} 🪙",
-            onFinished = { vm.consumeSessionCelebration() }
+            onFinished = { vm.consumeSessionCelebration() },
+            onShare = {
+                val card = com.focuspath.app.util.SessionCardGenerator.generate(
+                    context = context,
+                    minutes = vm.sessionCelebrationMinutes.intValue,
+                    xp = vm.sessionCelebrationXp.intValue,
+                    coins = vm.sessionCelebrationCoins.intValue,
+                    streak = vm.userStreak.value,
+                    languageCode = vm.languageCode.value,
+                    isPomodoro = vm.isPomodoroMode.value
+                )
+                if (card != null) {
+                    try {
+                        val uri = androidx.core.content.FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            card
+                        )
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                com.focuspath.app.util.AppLanguage.pick(
+                                    vm.languageCode.value,
+                                    "${vm.sessionCelebrationMinutes.intValue} dakika odaklandım. FocusPath",
+                                    "I focused for ${vm.sessionCelebrationMinutes.intValue} minutes. FocusPath",
+                                    "Me concentré durante ${vm.sessionCelebrationMinutes.intValue} minutos. FocusPath"
+                                )
+                            )
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(share, null))
+                    } catch (e: Exception) {
+                        android.util.Log.e("SessionCard", "Paylaşım açılamadı", e)
+                    }
+                }
+            },
+            shareLabel = com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Paylaş", "Share", "Compartir"),
+            closeLabel = com.focuspath.app.util.AppLanguage.pick(vm.languageCode.value, "Kapat", "Close", "Cerrar")
         )
     }
 
