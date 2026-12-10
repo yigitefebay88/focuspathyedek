@@ -72,7 +72,7 @@ struct OfficeView: View {
                 .environmentObject(appVM)
         }
         .fullScreenCover(isPresented: $showLiveSession) {
-            LiveSessionView()
+            VirtualLibraryView()
                 .environmentObject(appVM)
         }
         .sheet(item: $selectedWorker) { worker in

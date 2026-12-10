@@ -145,6 +145,7 @@ enum FirestorePaths {
 
     enum UpdateField {
         static let versionCode = "version_code"
+        static let iosVersionCode = "ios_version_code"
         static let notes = "notes"
         static let versionName = "version_name"
     }

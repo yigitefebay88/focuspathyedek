@@ -35,7 +35,7 @@ struct AppHeaderView: View {
                     .minimumScaleFactor(0.7)
                 Spacer()
                 headerIcon("magnifyingglass") { appVM.selectedTabIndex = 1 }
-                headerIcon("bell") { showNoNotificationToast() }
+                headerIcon("bell") { handleBellTap() }
                 headerIcon("gearshape.fill") { appVM.showSettings = true }
                 profileIcon
             }
@@ -88,6 +88,22 @@ struct AppHeaderView: View {
             Image(systemName: systemName)
                 .font(.system(size: 18))
                 .foregroundColor(.white)
+                .overlay(alignment: .topTrailing) {
+                    if systemName == "bell" && appVM.hasUpdate {
+                        Circle()
+                            .fill(Color.accentRed)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 3, y: -2)
+                    }
+                }
+        }
+    }
+
+    private func handleBellTap() {
+        if appVM.hasUpdate {
+            appVM.showUpdateDialog = true
+        } else {
+            showNoNotificationToast()
         }
     }
 

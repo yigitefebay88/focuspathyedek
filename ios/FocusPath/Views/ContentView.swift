@@ -100,6 +100,13 @@ struct ContentView: View {
         } message: {
             Text(appVM.dailyRewardMessage)
         }
+        .alert(L.tt("Sistem Güncellemesi", "System Update"), isPresented: $appVM.showUpdateDialog) {
+            Button(L.tt("Anladım", "Got it")) {
+                appVM.markUpdateSeen()
+            }
+        } message: {
+            Text(updateMessage)
+        }
         .overlay(alignment: .top) {
             if !appVM.welcomeBanner.isEmpty {
                 Text(appVM.welcomeBanner)
@@ -115,6 +122,18 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: appVM.welcomeBanner)
+    }
+
+    private var updateMessage: String {
+        let version = appVM.updateInfo?.versionName ?? ""
+        let notes = appVM.updateInfo?.notes ?? ""
+        var text = version.isEmpty
+            ? L.tt("Yeni sürüm yayında!", "A new version is available!")
+            : L.f("Yeni sürüm %@ yayında!", "New version %@ is available!", version)
+        if !notes.isEmpty {
+            text += "\n\n" + notes
+        }
+        return text
     }
 }
 

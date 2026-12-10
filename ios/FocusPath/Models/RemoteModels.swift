@@ -386,11 +386,13 @@ struct LiveFocusPeer: Identifiable, Equatable {
 
 struct AppUpdateInfo: Equatable {
     var versionCode: Int
+    var iosVersionCode: Int
     var notes: String
     var versionName: String
 
-    init(versionCode: Int = 0, notes: String = "", versionName: String = "") {
+    init(versionCode: Int = 0, iosVersionCode: Int = 0, notes: String = "", versionName: String = "") {
         self.versionCode = versionCode
+        self.iosVersionCode = iosVersionCode
         self.notes = notes
         self.versionName = versionName
     }

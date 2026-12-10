@@ -44,6 +44,7 @@ final class AppViewModel: ObservableObject {
     }
     @Published var hasUpdate = false
     @Published var updateInfo: AppUpdateInfo? = nil
+    @Published var showUpdateDialog = false
     @Published var isUploadingProfile = false
     @Published var isTeamOfficeMode = false
     @Published var profilePhotoUrl: String? = nil

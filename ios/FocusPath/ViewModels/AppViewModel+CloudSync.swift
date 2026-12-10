@@ -308,16 +308,21 @@ extension AppViewModel {
     func checkForUpdates() async {
         guard let info = await firestoreService.fetchUpdateInfo() else { return }
         let currentVersionCode = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0") ?? 0
-        guard info.versionCode > currentVersionCode else { return }
+        // iOS kendi build numarasıyla karşılaştırılır. ios_version_code tanımlıysa o kullanılır;
+        // tanımlı değilse Android'in version_code alanına düşülür (geriye dönük uyumluluk).
+        let targetVersionCode = info.iosVersionCode > 0 ? info.iosVersionCode : info.versionCode
+        guard targetVersionCode > currentVersionCode else { return }
         let lastSeen = UserDefaults.standard.integer(forKey: "last_seen_update_version")
-        guard info.versionCode > lastSeen else { return }
+        guard targetVersionCode > lastSeen else { return }
         updateInfo = info
         hasUpdate = true
+        showUpdateDialog = true
     }
 
     func markUpdateSeen() {
         hasUpdate = false
-        let versionCode = updateInfo?.versionCode ?? 0
+        showUpdateDialog = false
+        let versionCode = updateInfo.map { $0.iosVersionCode > 0 ? $0.iosVersionCode : $0.versionCode } ?? 0
         guard versionCode > 0 else { return }
         UserDefaults.standard.set(versionCode, forKey: "last_seen_update_version")
     }

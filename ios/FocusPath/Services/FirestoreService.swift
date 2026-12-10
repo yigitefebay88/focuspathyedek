@@ -717,6 +717,7 @@ final class FirestoreService {
         let data = snapshot.data() ?? [:]
         return AppUpdateInfo(
             versionCode: Int(numberInt64(data[FirestorePaths.UpdateField.versionCode]) ?? 0),
+            iosVersionCode: Int(numberInt64(data[FirestorePaths.UpdateField.iosVersionCode]) ?? 0),
             notes: data[FirestorePaths.UpdateField.notes] as? String ?? "",
             versionName: data[FirestorePaths.UpdateField.versionName] as? String ?? "Yeni Sürüm"
         )
