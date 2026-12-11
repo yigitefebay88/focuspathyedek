@@ -4,7 +4,6 @@ struct OfficeView: View {
     @EnvironmentObject var appVM: AppViewModel
     @State private var showTeamManagement = false
     @State private var showLayoutDialog = false
-    @State private var showLiveSession = false
     @State private var selectedWorker: WorkerInfo?
     @State private var buddy: WorkerInfo?
     @State private var isTeamOfficeMode = UserDefaults.standard.bool(forKey: "is_team_office_mode")
@@ -60,7 +59,6 @@ struct OfficeView: View {
                     unlockedAssetsCard
                     upgradesCard
                     statsCard
-                    joinSessionButton
                     Spacer().frame(height: 32)
                 }
                 .padding(.horizontal, 16)
@@ -69,10 +67,6 @@ struct OfficeView: View {
         }
         .sheet(isPresented: $showTeamManagement) {
             TeamManagementView()
-                .environmentObject(appVM)
-        }
-        .fullScreenCover(isPresented: $showLiveSession) {
-            VirtualLibraryView()
                 .environmentObject(appVM)
         }
         .sheet(item: $selectedWorker) { worker in
@@ -622,19 +616,6 @@ struct OfficeView: View {
                 .foregroundColor(.dimText)
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private var joinSessionButton: some View {
-        Button { showLiveSession = true } label: {
-            Text(L.tt("AKTİF OTURUMA KATIL", "JOIN ACTIVE SESSION"))
-                .font(.system(size: 15, weight: .bold))
-                .foregroundColor(.black)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(Color.terminalGreen)
-                .cornerRadius(10)
-        }
     }
 
     private var totalTasks: Int {

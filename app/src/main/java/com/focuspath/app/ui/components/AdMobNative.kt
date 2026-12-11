@@ -87,6 +87,7 @@ fun AdMobNativeCard(
     var adView by remember(cacheKey) { mutableStateOf<NativeAdView?>(null) }
 
     LaunchedEffect(cacheKey) {
+        if (!AdMobConsentManager.canRequestAds) return@LaunchedEffect
         if (nativeAd != null || NativeAdCache.isLoading(cacheKey) || NativeAdCache.inBackoff(cacheKey)) return@LaunchedEffect
         NativeAdCache.markLoading(cacheKey)
         val loader = AdLoader.Builder(context, nativeAdUnitId)

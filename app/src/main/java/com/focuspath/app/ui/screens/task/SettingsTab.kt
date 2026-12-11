@@ -67,6 +67,42 @@ fun SettingsTab(
             }
         }
 
+        if (com.focuspath.app.ui.components.AdMobConsentManager.privacyOptionsRequired) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isEnglish) "Privacy Options" else "Gizlilik Seçenekleri",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isEnglish) "Manage your ad consent preferences" else "Reklam onay tercihlerini yönet",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            (context as? android.app.Activity)?.let { act ->
+                                com.focuspath.app.ui.components.AdMobConsentManager.showPrivacyOptionsForm(act)
+                            }
+                        }
+                    ) {
+                        Text(if (isEnglish) "Open" else "Aç", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         if (!vm.isPremium.value) {
             Card(
                 modifier = Modifier.fillMaxWidth(),

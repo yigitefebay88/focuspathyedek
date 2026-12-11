@@ -26,7 +26,7 @@ android {
         applicationId = "com.focuspath.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 433
+        versionCode = 434
         versionName = "1.2.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -147,6 +147,13 @@ dependencies {
 
     // Google Mobile Ads (AdMob)
     implementation("com.google.android.gms:play-services-ads:23.6.0")
+
+    // Google User Messaging Platform (GDPR/AB rıza formu)
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
+
+    // Google Play In-App Review
+    implementation("com.google.android.play:review:2.0.2")
+    implementation("com.google.android.play:review-ktx:2.0.2")
 
     // Google Sign-In with Credential Manager
     implementation("androidx.credentials:credentials:1.5.0-rc01")

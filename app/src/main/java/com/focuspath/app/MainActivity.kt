@@ -167,14 +167,16 @@ class MainActivity : ComponentActivity(), BillingProvider {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         
-        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            MobileAds.initialize(applicationContext) {
-                android.util.Log.d("FocusPathAds", "AdMob Initialization Status: Done")
-                lifecycleScope.launch {
-                    delay(4000)
-                    com.focuspath.app.ui.components.AdMobRewardedManager.loadAd(this@MainActivity)
-                    delay(1500)
-                    com.focuspath.app.ui.components.AdMobInterstitialManager.loadAd(this@MainActivity)
+        com.focuspath.app.ui.components.AdMobConsentManager.requestConsent(this) {
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                MobileAds.initialize(applicationContext) {
+                    android.util.Log.d("FocusPathAds", "AdMob Initialization Status: Done")
+                    lifecycleScope.launch {
+                        delay(4000)
+                        com.focuspath.app.ui.components.AdMobRewardedManager.loadAd(this@MainActivity)
+                        delay(1500)
+                        com.focuspath.app.ui.components.AdMobInterstitialManager.loadAd(this@MainActivity)
+                    }
                 }
             }
         }
@@ -189,6 +191,12 @@ class MainActivity : ComponentActivity(), BillingProvider {
             delay(5000)
             updateManager.checkForUpdates()
             updateCheckReady = true
+        }
+
+        com.focuspath.app.util.ReviewPrompt.onAppLaunch(this)
+        lifecycleScope.launch {
+            delay(20_000)
+            com.focuspath.app.util.ReviewPrompt.maybePrompt(this@MainActivity, lifecycleScope)
         }
 
         vm = androidx.lifecycle.ViewModelProvider(this)[TaskViewModel::class.java]

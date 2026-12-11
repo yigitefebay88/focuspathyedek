@@ -42,6 +42,7 @@ object AdMobInterstitialManager {
 
     fun loadAd(context: Context) {
         if (interstitialAd != null || isLoading) return
+        if (!AdMobConsentManager.canRequestAds) return
         isLoading = true
         InterstitialAd.load(
             context.applicationContext,

@@ -46,6 +46,7 @@ object AdMobRewardedManager {
 
     fun loadAd(context: Context, force: Boolean = false) {
         if (rewardedAd != null || isLoading) return
+        if (!AdMobConsentManager.canRequestAds) return
         if (!force && watchedToday(context)) return
         isLoading = true
         RewardedAd.load(

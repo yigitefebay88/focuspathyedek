@@ -72,7 +72,9 @@ private fun BannerAdView(placement: String, screenName: String, visible: Boolean
                 AdAnalytics.bannerImpression(context, placement, screenName, bannerAdUnitId)
             }
         }
-        runCatching { adView.loadAd(AdRequest.Builder().build()) }
+        if (AdMobConsentManager.canRequestAds) {
+            runCatching { adView.loadAd(AdRequest.Builder().build()) }
+        }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
