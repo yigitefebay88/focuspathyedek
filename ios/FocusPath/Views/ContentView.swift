@@ -19,6 +19,8 @@ struct ContentView: View {
             .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+            AdBannerSlot()
+
             AppTabBar(selection: $appVM.selectedTabIndex, taskBadge: appVM.pendingTasks.count)
         }
         .id("\(appVM.themeColorIndex)-\(lang.code)")
@@ -35,22 +37,22 @@ struct ContentView: View {
             ZenModeView()
         }
         .sheet(isPresented: $appVM.showLibrary) {
-            LibraryView()
+            LibraryView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showFriends) {
-            FriendsView()
+            FriendsView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showMysteryBox) {
-            MysteryBoxView()
+            MysteryBoxView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showDecisionSpinner) {
-            DecisionSpinnerView()
+            DecisionSpinnerView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showDailyBriefing) {
-            DailyBriefingView()
+            DailyBriefingView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showSettings) {
-            SettingsView()
+            SettingsView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showAuth) {
             AuthView()
@@ -58,13 +60,13 @@ struct ContentView: View {
                 .presentationBackground(Color.darkBackground)
         }
         .sheet(isPresented: $appVM.showQuest) {
-            DailyQuestView()
+            DailyQuestView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showIncomingTasks) {
-            IncomingTasksView()
+            IncomingTasksView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showAchievements) {
-            AchievementsView()
+            AchievementsView().bannerAdFooter()
         }
         .sheet(isPresented: $appVM.showNotes) {
             NotesView()
@@ -79,7 +81,7 @@ struct ContentView: View {
             TaskSlicerView()
         }
         .sheet(isPresented: $appVM.showWeeklyAnalytics) {
-            WeeklyAnalyticsView()
+            WeeklyAnalyticsView().bannerAdFooter()
         }
         .fullScreenCover(isPresented: $appVM.showResearch) {
             ResearchCenterView()

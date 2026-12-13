@@ -980,6 +980,7 @@ struct SosGameView: View {
         level += 1
         celebration.celebrate()
         status = L.f("Seviye %d", "Level %d", level)
+        AdsManager.shared.onLevelCompleted(isPremium: appVM.userProfile.isPremium, isFocusActive: appVM.isFocusActive)
     }
 
     private func finishGame() {
@@ -1247,6 +1248,7 @@ struct BallsPuzzleGameView: View {
         moves = 0
         celebration.celebrate()
         status = L.f("Seviye %d", "Level %d", level)
+        AdsManager.shared.onLevelCompleted(isPremium: appVM.userProfile.isPremium, isFocusActive: appVM.isFocusActive)
     }
 
     private func tapTube(_ index: Int) {

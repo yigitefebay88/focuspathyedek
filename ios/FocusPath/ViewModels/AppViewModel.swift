@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Combine
+import AudioToolbox
 import FirebaseFirestore
 
 @MainActor
@@ -159,6 +160,7 @@ final class AppViewModel: ObservableObject {
             .store(in: &cancellables)
 
         notificationService.requestPermission { _ in }
+        notificationService.ensureWaterReminderScheduled()
         scheduleMysteryBoxReminderIfNeeded()
         restoreTimerState()
     }
@@ -693,19 +695,75 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Water
 
-    var waterCount: Int {
-        get { dataManager.dailyWaterCount }
+    enum WaterDrinkResult {
+        case goalReached
+        case rewarded
+        case noReminder
+        case windowExpired
     }
 
-    func drinkWater() {
+    @Published var showWaterConfetti = false
+
+    var waterCount: Int {
+        guard dataManager.lastWaterDate == FocusHistory.todayDateString() else { return 0 }
+        return dataManager.dailyWaterCount
+    }
+
+    var isWaterRewardAvailable: Bool {
+        guard let lastFire = notificationService.lastWaterReminderFireDate() else { return false }
+        guard Date().timeIntervalSince(lastFire) <= 2 * 3600 else { return false }
+        return dataManager.lastWaterRewardTime < lastFire.timeIntervalSince1970
+    }
+
+    @discardableResult
+    func drinkWater() -> WaterDrinkResult {
+        let dailyLimit = 8
+        if waterCount >= dailyLimit {
+            return .goalReached
+        }
+
         let today = FocusHistory.todayDateString()
         if dataManager.lastWaterDate != today {
             dataManager.dailyWaterCount = 0
             dataManager.lastWaterDate = today
         }
         dataManager.dailyWaterCount += 1
-        addCoins(2)
         notificationService.haptic(.light)
+        AudioServicesPlaySystemSound(1104)
+
+        let lastFire = notificationService.lastWaterReminderFireDate()
+        if isWaterRewardAvailable, lastFire != nil {
+            dataManager.lastWaterRewardTime = Date().timeIntervalSince1970
+            addCoins(5)
+            addXP(5)
+            notificationService.notificationHaptic()
+            showWaterConfetti = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                showWaterConfetti = false
+            }
+            objectWillChange.send()
+            return .rewarded
+        }
+
+        objectWillChange.send()
+        return lastFire == nil ? .noReminder : .windowExpired
+    }
+
+    func setWaterReminder(enabled: Bool, intervalHours: Int, completion: (() -> Void)? = nil) {
+        dataManager.isWaterReminderEnabled = enabled
+        dataManager.waterReminderInterval = intervalHours
+        if enabled {
+            notificationService.requestPermission { granted in
+                if granted {
+                    self.notificationService.scheduleWaterReminder(intervalHours: intervalHours)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { completion?() }
+            }
+        } else {
+            notificationService.cancelWaterReminder()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { completion?() }
+        }
         objectWillChange.send()
     }
 

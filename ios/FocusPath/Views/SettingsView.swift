@@ -168,14 +168,7 @@ struct SettingsView: View {
 
             Toggle(L.tt("Su Hatırlatıcı", "Water Reminder"), isOn: Binding(
                 get: { appVM.dataManager.isWaterReminderEnabled },
-                set: {
-                    appVM.dataManager.isWaterReminderEnabled = $0
-                    if $0 {
-                        NotificationService.shared.scheduleWaterReminder(intervalHours: 2)
-                    } else {
-                        NotificationService.shared.cancelWaterReminder()
-                    }
-                }
+                set: { appVM.setWaterReminder(enabled: $0, intervalHours: appVM.dataManager.waterReminderInterval) }
             ))
             .tint(.terminalGreen)
             .foregroundColor(.white)

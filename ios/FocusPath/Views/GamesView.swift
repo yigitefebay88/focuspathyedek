@@ -286,7 +286,9 @@ struct GamePlayerView: View {
                         QuickSumGameView(score: $score, isPlaying: $isPlaying)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 16)
+
+                    AdBannerSlot()
                 }
                 .padding(.top)
 

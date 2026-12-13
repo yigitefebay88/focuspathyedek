@@ -246,13 +246,23 @@ final class DataManager: ObservableObject {
     }
 
     var isWaterReminderEnabled: Bool {
-        get { defaults.object(forKey: "is_water_reminder_enabled") as? Bool ?? true }
+        get { defaults.object(forKey: "is_water_reminder_enabled") as? Bool ?? false }
         set { defaults.set(newValue, forKey: "is_water_reminder_enabled") }
     }
 
     var waterReminderInterval: Int {
-        get { defaults.integer(forKey: "water_reminder_interval") }
-        set { defaults.set(newValue, forKey: "water_reminder_interval") }
+        get { min(max(defaults.object(forKey: "water_reminder_interval") as? Int ?? 1, 1), 12) }
+        set { defaults.set(min(max(newValue, 1), 12), forKey: "water_reminder_interval") }
+    }
+
+    var lastWaterReminderAnchor: Double {
+        get { defaults.double(forKey: "water_reminder_anchor") }
+        set { defaults.set(newValue, forKey: "water_reminder_anchor") }
+    }
+
+    var lastWaterRewardTime: Double {
+        get { defaults.double(forKey: "last_water_reward_time") }
+        set { defaults.set(newValue, forKey: "last_water_reward_time") }
     }
 
     var isAutoDndEnabled: Bool {

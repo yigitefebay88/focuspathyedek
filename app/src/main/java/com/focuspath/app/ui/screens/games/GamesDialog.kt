@@ -198,6 +198,14 @@ fun GamesDialog(
                         }
                     }
 
+                    if (activeGame != null && !vm.isPremium.value) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        com.focuspath.app.ui.components.AdMobBanner(
+                            placement = "game_bottom",
+                            screenName = "games"
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Button(

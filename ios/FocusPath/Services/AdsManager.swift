@@ -9,7 +9,7 @@ import FirebaseFirestore
 final class AdsManager: NSObject, ObservableObject {
     static let shared = AdsManager()
 
-    private let releaseUnitID = "ca-app-pub-7737712979922293/2161775154"
+    private let releaseUnitID = "ca-app-pub-7737712979922293/6249382290"
     private let testUnitID = "ca-app-pub-3940256099942544/1033173712"
 
     private var adUnitID: String {
@@ -32,7 +32,11 @@ final class AdsManager: NSObject, ObservableObject {
     private var gameCount = 0
     private let gameEvery = 2
     private let gameCooldown: TimeInterval = 30
+    private var levelCount = 0
+    private let levelEvery = 3
+    private let levelCooldown: TimeInterval = 90
     private var interstitial: InterstitialAd?
+    @Published private(set) var bannerReady = false
     private var isLoading = false
     private var isShowing = false
 
@@ -46,6 +50,7 @@ final class AdsManager: NSObject, ObservableObject {
             self?.requestTrackingAuthorization {
                 MobileAds.shared.start { _ in
                     Task { @MainActor in
+                        AdsManager.shared.bannerReady = AdsManager.shared.canRequestAds
                         AdsManager.shared.loadAd()
                     }
                 }
@@ -142,6 +147,14 @@ final class AdsManager: NSObject, ObservableObject {
         gameCount += 1
         guard gameCount % gameEvery == 0 else { return }
         maybeShow(placement: "game_finished", isPremium: isPremium, isFocusActive: isFocusActive, cooldownOverride: gameCooldown)
+    }
+
+    func onLevelCompleted(isPremium: Bool, isFocusActive: Bool) {
+        levelCount += 1
+        guard levelCount % levelEvery == 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            self?.maybeShow(placement: "level_completed", isPremium: isPremium, isFocusActive: isFocusActive, cooldownOverride: self?.levelCooldown)
+        }
     }
 
     func maybeShow(placement: String, isPremium: Bool, isFocusActive: Bool, cooldownOverride: TimeInterval? = nil, onDone: (() -> Void)? = nil) {

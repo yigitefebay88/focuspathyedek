@@ -28,6 +28,7 @@ struct TimerView: View {
                         dopamineSection
                         quickActions
                         statsRow
+                        leaderboardList
                         Spacer().frame(height: 30)
                     }
                     .padding()
@@ -374,6 +375,108 @@ struct TimerView: View {
             statBox(value: "\(appVM.userProfile.dailyFocusMinutes)", label: L.tt("Bugün (dk)", "Today (min)"), color: .accentBlue)
             statBox(value: "\(appVM.userProfile.xp)", label: L.tt("Toplam XP", "Total XP"), color: .accentYellow)
             statBox(value: "\(appVM.userProfile.coins)", label: L.tt("Jeton", "Tokens"), color: .terminalGreen)
+        }
+    }
+
+    private var leaderboardRows: [LeaderboardUser] {
+        if !appVM.leaderboardUsers.isEmpty { return appVM.leaderboardUsers }
+        guard appVM.authState == .localMode else { return [] }
+        let name = appVM.userProfile.username.isEmpty ? L.tt("Siz", "You") : appVM.userProfile.username
+        return [LeaderboardUser(uid: "me", name: name, email: appVM.userEmail, score: Int64(appVM.userProfile.xp))]
+    }
+
+    private var leaderboardList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(L.tt("LİDERLİK TABLOSU", "LEADERBOARD"))
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(Color.terminalGreen.opacity(0.8))
+                Spacer()
+                Button {
+                    appVM.syncXpToFirestore()
+                    appVM.startLeaderboardListener()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 15))
+                        .foregroundColor(Color.terminalGreen.opacity(0.7))
+                }
+            }
+            .padding(.bottom, 12)
+
+            HStack(spacing: 0) {
+                Text("#").frame(width: 28)
+                Text(L.tt("KULLANICI", "USER")).frame(maxWidth: .infinity, alignment: .leading)
+                Text(L.tt("RÜTBE", "RANK")).frame(width: 78)
+                Text("XP").frame(width: 50, alignment: .trailing)
+            }
+            .font(.system(size: 10))
+            .foregroundColor(.gray)
+            .padding(.bottom, 4)
+
+            Divider().background(Color.terminalGreen.opacity(0.1))
+
+            let rows = leaderboardRows
+            if rows.isEmpty {
+                Text(L.tt("VERİLER YÜKLENİYOR...", "FETCHING DATA..."))
+                    .font(.system(size: 11))
+                    .foregroundColor(.gray)
+                    .frame(maxWidth: .infinity)
+                    .padding(16)
+            } else {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, user in
+                    leaderboardRow(index: index, user: user)
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.surfaceColor)
+        .cornerRadius(12)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.terminalGreen.opacity(0.3), lineWidth: 1))
+    }
+
+    private func leaderboardRow(index: Int, user: LeaderboardUser) -> some View {
+        let isMe = user.uid == "me" || (!appVM.userEmail.isEmpty && user.email.lowercased() == appVM.userEmail.lowercased())
+        let photo = isMe ? (appVM.userProfile.photoUrl ?? user.photoUrl) : user.photoUrl
+        let displayName = user.name.isEmpty ? "ANONYMOUS" : user.name.uppercased()
+        return HStack(spacing: 0) {
+            Text("\(index + 1)")
+                .font(.system(size: 12, weight: .black))
+                .foregroundColor(index < 3 ? Color.accentYellow.opacity(0.9) : Color.terminalGreen.opacity(0.7))
+                .frame(width: 28)
+            HStack(spacing: 10) {
+                ProfileAvatarView(photo: photo, initial: user.name, size: 24, initialFontSize: 11)
+                    .frame(width: 24, height: 24)
+                    .clipShape(Circle())
+                Text(displayName)
+                    .font(.system(size: 11, weight: isMe ? .bold : .medium))
+                    .foregroundColor(isMe ? .terminalGreen : .white.opacity(0.8))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(Self.rankTitle(user.score))
+                .font(.system(size: 9))
+                .foregroundColor(.gray.opacity(0.7))
+                .lineLimit(1)
+                .frame(width: 78)
+            Text("\(user.score)")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(.terminalGreen)
+                .frame(width: 50, alignment: .trailing)
+        }
+        .padding(.vertical, 10)
+        .background(isMe ? Color.terminalGreen.opacity(0.05) : Color.clear)
+    }
+
+    private static func rankTitle(_ score: Int64) -> String {
+        switch score {
+        case ...500: return L.tt("Stajyer (Garaj Girişimi)", "Intern (Garage Startup)")
+        case ...2000: return L.tt("Girişimci (Serbest Çalışan)", "Entrepreneur (Freelancer)")
+        case ...7500: return L.tt("Kurucu Ortak (Startup)", "Co-Founder (Startup)")
+        case ...20000: return L.tt("Müdür (Küçük İşletme)", "Manager (Small Business)")
+        case ...50000: return L.tt("CEO (Şirket Merkezi)", "CEO (HQ)")
+        case ...150000: return L.tt("Başkan (Gökdelen CEO'su)", "President (Skyscraper CEO)")
+        default: return L.tt("Sektör Devi (Global İmparatorluk)", "Industry Giant (Global Empire)")
         }
     }
 
