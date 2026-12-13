@@ -158,6 +158,7 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     val reduceMotion = LocalReduceMotion.current
     val isOfficeTab by remember { derivedStateOf { pagerState.currentPage == 4 } }
     var showCertificate by remember { mutableStateOf(false) }
+    val deepLinkRoute by com.focuspath.app.util.DeepLinkRouter.pending.collectAsState()
 
     val navigateToTab = remember(pagerState, coroutineScope, reduceMotion) {
         { target: Int ->
@@ -444,6 +445,29 @@ fun TaskScreen(vm: TaskViewModel, onLoginClick: () -> Unit) {
     val onShowDeleteConfirm = remember { { t: TaskEntity -> showDeleteConfirm = t } }
     val onShowReminderDialog = remember { { t: TaskEntity -> showReminderDialog = t } }
     val onShowQuoteHistory = remember { { showQuoteHistory = true } }
+    LaunchedEffect(deepLinkRoute) {
+        when (val route = deepLinkRoute) {
+            is com.focuspath.app.util.DeepLinkRouter.Route.Tab -> {
+                navigateToTab(route.index)
+                com.focuspath.app.util.DeepLinkRouter.consume()
+            }
+            is com.focuspath.app.util.DeepLinkRouter.Route.Game -> {
+                vm.pendingGame.value = route.name
+                navigateToTab(2)
+                com.focuspath.app.util.DeepLinkRouter.consume()
+            }
+            is com.focuspath.app.util.DeepLinkRouter.Route.FriendInvite -> {
+                vm.pendingJoinCode.value = route.code.uppercase()
+                vm.showTeamDialog.value = true
+                // Pencere Ofis sekmesinde çiziliyor; pager komşu sayfayı hazırladığı için
+                // önce o sekmeye geçmek gerekiyor.
+                navigateToTab(4)
+                com.focuspath.app.util.DeepLinkRouter.consume()
+            }
+            null -> Unit
+        }
+    }
+
     val onNavigateToAi = remember(navigateToTab) { { navigateToTab(2) } }
     val onNavigateToSearch = remember(navigateToTab) { { navigateToTab(1); searchFocusTick += 1; Unit } }
     val onNavigateToSettings = remember(navigateToTab) { { navigateToTab(6) } }
@@ -4335,6 +4359,13 @@ fun PlantModel(level: Int, modifier: Modifier = Modifier) {
 @Composable
 private fun GamesTabFull(vm: TaskViewModel, currentLangCode: String, isPageActive: Boolean = true) {
     var activeGame by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(vm.pendingGame.value) {
+        vm.pendingGame.value?.let { requested ->
+            activeGame = requested
+            vm.pendingGame.value = null
+        }
+    }
     val terminalColor = MaterialTheme.colorScheme.primary
     val analyticsContext = LocalContext.current
     val gamesPlayed = remember { mutableIntStateOf(0) }
@@ -4500,11 +4531,9 @@ private fun OfficeTabFull(vm: TaskViewModel, isEnglish: Boolean, context: Contex
         }
     }
 
-    var showTeamDialog by remember { mutableStateOf(false) }
-
-    if (showTeamDialog) {
+    if (vm.showTeamDialog.value) {
         com.focuspath.app.ui.screens.task.TeamManagementDialog(vm, isEnglish) {
-            showTeamDialog = false
+            vm.showTeamDialog.value = false
         }
     }
 

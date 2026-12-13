@@ -828,6 +828,14 @@ fun TeamManagementDialog(
 ) {
     var teamNameInput by remember { mutableStateOf("") }
     var joinCodeInput by remember { mutableStateOf("") }
+
+    // Deep link ile gelen davet kodunu (focuspath://friend/KOD) kutuya hazır doldur.
+    LaunchedEffect(vm.pendingJoinCode.value) {
+        vm.pendingJoinCode.value?.let { code ->
+            joinCodeInput = code.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(6)
+            vm.pendingJoinCode.value = null
+        }
+    }
     val userTeam by vm.userTeam
     val teamMembers = vm.teamMembers
     val isTeamLoading by vm.isTeamLoading

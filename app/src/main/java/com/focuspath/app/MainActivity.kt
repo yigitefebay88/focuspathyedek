@@ -163,9 +163,16 @@ class MainActivity : ComponentActivity(), BillingProvider {
         }
     }
 
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        com.focuspath.app.util.DeepLinkRouter.handle(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        com.focuspath.app.util.DeepLinkRouter.handle(intent)
         
         com.focuspath.app.ui.components.AdMobConsentManager.requestConsent(this) {
             lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {

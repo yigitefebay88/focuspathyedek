@@ -288,6 +288,13 @@ class TaskViewModel @Inject constructor(
     val showConfetti = mutableStateOf(false)
     val interstitialRequests = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
     private var gameLevelsCompleted = 0
+    /** Deep link ile açılması istenen oyun; oyun sekmesi tüketince null'a çekilir. */
+    val pendingGame = mutableStateOf<String?>(null)
+    /** Deep link ile gelen takım davet kodu; takım penceresi tüketince null'a çekilir. */
+    val pendingJoinCode = mutableStateOf<String?>(null)
+    /** Takım/davet penceresinin görünürlüğü; deep link ve Ofis sekmesi birlikte kullanır. */
+    val showTeamDialog = mutableStateOf(false)
+
     fun onGameLevelCompleted() {
         gameLevelsCompleted++
         if (gameLevelsCompleted % 2 == 0 && !isPremium.value) {
