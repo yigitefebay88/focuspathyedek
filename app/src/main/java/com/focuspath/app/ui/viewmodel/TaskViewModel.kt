@@ -3561,7 +3561,20 @@ class TaskViewModel @Inject constructor(
             else t("E-posta veya şifre hatalı. Hesabın yoksa 'Yeni Hesap' ile kaydol.", "Wrong email or password. If you don't have an account, sign up with 'New Account'.", "Correo o contraseña incorrectos. Si no tienes cuenta, regístrate con 'Nueva cuenta'.")
         is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException ->
             t("Güvenlik için tekrar giriş yapman gerekiyor.", "For security, please sign in again.", "Por seguridad, vuelve a iniciar sesión.")
-        else -> t("Giriş yapılamadı. Lütfen tekrar dene.", "Sign in failed. Please try again.", "Error al iniciar sesión. Inténtalo de nuevo.") + authErrorDetail(e)
+        else -> {
+            // Eski yapılardaki emekliye ayrılmış Firebase anahtarı bu metni döndürür;
+            // kullanıcıya ham hata yerine yapılacak işi söyle.
+            val raw = e.message ?: ""
+            if (raw.contains("API key not valid", ignoreCase = true)) {
+                t(
+                    "Uygulama sürümün eski. Play Store'dan güncelleyip tekrar dene.",
+                    "Your app version is outdated. Update it from the Play Store and try again.",
+                    "Tu versión de la app está desactualizada. Actualízala desde Play Store e inténtalo de nuevo."
+                )
+            } else {
+                t("Giriş yapılamadı. Lütfen tekrar dene.", "Sign in failed. Please try again.", "Error al iniciar sesión. Inténtalo de nuevo.") + authErrorDetail(e)
+            }
+        }
     }
 
     private fun authErrorDetail(e: Exception): String {
