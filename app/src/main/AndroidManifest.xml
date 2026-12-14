@@ -62,20 +62,23 @@
             <!-- Deep link: focuspath://home, focuspath://game/top, focuspath://friend/KOD -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
+
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+
                 <data android:scheme="focuspath" />
             </intent-filter>
 
             <!-- App Link: https://yigitefebay88.github.io/focuspathyedek/... -->
-            <intent-filter>
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
+
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="yigitefebay88.github.io"
-                    android:pathPrefix="/focuspathyedek" />
+
+                <data android:scheme="https" />
+                <data android:host="yigitefebay88.github.io" />
+                <data android:pathPrefix="/focuspathyedek" />
             </intent-filter>
         </activity>
 

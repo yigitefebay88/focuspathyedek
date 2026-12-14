@@ -2692,6 +2692,12 @@ class TaskViewModel @Inject constructor(
         return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
+    /**
+     * Giriş/kayıt hatasında yerel moda düşülüp düşülmeyeceğini söyler.
+     * Yalnızca çevrimdışıyken true: aksi halde yanlış şifre de yerel giriş sayılıyordu.
+     */
+    fun canFallbackToLocal(): Boolean = !isNetworkAvailable()
+
     private fun resolveTeamMemberEmail(user: com.google.firebase.auth.FirebaseUser?): String {
         return user?.email?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
             ?: userEmail.value.trim().lowercase().takeIf { it.isNotBlank() }
