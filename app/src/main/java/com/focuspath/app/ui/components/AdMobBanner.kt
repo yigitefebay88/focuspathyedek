@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -25,6 +26,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val RELEASE_BANNER_AD_UNIT_ID = "ca-app-pub-7737712979922293/2783652330"
 private const val TEST_BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/6300978111"
@@ -59,6 +61,9 @@ fun AdMobBanner(
 @Composable
 private fun BannerAdView(placement: String, screenName: String, visible: Boolean) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var retried by remember { mutableStateOf(false) }
+    var retryJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val adView = remember {
         AdView(context).apply {
             setAdSize(AdSize.BANNER)
@@ -71,8 +76,25 @@ private fun BannerAdView(placement: String, screenName: String, visible: Boolean
             override fun onAdImpression() {
                 AdAnalytics.bannerImpression(context, placement, screenName, bannerAdUnitId)
             }
+
+            override fun onAdFailedToLoad(error: com.google.android.gms.ads.LoadAdError) {
+                // Tek bir başarısız istek banner'ı oturum boyunca boş bırakmasın.
+                if (!retried) {
+                    retried = true
+                    retryJob = scope.launch {
+                        delay(20_000)
+                        runCatching { adView.loadAd(AdRequest.Builder().build()) }
+                    }
+                }
+            }
         }
-        if (AdMobConsentManager.canRequestAds) {
+    }
+
+    // Rıza tamamlandığında yükle: canRequestAds başlangıçta false olduğu için
+    // eskiden banner hiç yüklenmiyor ve bir daha denenmiyordu.
+    val canRequest = AdMobConsentManager.canRequestAds
+    LaunchedEffect(adView, canRequest) {
+        if (canRequest) {
             runCatching { adView.loadAd(AdRequest.Builder().build()) }
         }
     }
@@ -94,6 +116,7 @@ private fun BannerAdView(placement: String, screenName: String, visible: Boolean
 
     DisposableEffect(adView) {
         onDispose {
+            retryJob?.cancel()
             runCatching {
                 adView.destroy()
             }
