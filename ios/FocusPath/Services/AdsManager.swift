@@ -44,17 +44,56 @@ final class AdsManager: NSObject, ObservableObject {
         super.init()
     }
 
+    private var started = false
+
+    /// Reklam SDK'sını başlatır. Birden çok kez çağrılabilir; yalnızca ilki iş yapar.
+    /// UMP rıza akışı SDK başlatmayı bloklamaz: pencere hazır olmadığı için form
+    /// gösterilemezse eskiden hiçbir reklam yüklenmiyordu.
     func start() {
+        guard !started else { return }
+        started = true
         loadConfig()
-        requestConsent { [weak self] in
-            self?.requestTrackingAuthorization {
-                MobileAds.shared.start { _ in
-                    Task { @MainActor in
-                        AdsManager.shared.bannerReady = AdsManager.shared.canRequestAds
-                        AdsManager.shared.loadAd()
-                    }
-                }
+
+        MobileAds.shared.start { _ in
+            Task { @MainActor in
+                NSLog("[AdMob] SDK hazir")
+                AdsManager.shared.bannerReady = true
+                AdsManager.shared.loadAd()
             }
+        }
+
+        // Rıza akışı ayrı yürür; tamamlanınca durumu tazeler.
+        requestConsent { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                NSLog("[AdMob] riza tamam, canRequestAds=%@", self.canRequestAds ? "true" : "false")
+                self.bannerReady = self.canRequestAds
+                self.loadAd()
+            }
+        }
+
+        // Rıza geri çağrısı hiç gelmezse banner'ların sonsuza kadar gizli kalmaması için
+        // kısa bir bekleme sonrası yüklemeye devam et.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if !AdsManager.shared.bannerReady {
+                NSLog("[AdMob] riza zaman asimi, banner yine de aciliyor")
+                AdsManager.shared.bannerReady = true
+                AdsManager.shared.loadAd()
+            }
+        }
+    }
+
+    /// Pencere hazır olduğunda çağrılır: SDK başlamamışsa başlatır, banner hâlâ
+    /// kapalıysa yeniden dener. `start()` tekrar çağrılabilir olduğu için güvenli.
+    func ensureStarted() {
+        if !started {
+            start()
+            return
+        }
+        if !bannerReady {
+            bannerReady = true
+            loadAd()
         }
     }
 
@@ -67,8 +106,10 @@ final class AdsManager: NSObject, ObservableObject {
 
         ConsentInformation.shared.requestConsentInfoUpdate(with: parameters) { [weak self] error in
             guard error == nil else {
-                // Bilgi güncellenemezse reklam isteğine devam etme, kişiselleştirilmemiş olarak sürdür.
-                Task { @MainActor in self?.canRequestAds = false }
+                // Bilgi güncellenemezse reklamları tamamen kapatma; kişiselleştirilmemiş
+                // isteklerle devam et. Aksi halde tek bir ağ hatası tüm reklamları susturuyordu.
+                NSLog("[AdMob] riza bilgisi alinamadi: %@", error?.localizedDescription ?? "-")
+                Task { @MainActor in self?.canRequestAds = true }
                 completion()
                 return
             }
@@ -128,15 +169,17 @@ final class AdsManager: NSObject, ObservableObject {
     func loadAd() {
         guard canRequestAds, interstitial == nil, !isLoading else { return }
         isLoading = true
-        InterstitialAd.load(with: adUnitID, request: Request()) { [weak self] ad, _ in
+        InterstitialAd.load(with: adUnitID, request: Request()) { [weak self] ad, error in
             Task { @MainActor in
                 guard let self else { return }
                 self.isLoading = false
                 guard let ad else {
+                    NSLog("[AdMob] interstitial yuklenemedi: %@", error?.localizedDescription ?? "-")
                     try? await Task.sleep(nanoseconds: 15_000_000_000)
                     self.loadAd()
                     return
                 }
+                NSLog("[AdMob] interstitial hazir")
                 ad.fullScreenContentDelegate = self
                 self.interstitial = ad
             }

@@ -48,8 +48,8 @@ targets:
     info:
       path: FocusPath/Info.plist
       properties:
-        CFBundleShortVersionString: "1.3.0"
-        CFBundleVersion: "411"
+        CFBundleShortVersionString: "1.3.1"
+        CFBundleVersion: "412"
         UIBackgroundModes:
           - audio
         NSCameraUsageDescription: "Görsel arama ve profil fotoğrafı için kamera erişimi gerekiyor."

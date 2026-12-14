@@ -43,5 +43,10 @@ struct RootView: View {
                 }
             }
         }
+        .onAppear {
+            // Pencere burada kesin hazır; reklam SDK'sı başlamamışsa başlat,
+            // banner kapalıysa yeniden dene.
+            AdsManager.shared.ensureStarted()
+        }
     }
 }
