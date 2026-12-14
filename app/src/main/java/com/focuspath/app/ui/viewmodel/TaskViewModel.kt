@@ -3580,6 +3580,8 @@ class TaskViewModel @Inject constructor(
     private fun authErrorDetail(e: Exception): String {
         val code = (e as? com.google.firebase.auth.FirebaseAuthException)?.errorCode
         val detail = code ?: e.message?.take(160) ?: e.javaClass.simpleName
+        // Ham "API key not valid" metni hiçbir yoldan ekrana çıkmasın.
+        if (detail.contains("API key not valid", ignoreCase = true)) return ""
         return "\n($detail)"
     }
 
